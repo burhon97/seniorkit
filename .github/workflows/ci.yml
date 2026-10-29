@@ -15,7 +15,10 @@ concurrency:
 jobs:
   changes:
     runs-on: ubuntu-latest
+    # Job-level permissions replace the workflow defaults, so contents: read is
+    # needed again here for checkout.
     permissions:
+      contents: read
       pull-requests: read
     outputs:
       go: ${{ steps.filter.outputs.go }}
