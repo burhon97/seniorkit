@@ -1,0 +1,201 @@
+// Package scan walks a project and builds the FileIndex that detection,
+// rendering, and audit read from. It never follows symlinks, honors the root
+// .gitignore, and refuses to read files above a size cap.
+package scan
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	gitignore "github.com/sabhiram/go-gitignore"
+)
+
+const (
+	// MaxReadSize is the largest file the index will ever read.
+	MaxReadSize = 1 << 20
+	// MaxFiles bounds the walk so a mis-pointed scan (e.g. $HOME) fails fast.
+	MaxFiles = 200_000
+)
+
+// ErrTooLarge is returned when reading a file above the size cap.
+var ErrTooLarge = errors.New("file exceeds read limit")
+
+// skipDirs are never descended into, regardless of .gitignore.
+var skipDirs = map[string]bool{
+	".git": true, "node_modules": true, "vendor": true, "dist": true, "build": true,
+	".next": true, ".turbo": true, ".cache": true, "coverage": true, ".seniorkit": true,
+}
+
+// File is one indexed regular file.
+type File struct {
+	Path string // slash-separated, relative to the root
+	Size int64
+}
+
+// FileIndex is an immutable snapshot of a project's files and parsed manifests.
+type FileIndex struct {
+	root      string
+	fsys      fs.FS
+	files     []File
+	byPath    map[string]int
+	Manifests Manifests
+}
+
+// Scan indexes the project at root.
+func Scan(root string) (*FileIndex, error) {
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		return nil, fmt.Errorf("resolve root: %w", err)
+	}
+	info, err := os.Stat(abs)
+	if err != nil {
+		return nil, fmt.Errorf("stat root: %w", err)
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("%s is not a directory", abs)
+	}
+	return scanFS(abs, os.DirFS(abs))
+}
+
+func scanFS(root string, fsys fs.FS) (*FileIndex, error) {
+	ignore := loadGitignore(fsys)
+	idx := &FileIndex{root: root, fsys: fsys, byPath: map[string]int{}}
+
+	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			if p == "." {
+				return err
+			}
+			// One unreadable entry must not abort the whole scan.
+			return nil //nolint:nilerr // skipping is the intended handling
+		}
+		if p == "." {
+			return nil
+		}
+		// Symlinks are skipped outright so the scan can never escape root.
+		if d.Type()&fs.ModeSymlink != 0 {
+			return nil
+		}
+		if d.IsDir() {
+			if skipDirs[d.Name()] || (ignore != nil && ignore.MatchesPath(p+"/")) {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if !d.Type().IsRegular() || (ignore != nil && ignore.MatchesPath(p)) {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil {
+			// The file vanished between listing and stat: skip it.
+			return nil //nolint:nilerr // skipping is the intended handling
+		}
+		if len(idx.files) >= MaxFiles {
+			return fmt.Errorf("more than %d files under %s; is this the project root?", MaxFiles, root)
+		}
+		idx.byPath[p] = len(idx.files)
+		idx.files = append(idx.files, File{Path: p, Size: info.Size()})
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("walk %s: %w", root, err)
+	}
+	sort.Slice(idx.files, func(i, j int) bool { return idx.files[i].Path < idx.files[j].Path })
+	for i, f := range idx.files {
+		idx.byPath[f.Path] = i
+	}
+
+	idx.Manifests, err = parseManifests(idx)
+	if err != nil {
+		return nil, err
+	}
+	return idx, nil
+}
+
+func loadGitignore(fsys fs.FS) *gitignore.GitIgnore {
+	data, err := fs.ReadFile(fsys, ".gitignore")
+	if err != nil {
+		return nil
+	}
+	return gitignore.CompileIgnoreLines(strings.Split(string(data), "\n")...)
+}
+
+// Root returns the absolute project root.
+func (x *FileIndex) Root() string { return x.root }
+
+// Files returns every indexed file, sorted by path. Callers must not modify it.
+func (x *FileIndex) Files() []File { return x.files }
+
+// Has reports whether p (slash-separated, relative) is an indexed file.
+func (x *FileIndex) Has(p string) bool {
+	_, ok := x.byPath[p]
+	return ok
+}
+
+// Glob returns indexed paths matching pattern. "**" matches any number of
+// path segments; other segments use path.Match syntax.
+func (x *FileIndex) Glob(pattern string) []string {
+	var out []string
+	for _, f := range x.files {
+		if MatchGlob(pattern, f.Path) {
+			out = append(out, f.Path)
+		}
+	}
+	return out
+}
+
+// Read returns at most limit bytes of p. Files above MaxReadSize are never
+// opened, and limit is clamped to MaxReadSize.
+func (x *FileIndex) Read(p string, limit int64) ([]byte, error) {
+	i, ok := x.byPath[p]
+	if !ok {
+		return nil, fmt.Errorf("%s: %w", p, fs.ErrNotExist)
+	}
+	if x.files[i].Size > MaxReadSize {
+		return nil, fmt.Errorf("%s (%d bytes): %w", p, x.files[i].Size, ErrTooLarge)
+	}
+	if limit <= 0 || limit > MaxReadSize {
+		limit = MaxReadSize
+	}
+	f, err := x.fsys.Open(p)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(io.LimitReader(f, limit))
+}
+
+// MatchGlob matches a slash path against a pattern where "**" spans zero or
+// more segments.
+func MatchGlob(pattern, name string) bool {
+	return matchSegments(strings.Split(pattern, "/"), strings.Split(name, "/"))
+}
+
+func matchSegments(pat, name []string) bool {
+	for len(pat) > 0 {
+		if pat[0] == "**" {
+			rest := pat[1:]
+			for i := 0; i <= len(name); i++ {
+				if matchSegments(rest, name[i:]) {
+					return true
+				}
+			}
+			return false
+		}
+		if len(name) == 0 {
+			return false
+		}
+		if ok, err := path.Match(pat[0], name[0]); err != nil || !ok {
+			return false
+		}
+		pat, name = pat[1:], name[1:]
+	}
+	return len(name) == 0
+}

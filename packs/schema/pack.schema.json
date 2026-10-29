@@ -1,12 +1,104 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/burhon97/senior-kit/packs/schema/pack.schema.json",
-  "title": "SeniorKit pack (draft, finalized in S1-T2)",
+  "title": "SeniorKit stack pack v1",
   "type": "object",
-  "required": ["id", "version"],
+  "additionalProperties": false,
+  "required": ["schema", "id", "version", "name", "detect", "rules"],
   "properties": {
-    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
-    "version": { "type": "string" },
-    "name": { "type": "string" }
+    "schema": { "const": 1 },
+    "id": { "$ref": "#/$defs/slug" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "name": { "type": "string", "minLength": 1 },
+    "detect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["applies", "facets"],
+      "properties": {
+        "applies": {
+          "description": "The pack applies when any condition matches.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/condition" }
+        },
+        "facets": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/facetRule" }
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "maxItems": 40,
+      "items": { "$ref": "#/$defs/rule" }
+    }
+  },
+  "$defs": {
+    "slug": { "type": "string", "pattern": "^[a-z][a-z0-9_-]*$" },
+    "nonEmpty": { "type": "string", "minLength": 1 },
+    "condition": {
+      "description": "Exactly one detection rule type.",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "file_exists": { "$ref": "#/$defs/nonEmpty" },
+        "glob": { "$ref": "#/$defs/nonEmpty" },
+        "gomod_require": { "$ref": "#/$defs/nonEmpty" },
+        "json_path": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["file", "path"],
+          "properties": {
+            "file": { "$ref": "#/$defs/nonEmpty" },
+            "path": { "$ref": "#/$defs/nonEmpty" }
+          }
+        },
+        "json_keys": {
+          "description": "Emits one facet value per key of the object at path. Only valid in a facet rule without a value.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["file", "path"],
+          "properties": {
+            "file": { "$ref": "#/$defs/nonEmpty" },
+            "path": { "$ref": "#/$defs/nonEmpty" }
+          }
+        },
+        "content_regex": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["files", "pattern"],
+          "properties": {
+            "files": { "$ref": "#/$defs/nonEmpty" },
+            "pattern": { "$ref": "#/$defs/nonEmpty" }
+          }
+        }
+      }
+    },
+    "facetRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["facet", "any"],
+      "properties": {
+        "facet": { "$ref": "#/$defs/slug" },
+        "value": { "$ref": "#/$defs/slug" },
+        "any": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/condition" } }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "section", "level", "text"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(\\.[a-z0-9-]+)+$" },
+        "section": { "enum": ["stack", "commands", "architecture", "security", "testing"] },
+        "level": { "enum": ["must", "should", "never", "info"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "when": { "type": "string" },
+        "targets": { "enum": ["both", "claude", "agents"] },
+        "rationale": { "type": "string" }
+      }
+    }
   }
 }

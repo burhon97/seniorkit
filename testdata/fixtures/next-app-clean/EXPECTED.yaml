@@ -1,0 +1,13 @@
+# Facets that detection must produce for this fixture (golden: SC1).
+facets:
+  auth: [next-auth]
+  database: [postgres]
+  deploy: [vercel]
+  framework: [next, react]
+  language: [typescript]
+  lint: [eslint]
+  orm: [prisma]
+  package_manager: [pnpm]
+  script: [build, dev, lint, start, test, "test:e2e", typecheck]
+  test: [playwright, testing-library, vitest]
+  validation: [zod]

@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -12,10 +13,18 @@ import (
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
-
-	if err := command.NewRoot().ExecuteContext(ctx); err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
-		os.Exit(1)
+	err := command.NewRoot().ExecuteContext(ctx)
+	stop()
+	if err == nil {
+		return
 	}
+	code := command.ExitFailure
+	var ee *command.ExitError
+	if errors.As(err, &ee) {
+		code = ee.Code
+	}
+	if ee == nil || ee.Err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+	}
+	os.Exit(code)
 }

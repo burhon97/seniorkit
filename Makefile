@@ -38,7 +38,7 @@ test: test-go test-frontend ## Run all tests
 
 .PHONY: test-go
 test-go: ## go test -race every Go module
-	@set -e; for m in $(GO_MODULES); do echo "==> test $$m"; (cd $$m && go test -race ./...); done
+	@set -e; for m in $(GO_MODULES); do echo "==> test $$m"; (cd $$m && go test -race -count=1 ./...); done
 
 .PHONY: test-frontend
 test-frontend: ## Vitest

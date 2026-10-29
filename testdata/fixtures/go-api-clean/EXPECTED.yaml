@@ -1,0 +1,9 @@
+facets:
+  database: [postgres]
+  db_access: [pgx]
+  deploy: [docker]
+  language: [go]
+  lint: [golangci-lint]
+  migrations: [goose]
+  router: [chi]
+  test: [testify]

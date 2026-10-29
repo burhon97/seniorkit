@@ -33,6 +33,8 @@ jobs:
               - 'cli/**'
               - 'backend/**'
               - 'packs/**'
+              - 'testdata/**'
+              - 'schemas/**'
               - 'go.work'
               - '.golangci.yml'
               - '.github/workflows/ci.yml'

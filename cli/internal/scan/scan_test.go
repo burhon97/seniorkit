@@ -1,0 +1,159 @@
+package scan
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
+)
+
+func write(t testing.TB, root, rel, content string) {
+	t.Helper()
+	p := filepath.Join(root, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func paths(idx *FileIndex) []string {
+	var out []string
+	for _, f := range idx.Files() {
+		out = append(out, f.Path)
+	}
+	return out
+}
+
+func TestScanSkipsIgnoredAndVendoredDirs(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, ".gitignore", "*.log\nsecret/\n")
+	write(t, root, "src/app.ts", "x")
+	write(t, root, "debug.log", "x")
+	write(t, root, "secret/key.txt", "x")
+	write(t, root, "node_modules/a/index.js", "x")
+	write(t, root, "vendor/b/b.go", "x")
+	write(t, root, ".git/config", "x")
+
+	idx, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{".gitignore", "src/app.ts"}
+	if got := paths(idx); !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+func TestScanDoesNotFollowSymlinkOutsideRoot(t *testing.T) {
+	outside := t.TempDir()
+	write(t, outside, "stolen.txt", "secret")
+	root := t.TempDir()
+	write(t, root, "main.go", "package main")
+	if err := os.Symlink(outside, filepath.Join(root, "escape")); err != nil {
+		t.Skipf("symlinks unsupported: %v", err)
+	}
+	if err := os.Symlink(filepath.Join(outside, "stolen.txt"), filepath.Join(root, "link.txt")); err != nil {
+		t.Fatal(err)
+	}
+
+	idx, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := paths(idx); !slices.Equal(got, []string{"main.go"}) {
+		t.Fatalf("symlinks leaked into index: %v", got)
+	}
+	if _, err := idx.Read("link.txt", 0); err == nil {
+		t.Fatal("read through symlink should fail")
+	}
+}
+
+func TestReadRefusesLargeFiles(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "big.bin", string(make([]byte, MaxReadSize+1)))
+	write(t, root, "small.txt", "0123456789")
+	idx, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := idx.Read("big.bin", 10); !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("got %v, want ErrTooLarge", err)
+	}
+	got, err := idx.Read("small.txt", 4)
+	if err != nil || string(got) != "0123" {
+		t.Fatalf("limited read: %q %v", got, err)
+	}
+}
+
+func TestManifests(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "package.json", `{"name":"app","scripts":{"test":"vitest"},"dependencies":{"next":"15.0.0"}}`)
+	write(t, root, "go.mod", "module example.com/x\n\ngo 1.27\n\nrequire github.com/jackc/pgx/v5 v5.7.0\n\nrequire github.com/go-sql-driver/mysql v1.9.0 // indirect\n")
+	idx, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pj := idx.Manifests.PackageJSON
+	if pj == nil || pj.Scripts["test"] != "vitest" || pj.Dependencies["next"] == "" {
+		t.Fatalf("package.json: %+v", pj)
+	}
+	gm := idx.Manifests.GoMod
+	if gm == nil || gm.GoVersion != "1.27" || !slices.Equal(gm.Requires, []string{"github.com/jackc/pgx/v5"}) {
+		t.Fatalf("go.mod: %+v", gm)
+	}
+}
+
+func TestManifestParseErrorIsReported(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "package.json", `{"name":`)
+	if _, err := Scan(root); err == nil {
+		t.Fatal("expected parse error")
+	}
+}
+
+func TestMatchGlob(t *testing.T) {
+	tests := []struct {
+		pattern, name string
+		want          bool
+	}{
+		{"**/*.go", "main.go", true},
+		{"**/*.go", "a/b/c.go", true},
+		{"src/**/*.ts", "src/x.ts", true},
+		{"src/**/*.ts", "lib/x.ts", false},
+		{"*.yaml", "a/b.yaml", false},
+		{"app/**/route.ts", "app/api/users/route.ts", true},
+		{"[", "x", false},
+	}
+	for _, tt := range tests {
+		if got := MatchGlob(tt.pattern, tt.name); got != tt.want {
+			t.Errorf("MatchGlob(%q, %q) = %v", tt.pattern, tt.name, got)
+		}
+	}
+}
+
+func TestScan10kFiles(t *testing.T) {
+	if testing.Short() {
+		t.Skip("slow")
+	}
+	root := t.TempDir()
+	for i := range 10_000 {
+		write(t, root, fmt.Sprintf("pkg%03d/file%04d.ts", i%100, i), "x")
+	}
+	start := time.Now()
+	idx, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	elapsed := time.Since(start)
+	t.Logf("indexed %d files in %v", len(idx.Files()), elapsed)
+	// Budget is 300ms on a dev machine (SPRINT_PLAN S1-T3); CI runners and
+	// -race are slower, so the hard bound here is looser.
+	if elapsed > 2*time.Second {
+		t.Fatalf("scan too slow: %v", elapsed)
+	}
+}

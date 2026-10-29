@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/burhon97/senior-kit/schemas/cli-output.v1.json",
+  "title": "seniorkit init/update --json output v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "command", "toolVersion", "root", "packs", "facets", "evidence", "files", "conflicts", "applied", "pending"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "command": { "enum": ["init", "update"] },
+    "toolVersion": { "type": "string" },
+    "root": { "type": "string" },
+    "packs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "version"],
+        "properties": { "id": { "type": "string" }, "version": { "type": "string" } }
+      }
+    },
+    "facets": {
+      "type": "object",
+      "additionalProperties": { "type": "array", "items": { "type": "string" } }
+    },
+    "evidence": {
+      "description": "Maps \"facet=value\" to the files that produced it.",
+      "type": "object",
+      "additionalProperties": { "type": "array", "items": { "type": "string" } }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "status", "blocks", "diff"],
+        "properties": {
+          "path": { "type": "string" },
+          "status": { "enum": ["create", "update", "unchanged", "skipped"] },
+          "reason": { "type": "string" },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "action"],
+              "properties": {
+                "id": { "type": "string" },
+                "action": { "enum": ["create", "update", "remove", "unchanged", "conflict", "kept-deleted"] }
+              }
+            }
+          },
+          "diff": { "type": "string", "description": "Uncolored unified diff; empty when unchanged." }
+        }
+      }
+    },
+    "conflicts": {
+      "description": "Hand-edited managed blocks that were kept, as \"FILE: BLOCK\".",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "applied": {
+      "description": "Files written by this run.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "pending": {
+      "description": "True when changes exist that this run did not write.",
+      "type": "boolean"
+    }
+  }
+}
