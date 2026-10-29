@@ -1,0 +1,39 @@
+# SeniorKit
+
+Make AI coding assistants (Claude Code, OpenAI Codex) produce senior-level, secure code.
+
+- `seniorkit init`: detects your stack and generates a lean `CLAUDE.md`, `AGENTS.md`, and `.claude/` (agents, skills, hooks), always through a diff you approve.
+- `seniorkit update`: refreshes that config as your project changes and keeps your own rules.
+- `seniorkit audit`: scores your AI setup and security posture, with concrete fixes.
+
+> Status: pre-alpha. See [SPRINT_PLAN.md](SPRINT_PLAN.md) for the MVP plan.
+
+## Repository layout
+
+| Path | What |
+|---|---|
+| `cli/` | Go CLI (`seniorkit`), a single static binary |
+| `packs/` | Stack packs (detection, rules, templates, checks), embedded into the CLI |
+| `plugin/` | Claude Code plugin (slash commands that call the CLI) |
+| `backend/` | Go API: accounts, API keys, audit report history, pack registry |
+| `frontend/` | React + Vite dashboard, organized with Feature-Sliced Design |
+| `schemas/` | JSON Schemas shared between the CLI, backend, and plugin |
+| `docs/` | User docs and ADRs |
+
+## Development quick start
+
+Requirements: Go 1.27.3+, Node 24+, pnpm 11, Docker, golangci-lint v2.
+
+1. `cp .env.example .env`. If ports 5432, 8080, or 5173 are taken, change the `*_HOST_PORT` values.
+2. `make dev` starts Postgres, runs migrations, and starts the backend and the frontend dev server.
+3. `curl localhost:8080/healthz` should return `{"status":"ok"}`. The frontend is at http://localhost:5173.
+4. `make lint test` runs every linter and test suite (CI runs the same).
+5. `make build-cli && ./bin/seniorkit version`.
+
+Run `make help` for all targets.
+
+## Security
+
+- Never commit secrets. Only `.env.example` is tracked. CI runs gitleaks on the full history.
+- Dependencies are scanned with govulncheck and `pnpm audit` on every PR and weekly.
+- The CLI never uploads source code. Report uploads are opt-in and contain audit metadata only.

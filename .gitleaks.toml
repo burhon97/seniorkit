@@ -1,0 +1,14 @@
+# gitleaks config: default rules plus repo-specific allowlists.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Intentional test fixtures and local-dev placeholders"
+paths = [
+  '''^\.env\.example$''',
+  # Vulnerable fixture projects plant fake secrets on purpose (S3-T1).
+  '''^testdata/fixtures/[^/]+-vuln/''',
+  '''^cli/internal/secrets/testdata/''',
+  # Vendored skill doc: "don't do this" examples (AWS's documented example key).
+  '''^\.claude/skills/golang-security/references/secrets\.md$''',
+]

@@ -1,0 +1,4 @@
+# Stub pack definition. The v1 schema lands in S1-T2.
+id: go
+version: 0.0.0
+name: Go

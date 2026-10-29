@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/burhon97/senior-kit/packs/schema/pack.schema.json",
+  "title": "SeniorKit pack (draft, finalized in S1-T2)",
+  "type": "object",
+  "required": ["id", "version"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "version": { "type": "string" },
+    "name": { "type": "string" }
+  }
+}

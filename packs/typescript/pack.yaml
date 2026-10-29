@@ -1,0 +1,4 @@
+# Stub pack definition. The v1 schema lands in S1-T2.
+id: typescript
+version: 0.0.0
+name: TypeScript (React / Next.js / Node)
