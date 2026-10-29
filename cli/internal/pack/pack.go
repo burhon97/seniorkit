@@ -1,0 +1,247 @@
+package pack
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"path"
+	"regexp"
+	"strings"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+	"go.yaml.in/yaml/v3"
+	"golang.org/x/text/language"
+	"golang.org/x/text/message"
+)
+
+const schemaPath = "schema/pack.schema.json"
+
+// Pack is a parsed, validated stack pack.
+type Pack struct {
+	Schema  int    `yaml:"schema"`
+	ID      string `yaml:"id"`
+	Version string `yaml:"version"`
+	Name    string `yaml:"name"`
+	Detect  Detect `yaml:"detect"`
+	Rules   []Rule `yaml:"rules"`
+}
+
+// Detect holds the declarative detection rules.
+type Detect struct {
+	Applies []Condition `yaml:"applies"`
+	Facets  []FacetRule `yaml:"facets"`
+}
+
+// FacetRule sets Facet=Value when any condition matches. With an empty Value,
+// its single json_keys condition supplies the values.
+type FacetRule struct {
+	Facet string      `yaml:"facet"`
+	Value string      `yaml:"value"`
+	Any   []Condition `yaml:"any"`
+}
+
+// Condition is exactly one detection rule type.
+type Condition struct {
+	FileExists   string        `yaml:"file_exists,omitempty" json:"file_exists,omitempty"`
+	Glob         string        `yaml:"glob,omitempty" json:"glob,omitempty"`
+	GomodRequire string        `yaml:"gomod_require,omitempty" json:"gomod_require,omitempty"`
+	JSONPath     *JSONRef      `yaml:"json_path,omitempty" json:"json_path,omitempty"`
+	JSONKeys     *JSONRef      `yaml:"json_keys,omitempty" json:"json_keys,omitempty"`
+	ContentRegex *ContentRegex `yaml:"content_regex,omitempty" json:"content_regex,omitempty"`
+
+	// Compiled is set by Load for content_regex conditions.
+	Compiled *regexp.Regexp `yaml:"-" json:"-"`
+}
+
+// JSONRef points at a dotted path inside a JSON file.
+type JSONRef struct {
+	File string `yaml:"file" json:"file"`
+	Path string `yaml:"path" json:"path"`
+}
+
+// ContentRegex matches an RE2 pattern against files selected by a glob.
+type ContentRegex struct {
+	Files   string `yaml:"files" json:"files"`
+	Pattern string `yaml:"pattern" json:"pattern"`
+}
+
+// Rule is one entry of the shared rule model.
+type Rule struct {
+	ID        string `yaml:"id"`
+	Section   string `yaml:"section"`
+	Level     string `yaml:"level"`
+	Text      string `yaml:"text"`
+	When      string `yaml:"when"`
+	Targets   string `yaml:"targets"`
+	Rationale string `yaml:"rationale"`
+}
+
+// LoadAll loads and validates every pack in fsys, sorted by id.
+func LoadAll(fsys fs.FS) ([]*Pack, error) {
+	ids, err := IDs(fsys)
+	if err != nil {
+		return nil, err
+	}
+	schema, err := compileSchema(fsys)
+	if err != nil {
+		return nil, err
+	}
+	var errs []error
+	packs := make([]*Pack, 0, len(ids))
+	for _, id := range ids {
+		p, err := load(fsys, schema, id)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		packs = append(packs, p)
+	}
+	if err := errors.Join(errs...); err != nil {
+		return nil, err
+	}
+	return packs, nil
+}
+
+func compileSchema(fsys fs.FS) (*jsonschema.Schema, error) {
+	data, err := fs.ReadFile(fsys, schemaPath)
+	if err != nil {
+		return nil, fmt.Errorf("read pack schema: %w", err)
+	}
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("parse pack schema: %w", err)
+	}
+	c := jsonschema.NewCompiler()
+	if err := c.AddResource(schemaPath, doc); err != nil {
+		return nil, fmt.Errorf("add pack schema: %w", err)
+	}
+	s, err := c.Compile(schemaPath)
+	if err != nil {
+		return nil, fmt.Errorf("compile pack schema: %w", err)
+	}
+	return s, nil
+}
+
+func load(fsys fs.FS, schema *jsonschema.Schema, id string) (*Pack, error) {
+	file := path.Join(id, manifestName)
+	data, err := fs.ReadFile(fsys, file)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+
+	// Validate the generic document first so errors point at the exact field.
+	var doc any
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return nil, fmt.Errorf("%s: invalid YAML: %w", file, err)
+	}
+	if err := validate(schema, doc); err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+
+	var p Pack
+	if err := yaml.Unmarshal(data, &p); err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+	if p.ID != id {
+		return nil, fmt.Errorf("%s: /id: %q must match its directory name %q", file, p.ID, id)
+	}
+	if err := p.check(); err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+	return &p, nil
+}
+
+// validate checks doc against the schema and returns one line per leaf error,
+// each prefixed with its JSON pointer.
+func validate(schema *jsonschema.Schema, doc any) error {
+	// Round-trip through JSON so YAML scalars become JSON types.
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		return fmt.Errorf("convert to JSON: %w", err)
+	}
+	inst, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+	if err != nil {
+		return err
+	}
+	verr := schema.Validate(inst)
+	if verr == nil {
+		return nil
+	}
+	var ve *jsonschema.ValidationError
+	if !errors.As(verr, &ve) {
+		return verr
+	}
+	var lines []string
+	seen := map[string]bool{}
+	printer := message.NewPrinter(language.English)
+	var walk func(e *jsonschema.ValidationError)
+	walk = func(e *jsonschema.ValidationError) {
+		if len(e.Causes) > 0 {
+			for _, c := range e.Causes {
+				walk(c)
+			}
+			return
+		}
+		line := "/" + strings.Join(e.InstanceLocation, "/") + ": " + e.ErrorKind.LocalizedString(printer)
+		if !seen[line] {
+			seen[line] = true
+			lines = append(lines, line)
+		}
+	}
+	walk(ve)
+	return errors.New(strings.Join(lines, "; "))
+}
+
+// check enforces rules the JSON Schema cannot express.
+func (p *Pack) check() error {
+	var errs []error
+	for i := range p.Detect.Applies {
+		if err := compileCondition(&p.Detect.Applies[i]); err != nil {
+			errs = append(errs, fmt.Errorf("/detect/applies/%d: %w", i, err))
+		}
+	}
+	for i := range p.Detect.Facets {
+		fr := &p.Detect.Facets[i]
+		at := fmt.Sprintf("/detect/facets/%d", i)
+		for j := range fr.Any {
+			c := &fr.Any[j]
+			if err := compileCondition(c); err != nil {
+				errs = append(errs, fmt.Errorf("%s/any/%d: %w", at, j, err))
+			}
+			if c.JSONKeys != nil && (fr.Value != "" || len(fr.Any) != 1) {
+				errs = append(errs, fmt.Errorf("%s: json_keys must be the only condition of a facet rule without a value", at))
+			}
+		}
+		if fr.Value == "" && (len(fr.Any) != 1 || fr.Any[0].JSONKeys == nil) {
+			errs = append(errs, fmt.Errorf("%s: value is required unless the rule uses json_keys", at))
+		}
+	}
+	seen := map[string]bool{}
+	for i, r := range p.Rules {
+		if seen[r.ID] {
+			errs = append(errs, fmt.Errorf("/rules/%d/id: duplicate rule id %q", i, r.ID))
+		}
+		seen[r.ID] = true
+		if !strings.HasPrefix(r.ID, p.ID+".") {
+			errs = append(errs, fmt.Errorf("/rules/%d/id: %q must start with %q", i, r.ID, p.ID+"."))
+		}
+		if strings.Count(strings.TrimSpace(r.Text), "\n") > 1 {
+			errs = append(errs, fmt.Errorf("/rules/%d/text: at most 2 lines", i))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func compileCondition(c *Condition) error {
+	if c.ContentRegex == nil {
+		return nil
+	}
+	re, err := regexp.Compile(c.ContentRegex.Pattern)
+	if err != nil {
+		return fmt.Errorf("content_regex.pattern: %w", err)
+	}
+	c.Compiled = re
+	return nil
+}

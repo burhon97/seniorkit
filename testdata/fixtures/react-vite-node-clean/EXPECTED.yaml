@@ -1,0 +1,11 @@
+facets:
+  database: [postgres]
+  deploy: [docker]
+  framework: [express, react, vite]
+  language: [typescript]
+  lint: [eslint]
+  orm: [drizzle]
+  package_manager: [npm]
+  script: [build, dev, lint, start, test]
+  test: [vitest]
+  validation: [zod]

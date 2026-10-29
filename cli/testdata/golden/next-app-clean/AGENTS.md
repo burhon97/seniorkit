@@ -1,0 +1,57 @@
+<!-- seniorkit:begin id=intro hash=376a47bf52b8 -->
+# AGENTS.md
+
+Project guidance for AI coding agents. Blocks between `seniorkit` markers are managed by
+SeniorKit (`seniorkit update`); add your own rules outside them and they are kept.
+<!-- seniorkit:end id=intro -->
+
+<!-- seniorkit:begin id=stack hash=05c5635be23e -->
+## Stack
+
+- Next.js with React and TypeScript.
+- Data access through Prisma on PostgreSQL; the schema lives in `prisma/schema.prisma`.
+- Authentication: next-auth.
+<!-- seniorkit:end id=stack -->
+
+<!-- seniorkit:begin id=commands hash=a10ee857af42 -->
+## Commands
+
+- Test: `pnpm test`
+- Lint: `pnpm lint`
+- Typecheck: `pnpm typecheck`
+- Build: `pnpm build`
+- Before calling a task done, run the lint, typecheck, and test commands above and fix every failure.
+<!-- seniorkit:end id=commands -->
+
+<!-- seniorkit:begin id=architecture hash=8e550b2a9113 -->
+## Architecture
+
+- Keep TypeScript strict: no `any`, `@ts-ignore`, or non-null `!` to silence errors; fix the types instead.
+- Keep secrets, database access, and privileged logic in server code (Server Components, Route Handlers, Server Actions) and mark those modules with `import "server-only"`.
+- Never put secrets in `NEXT_PUBLIC_*` variables: they are bundled into the browser.
+- Reuse one shared Prisma client instance; never create a client per request.
+- Match the existing folder structure, naming, and patterns before introducing new ones; keep modules small and focused.
+- Ask before adding a dependency; prefer the platform and the libraries already in `package.json`.
+<!-- seniorkit:end id=architecture -->
+
+<!-- seniorkit:begin id=security hash=10ef27c715c9 -->
+## Security
+
+- Validate every external input (request body, params, search params, form data, env) with a Zod schema at the boundary; on `safeParse` failure return 400.
+- Treat every Route Handler and Server Action as a public endpoint: check authentication and authorization inside it.
+- Never hardcode secrets, tokens, or connection strings; read them from env and add new variables to `.env.example`.
+- Never use `$queryRawUnsafe` or `$executeRawUnsafe`; use the query API or `$queryRaw` tagged templates.
+- Never pass non-constant data to `dangerouslySetInnerHTML`, `eval`, or `new Function`.
+- Set security headers (CSP, `X-Content-Type-Options`, `Referrer-Policy`) in `next.config` `headers()` or middleware.
+- Never hand-roll sessions, JWT handling, or password hashing; use next-auth.
+- Return generic error messages to clients; log details server-side without secrets or personal data.
+<!-- seniorkit:end id=security -->
+
+<!-- seniorkit:begin id=testing hash=78ed23c8d614 -->
+## Testing
+
+- Add or update Vitest tests for every behavior change, following the existing test file locations.
+- Test components through Testing Library queries by role and label, not implementation details.
+- Cover critical user flows (sign-in, payments, data entry) with Playwright end-to-end tests.
+- Test the rejection path of every validated input and every authorization check, not only the happy path.
+<!-- seniorkit:end id=testing -->

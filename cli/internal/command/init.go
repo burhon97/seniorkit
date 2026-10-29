@@ -1,0 +1,290 @@
+package command
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"io"
+	"maps"
+	"os"
+	"slices"
+	"strings"
+
+	"github.com/spf13/cobra"
+	"golang.org/x/term"
+
+	"github.com/burhon97/senior-kit/cli/internal/buildinfo"
+	"github.com/burhon97/senior-kit/cli/internal/detect"
+	"github.com/burhon97/senior-kit/cli/internal/diff"
+	"github.com/burhon97/senior-kit/cli/internal/generate"
+	"github.com/burhon97/senior-kit/cli/internal/merge"
+)
+
+// isInteractive reports whether we can prompt: stdin and stdout are terminals.
+// Tests replace it.
+var isInteractive = func(in io.Reader, out io.Writer) bool {
+	fi, ok1 := in.(*os.File)
+	fo, ok2 := out.(*os.File)
+	return ok1 && ok2 && term.IsTerminal(int(fi.Fd())) && term.IsTerminal(int(fo.Fd()))
+}
+
+type planFlags struct {
+	dir    string
+	dryRun bool
+	yes    bool
+	asJSON bool
+	resets []string
+}
+
+func newInitCmd() *cobra.Command {
+	var f planFlags
+	cmd := &cobra.Command{
+		Use:   "init",
+		Short: "Detect the stack and generate CLAUDE.md and AGENTS.md",
+		Long: `Scans the project, detects its stack, and generates a lean CLAUDE.md and AGENTS.md.
+
+Nothing is written without consent: every change is shown as a diff first. In a terminal
+you confirm each file; elsewhere pass --yes. Content outside the seniorkit markers is
+never modified, and managed blocks you edited by hand are kept and reported.
+
+Exit codes: 0 done (or nothing to change), 1 error, 3 changes pending (not confirmed).`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return runPlan(cmd, "init", f)
+		},
+	}
+	cmd.Flags().StringVarP(&f.dir, "dir", "C", ".", "project root")
+	cmd.Flags().BoolVar(&f.dryRun, "dry-run", false, "show the changes without writing")
+	cmd.Flags().BoolVarP(&f.yes, "yes", "y", false, "apply all changes without prompting")
+	cmd.Flags().BoolVar(&f.asJSON, "json", false, "print the plan as JSON (schemas/cli-output.v1.json)")
+	cmd.Flags().StringArrayVar(&f.resets, "reset-block", nil, "overwrite hand edits in a managed block, as FILE:BLOCK (repeatable)")
+	cmd.MarkFlagsMutuallyExclusive("dry-run", "yes")
+	return cmd
+}
+
+func runPlan(cmd *cobra.Command, name string, f planFlags) error {
+	resets, err := parseResets(f.resets)
+	if err != nil {
+		return &ExitError{Code: ExitFailure, Err: err}
+	}
+	plan, err := generate.Build(f.dir, generate.Options{Reset: resets, ToolVersion: buildinfo.Version})
+	if err != nil {
+		return &ExitError{Code: ExitFailure, Err: err}
+	}
+
+	in, out, errOut := cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr()
+	interactive := !f.asJSON && !f.yes && !f.dryRun && isInteractive(in, out)
+	color := interactive && os.Getenv("NO_COLOR") == ""
+
+	if !f.asJSON {
+		printDetection(out, plan.Detection)
+		if len(plan.Detection.Packs) == 0 {
+			fmt.Fprintf(out, "No supported stack detected in %s (looked for package.json and go.mod). Nothing to do.\n", plan.Root)
+			return nil
+		}
+	}
+
+	var applied []string
+	switch {
+	case f.dryRun || !plan.Pending():
+	case f.yes:
+		applied, err = plan.Apply(func(generate.FilePlan) bool { return true })
+	case interactive:
+		reader := bufio.NewReader(in)
+		applied, err = plan.Apply(func(fp generate.FilePlan) bool {
+			fmt.Fprint(out, describeFile(fp, color))
+			return confirm(reader, out, fmt.Sprintf("Apply changes to %s?", fp.Path))
+		})
+	}
+	if err != nil {
+		return &ExitError{Code: ExitFailure, Err: err}
+	}
+	pending := plan.Pending() && len(applied) < countPending(plan)
+
+	if f.asJSON {
+		if err := writeJSON(out, name, plan, applied, pending); err != nil {
+			return &ExitError{Code: ExitFailure, Err: err}
+		}
+	} else {
+		if !interactive {
+			for _, fp := range plan.Files {
+				fmt.Fprint(out, describeFile(fp, color))
+			}
+		}
+		printConflicts(errOut, plan, name)
+		printSummary(out, plan, applied, f, interactive)
+	}
+
+	if pending && !f.dryRun && !interactive {
+		return &ExitError{Code: ExitPending}
+	}
+	return nil
+}
+
+func countPending(p *generate.Plan) int {
+	n := 0
+	for _, f := range p.Files {
+		if f.Pending() {
+			n++
+		}
+	}
+	return n
+}
+
+func parseResets(specs []string) (map[string][]string, error) {
+	out := map[string][]string{}
+	for _, s := range specs {
+		file, block, ok := strings.Cut(s, ":")
+		if !ok || file == "" || block == "" {
+			return nil, fmt.Errorf("--reset-block %q: want FILE:BLOCK, e.g. CLAUDE.md:security", s)
+		}
+		out[file] = append(out[file], block)
+	}
+	return out, nil
+}
+
+func printDetection(w io.Writer, det *detect.Result) {
+	if len(det.Packs) == 0 {
+		return
+	}
+	var packs []string
+	for _, p := range det.Packs {
+		packs = append(packs, p.ID+" "+p.Version)
+	}
+	fmt.Fprintf(w, "Detected packs: %s\n", strings.Join(packs, ", "))
+	for _, k := range sortedKeys(det.Facets) {
+		if k == "script" {
+			continue // noisy; visible in --json
+		}
+		fmt.Fprintf(w, "  %-16s %s\n", k+":", strings.Join(det.Facets[k], ", "))
+	}
+	fmt.Fprintln(w)
+}
+
+func describeFile(fp generate.FilePlan, color bool) string {
+	var b strings.Builder
+	switch fp.Status {
+	case generate.StatusSkipped:
+		fmt.Fprintf(&b, "%s: skipped (%s)\n", fp.Path, fp.Reason)
+	case generate.StatusUnchanged:
+		fmt.Fprintf(&b, "%s: up to date\n", fp.Path)
+	default:
+		fmt.Fprintf(&b, "%s: %s (%s)\n", fp.Path, fp.Status, summarizeBlocks(fp.Changes))
+		b.WriteString(diff.Unified(fp.Path, fp.Before, fp.After, color))
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+func summarizeBlocks(changes []merge.Change) string {
+	counts := map[merge.Action]int{}
+	var order []merge.Action
+	for _, c := range changes {
+		if counts[c.Action] == 0 {
+			order = append(order, c.Action)
+		}
+		counts[c.Action]++
+	}
+	var parts []string
+	for _, a := range order {
+		parts = append(parts, fmt.Sprintf("%d %s", counts[a], a))
+	}
+	return strings.Join(parts, ", ")
+}
+
+func printConflicts(w io.Writer, p *generate.Plan, name string) {
+	for _, c := range p.Conflicts() {
+		file, block, _ := strings.Cut(c, ": ")
+		fmt.Fprintf(w, "! %s: block %q was edited by hand, so your version was kept.\n", file, block)
+		fmt.Fprintf(w, "  Move custom rules outside the markers, then run: seniorkit %s --reset-block %s:%s\n", name, file, block)
+	}
+}
+
+func printSummary(w io.Writer, p *generate.Plan, applied []string, f planFlags, interactive bool) {
+	n := countPending(p)
+	switch {
+	case n == 0:
+		fmt.Fprintln(w, "No changes.")
+	case len(applied) > 0:
+		fmt.Fprintf(w, "Wrote %s.\n", strings.Join(applied, ", "))
+	case f.dryRun:
+		fmt.Fprintf(w, "Dry run: %d file(s) would change.\n", n)
+	case interactive:
+		fmt.Fprintln(w, "No files written.")
+	default:
+		fmt.Fprintf(w, "Not a terminal, so nothing was written: %d file(s) would change. Re-run with --yes to apply.\n", n)
+	}
+}
+
+func confirm(r *bufio.Reader, w io.Writer, question string) bool {
+	fmt.Fprintf(w, "%s [y/N] ", question)
+	line, err := r.ReadString('\n')
+	if err != nil && line == "" {
+		fmt.Fprintln(w)
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(line)) {
+	case "y", "yes":
+		return true
+	}
+	return false
+}
+
+type jsonFile struct {
+	Path   string         `json:"path"`
+	Status string         `json:"status"`
+	Reason string         `json:"reason,omitempty"`
+	Blocks []merge.Change `json:"blocks"`
+	Diff   string         `json:"diff"`
+}
+
+type jsonOutput struct {
+	SchemaVersion int                 `json:"schemaVersion"`
+	Command       string              `json:"command"`
+	ToolVersion   string              `json:"toolVersion"`
+	Root          string              `json:"root"`
+	Packs         []detect.PackRef    `json:"packs"`
+	Facets        detect.Facets       `json:"facets"`
+	Evidence      map[string][]string `json:"evidence"`
+	Files         []jsonFile          `json:"files"`
+	Conflicts     []string            `json:"conflicts"`
+	Applied       []string            `json:"applied"`
+	Pending       bool                `json:"pending"`
+}
+
+func writeJSON(w io.Writer, name string, p *generate.Plan, applied []string, pending bool) error {
+	o := jsonOutput{
+		SchemaVersion: 1,
+		Command:       name,
+		ToolVersion:   buildinfo.Version,
+		Root:          p.Root,
+		Packs:         p.Detection.Packs,
+		Facets:        p.Detection.Facets,
+		Evidence:      p.Detection.Evidence,
+		Files:         []jsonFile{},
+		Conflicts:     nonNil(p.Conflicts()),
+		Applied:       nonNil(applied),
+		Pending:       pending,
+	}
+	for _, f := range p.Files {
+		jf := jsonFile{Path: f.Path, Status: string(f.Status), Reason: f.Reason, Blocks: f.Changes, Diff: diff.Unified(f.Path, f.Before, f.After, false)}
+		if jf.Blocks == nil {
+			jf.Blocks = []merge.Change{}
+		}
+		o.Files = append(o.Files, jf)
+	}
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(o)
+}
+
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}
+
+func sortedKeys(m detect.Facets) []string {
+	return slices.Sorted(maps.Keys(m))
+}

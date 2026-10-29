@@ -1,0 +1,71 @@
+// Package state reads and writes .seniorkit/state.json: what SeniorKit last
+// detected and which managed blocks it wrote to each file. Commit it, so a
+// teammate's run knows which blocks were deleted on purpose.
+package state
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+
+	"github.com/burhon97/senior-kit/cli/internal/detect"
+	"github.com/burhon97/senior-kit/cli/internal/fsx"
+)
+
+// Path is the state file location relative to the project root.
+const Path = ".seniorkit/state.json"
+
+// SchemaVersion is the current state file format.
+const SchemaVersion = 1
+
+// State is the persisted state.
+type State struct {
+	SchemaVersion int                 `json:"schemaVersion"`
+	ToolVersion   string              `json:"toolVersion"`
+	Packs         []detect.PackRef    `json:"packs"`
+	Facets        detect.Facets       `json:"facets"`
+	Files         map[string]FileInfo `json:"files"`
+}
+
+// FileInfo records the managed blocks SeniorKit owns in one file.
+type FileInfo struct {
+	Blocks []string `json:"blocks"`
+}
+
+// Load reads the state under root. A missing file yields an empty state.
+func Load(root string) (*State, error) {
+	data, err := os.ReadFile(filepath.Join(root, Path)) //nolint:gosec // G304: fixed path under the project root
+	if errors.Is(err, fs.ErrNotExist) {
+		return &State{SchemaVersion: SchemaVersion, Files: map[string]FileInfo{}}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", Path, err)
+	}
+	var s State
+	if err := json.Unmarshal(data, &s); err != nil {
+		return nil, fmt.Errorf("parse %s: %w (delete it to start over)", Path, err)
+	}
+	if s.SchemaVersion != SchemaVersion {
+		return nil, fmt.Errorf("%s has schemaVersion %d; this seniorkit understands %d", Path, s.SchemaVersion, SchemaVersion)
+	}
+	if s.Files == nil {
+		s.Files = map[string]FileInfo{}
+	}
+	return &s, nil
+}
+
+// Save writes the state under root atomically.
+func (s *State) Save(root string) error {
+	p := filepath.Join(root, Path)
+	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+		return fmt.Errorf("create %s: %w", filepath.Dir(p), err)
+	}
+	data, err := json.MarshalIndent(s, "", "  ")
+	if err != nil {
+		return err
+	}
+	return fsx.WriteFileAtomic(p, append(data, '\n'), 0o644)
+}

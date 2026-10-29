@@ -1,0 +1,128 @@
+package model
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/burhon97/senior-kit/cli/internal/pack"
+)
+
+func testPack(id string, facets []string, rules ...pack.Rule) *pack.Pack {
+	p := &pack.Pack{ID: id, Version: "1.0.0", Rules: rules}
+	for _, f := range facets {
+		p.Detect.Facets = append(p.Detect.Facets, pack.FacetRule{Facet: f})
+	}
+	return p
+}
+
+func ids(rules []*Rule) string {
+	var s []string
+	for _, r := range rules {
+		s = append(s, r.ID)
+	}
+	return strings.Join(s, ",")
+}
+
+func TestSelectFiltersAndOrders(t *testing.T) {
+	ts := testPack("ts", []string{"framework", "orm"},
+		pack.Rule{ID: "ts.testing.b", Section: "testing", Level: "must", Text: "b"},
+		pack.Rule{ID: "ts.security.z", Section: "security", Level: "must", Text: "z"},
+		pack.Rule{ID: "ts.security.a", Section: "security", Level: "must", Text: "a", When: `orm == "prisma"`},
+		pack.Rule{ID: "ts.stack.next", Section: "stack", Level: "info", Text: "n", When: `framework == "next"`},
+		pack.Rule{ID: "ts.security.claude", Section: "security", Level: "must", Text: "c", Targets: "claude"},
+		pack.Rule{ID: "ts.security.drizzle", Section: "security", Level: "must", Text: "d", When: `orm == "drizzle"`},
+	)
+	goPack := testPack("go", []string{"router"},
+		pack.Rule{ID: "go.security.x", Section: "security", Level: "must", Text: "x"},
+	)
+	m, err := New([]*pack.Pack{ts, goPack})
+	if err != nil {
+		t.Fatal(err)
+	}
+	facets := map[string][]string{"framework": {"next"}, "orm": {"prisma"}}
+
+	got := ids(m.Select([]string{"ts"}, facets, TargetAgents))
+	want := "ts.stack.next,ts.security.z,ts.security.a,ts.testing.b"
+	if got != want {
+		t.Fatalf("agents:\n got %s\nwant %s", got, want)
+	}
+	got = ids(m.Select([]string{"ts"}, facets, TargetClaude))
+	want = "ts.stack.next,ts.security.z,ts.security.a,ts.security.claude,ts.testing.b"
+	if got != want {
+		t.Fatalf("claude:\n got %s\nwant %s", got, want)
+	}
+	// Deterministic across runs.
+	for range 20 {
+		if again := ids(m.Select([]string{"ts"}, facets, TargetClaude)); again != got {
+			t.Fatalf("nondeterministic order: %s vs %s", again, got)
+		}
+	}
+}
+
+func TestNewRejects(t *testing.T) {
+	tests := []struct {
+		name  string
+		packs []*pack.Pack
+		want  string
+	}{
+		{
+			"duplicate id across packs",
+			[]*pack.Pack{
+				testPack("a", nil, pack.Rule{ID: "x.security.one", Section: "security", Text: "1"}),
+				testPack("b", nil, pack.Rule{ID: "x.security.one", Section: "security", Text: "2"}),
+			},
+			"defined in packs a and b",
+		},
+		{
+			"unknown facet",
+			[]*pack.Pack{testPack("a", []string{"framework"}, pack.Rule{ID: "a.security.one", Section: "security", Text: "1", When: `framwork == "next"`})},
+			`unknown facet "framwork"`,
+		},
+		{
+			"bad expression",
+			[]*pack.Pack{testPack("a", []string{"orm"}, pack.Rule{ID: "a.security.one", Section: "security", Text: "1", When: `orm ==`})},
+			"rule a.security.one: when",
+		},
+		{
+			"bad template",
+			[]*pack.Pack{testPack("a", nil, pack.Rule{ID: "a.commands.one", Section: "commands", Text: "{{run }"})},
+			"rule a.commands.one: text",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := New(tt.packs)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("got %v, want error containing %q", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestRenderRunHelper(t *testing.T) {
+	m, err := New([]*pack.Pack{testPack("a", []string{"package_manager"},
+		pack.Rule{ID: "a.commands.test", Section: "commands", Text: "Test: `{{run \"test\"}}`, lint: `{{run \"lint\"}}`"},
+	)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := m.Select([]string{"a"}, nil, TargetClaude)[0]
+	for pm, want := range map[string]string{
+		"pnpm": "Test: `pnpm test`, lint: `pnpm lint`",
+		"npm":  "Test: `npm test`, lint: `npm run lint`",
+		"bun":  "Test: `bun run test`, lint: `bun run lint`",
+		"":     "Test: `npm test`, lint: `npm run lint`",
+	} {
+		facets := map[string][]string{}
+		if pm != "" {
+			facets["package_manager"] = []string{pm}
+		}
+		got, err := r.Render(Data{Facets: facets})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Errorf("pm %q: got %q, want %q", pm, got, want)
+		}
+	}
+}

@@ -1,0 +1,51 @@
+<!-- seniorkit:begin id=intro hash=376a47bf52b8 -->
+# AGENTS.md
+
+Project guidance for AI coding agents. Blocks between `seniorkit` markers are managed by
+SeniorKit (`seniorkit update`); add your own rules outside them and they are kept.
+<!-- seniorkit:end id=intro -->
+
+<!-- seniorkit:begin id=stack hash=7c55c226e9cd -->
+## Stack
+
+- React single-page app built with Vite.
+- Node API on Express.
+- Data access through Drizzle ORM on PostgreSQL.
+<!-- seniorkit:end id=stack -->
+
+<!-- seniorkit:begin id=commands hash=5ac000e141a4 -->
+## Commands
+
+- Test: `npm test`
+- Lint: `npm run lint`
+- Typecheck: `npx tsc --noEmit`
+- Build: `npm run build`
+- Before calling a task done, run the lint, typecheck, and test commands above and fix every failure.
+<!-- seniorkit:end id=commands -->
+
+<!-- seniorkit:begin id=architecture hash=6346c07bea64 -->
+## Architecture
+
+- Keep TypeScript strict: no `any`, `@ts-ignore`, or non-null `!` to silence errors; fix the types instead.
+- Never put secrets in `VITE_*` variables: they are bundled into the browser.
+- Match the existing folder structure, naming, and patterns before introducing new ones; keep modules small and focused.
+- Ask before adding a dependency; prefer the platform and the libraries already in `package.json`.
+<!-- seniorkit:end id=architecture -->
+
+<!-- seniorkit:begin id=security hash=01c5cc23a1fc -->
+## Security
+
+- Validate every external input (request body, params, search params, form data, env) with a Zod schema at the boundary; on `safeParse` failure return 400.
+- Never hardcode secrets, tokens, or connection strings; read them from env and add new variables to `.env.example`.
+- Never build SQL with string interpolation or `sql.raw()`; use the query builder or the `sql` tagged template.
+- Never pass non-constant data to `dangerouslySetInnerHTML`, `eval`, or `new Function`.
+- Send security headers (`helmet` or `@fastify/helmet`) and set session cookies `httpOnly`, `secure`, and `sameSite`.
+- Return generic error messages to clients; log details server-side without secrets or personal data.
+<!-- seniorkit:end id=security -->
+
+<!-- seniorkit:begin id=testing hash=b58cbd64c029 -->
+## Testing
+
+- Add or update Vitest tests for every behavior change, following the existing test file locations.
+- Test the rejection path of every validated input and every authorization check, not only the happy path.
+<!-- seniorkit:end id=testing -->

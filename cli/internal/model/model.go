@@ -1,0 +1,157 @@
+// Package model is SeniorKit's single rule model: every pack's rules, with
+// compiled conditions, selected against detected facets and rendered to text
+// for any target (CLAUDE.md, AGENTS.md).
+package model
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"text/template"
+
+	"github.com/burhon97/senior-kit/cli/internal/pack"
+)
+
+// Sections in render order.
+var Sections = []string{"stack", "commands", "architecture", "security", "testing"}
+
+// Targets a rule can render to.
+const (
+	TargetClaude = "claude"
+	TargetAgents = "agents"
+)
+
+// Rule is a pack rule with its condition and text template compiled.
+type Rule struct {
+	pack.Rule
+	Pack string
+	// order is the rule's position across all packs (packs by id, then
+	// declaration order), so pack authors control reading order.
+	order int
+	when  Expr
+	text  *template.Template
+}
+
+// Model holds the compiled rules of every pack.
+type Model struct {
+	rules []*Rule
+}
+
+// Data is what rule text templates can reference.
+type Data struct {
+	Facets    map[string][]string
+	GoVersion string
+}
+
+// New compiles the rules of packs. It rejects duplicate ids across packs,
+// malformed conditions or templates, and conditions naming facets no pack
+// declares (so a typo cannot silently evaluate to false).
+func New(packs []*pack.Pack) (*Model, error) {
+	known := map[string]bool{}
+	for _, p := range packs {
+		for _, fr := range p.Detect.Facets {
+			known[fr.Facet] = true
+		}
+	}
+
+	var errs []error
+	seen := map[string]string{}
+	m := &Model{}
+	for _, p := range packs {
+		for _, pr := range p.Rules {
+			if other, dup := seen[pr.ID]; dup {
+				errs = append(errs, fmt.Errorf("rule %s: defined in packs %s and %s", pr.ID, other, p.ID))
+				continue
+			}
+			seen[pr.ID] = p.ID
+
+			when, err := Compile(pr.When)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("rule %s: when: %w", pr.ID, err))
+				continue
+			}
+			for _, f := range FacetNames(when) {
+				if !known[f] {
+					errs = append(errs, fmt.Errorf("rule %s: when references unknown facet %q", pr.ID, f))
+				}
+			}
+			tmpl, err := template.New(pr.ID).Funcs(funcs(nil)).Option("missingkey=error").Parse(pr.Text)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("rule %s: text: %w", pr.ID, err))
+				continue
+			}
+			m.rules = append(m.rules, &Rule{Rule: pr, Pack: p.ID, order: len(m.rules), when: when, text: tmpl})
+		}
+	}
+	if err := errors.Join(errs...); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+// Select returns the rules of the applied packs whose condition holds and
+// that render to target, ordered by section, then pack, then declaration.
+func (m *Model) Select(applied []string, facets map[string][]string, target string) []*Rule {
+	var out []*Rule
+	for _, r := range m.rules {
+		if !slices.Contains(applied, r.Pack) || !r.renders(target) || !r.when.Eval(facets) {
+			continue
+		}
+		out = append(out, r)
+	}
+	slices.SortFunc(out, func(a, b *Rule) int {
+		if c := slices.Index(Sections, a.Section) - slices.Index(Sections, b.Section); c != 0 {
+			return c
+		}
+		return a.order - b.order
+	})
+	return out
+}
+
+func (r *Rule) renders(target string) bool {
+	return r.Targets == "" || r.Targets == "both" || r.Targets == target
+}
+
+// Render executes the rule text against d.
+func (r *Rule) Render(d Data) (string, error) {
+	var b strings.Builder
+	t, err := r.text.Clone()
+	if err != nil {
+		return "", err
+	}
+	if err := t.Funcs(funcs(d.Facets)).Execute(&b, d); err != nil {
+		return "", fmt.Errorf("rule %s: %w", r.ID, err)
+	}
+	return strings.TrimSpace(b.String()), nil
+}
+
+func funcs(facets map[string][]string) template.FuncMap {
+	return template.FuncMap{
+		// run turns a package.json script name into the command for the
+		// detected package manager.
+		"run": func(script string) string { return runScript(facets["package_manager"], script) },
+		// facet joins a facet's values for display, e.g. "chi" or "jest, vitest".
+		"facet": func(name string) string { return strings.Join(facets[name], ", ") },
+		// has reports whether a facet holds a value.
+		"has": func(name, value string) bool { return slices.Contains(facets[name], value) },
+	}
+}
+
+func runScript(pms []string, script string) string {
+	pm := "npm"
+	if len(pms) > 0 {
+		pm = pms[0]
+	}
+	switch pm {
+	case "pnpm", "yarn":
+		return pm + " " + script
+	case "bun":
+		return "bun run " + script
+	default:
+		if script == "test" || script == "start" {
+			return "npm " + script
+		}
+		return "npm run " + script
+	}
+}

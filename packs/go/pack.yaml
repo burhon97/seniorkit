@@ -1,4 +1,223 @@
-# Stub pack definition. The v1 schema lands in S1-T2.
+# Go pack: HTTP services and CLIs.
+schema: 1
 id: go
-version: 0.0.0
+version: 0.1.0
 name: Go
+detect:
+  applies:
+    - file_exists: go.mod
+  facets:
+    - facet: language
+      value: go
+      any:
+        - file_exists: go.mod
+    - facet: router
+      value: chi
+      any:
+        - gomod_require: github.com/go-chi/chi
+    - facet: router
+      value: gin
+      any:
+        - gomod_require: github.com/gin-gonic/gin
+    - facet: router
+      value: echo
+      any:
+        - gomod_require: github.com/labstack/echo
+    - facet: router
+      value: fiber
+      any:
+        - gomod_require: github.com/gofiber/fiber
+    - facet: router
+      value: net-http
+      any:
+        - content_regex: { files: "**/*.go", pattern: "http\\.NewServeMux\\(" }
+    - facet: database
+      value: postgres
+      any:
+        - gomod_require: github.com/jackc/pgx
+        - gomod_require: github.com/lib/pq
+    - facet: database
+      value: mysql
+      any:
+        - gomod_require: github.com/go-sql-driver/mysql
+    - facet: database
+      value: sqlite
+      any:
+        - gomod_require: github.com/mattn/go-sqlite3
+        - gomod_require: modernc.org/sqlite
+    - facet: db_access
+      value: pgx
+      any:
+        - gomod_require: github.com/jackc/pgx
+    - facet: db_access
+      value: sqlc
+      any:
+        - file_exists: sqlc.yaml
+        - file_exists: sqlc.yml
+        - file_exists: sqlc.json
+    - facet: db_access
+      value: gorm
+      any:
+        - gomod_require: gorm.io/gorm
+    - facet: db_access
+      value: sqlx
+      any:
+        - gomod_require: github.com/jmoiron/sqlx
+    - facet: migrations
+      value: goose
+      any:
+        - gomod_require: github.com/pressly/goose
+    - facet: migrations
+      value: golang-migrate
+      any:
+        - gomod_require: github.com/golang-migrate/migrate
+    - facet: migrations
+      value: atlas
+      any:
+        - file_exists: atlas.hcl
+    - facet: auth
+      value: jwt
+      any:
+        - gomod_require: github.com/golang-jwt/jwt
+    - facet: test
+      value: testify
+      any:
+        - gomod_require: github.com/stretchr/testify
+    - facet: lint
+      value: golangci-lint
+      any:
+        - file_exists: .golangci.yml
+        - file_exists: .golangci.yaml
+    - facet: deploy
+      value: docker
+      any:
+        - file_exists: Dockerfile
+    - facet: deploy
+      value: fly
+      any:
+        - file_exists: fly.toml
+rules:
+  - id: go.stack.module
+    section: stack
+    level: info
+    text: "Go{{with .GoVersion}} {{.}}{{end}} module: binaries in `cmd/`, application code in `internal/`."
+  - id: go.stack.router
+    section: stack
+    level: info
+    when: "router"
+    text: "HTTP routing: {{facet \"router\"}}."
+  - id: go.stack.database
+    section: stack
+    level: info
+    when: "db_access"
+    text: "Database access: {{facet \"db_access\"}}{{if has \"database\" \"postgres\"}} on PostgreSQL{{end}}{{if has \"migrations\" \"goose\"}}; migrations with goose{{else if has \"migrations\" \"golang-migrate\"}}; migrations with golang-migrate{{end}}."
+  - id: go.commands.test
+    section: commands
+    level: info
+    text: "Test: `go test -race ./...`"
+  - id: go.commands.vet
+    section: commands
+    level: info
+    text: "Vet: `go vet ./...`{{if has \"lint\" \"golangci-lint\"}}; lint: `golangci-lint run`{{end}}"
+  - id: go.commands.vuln
+    section: commands
+    level: info
+    text: "Vulnerabilities: `govulncheck ./...`"
+  - id: go.commands.verify
+    section: commands
+    level: must
+    text: "Before calling a task done, run the test, vet, and lint commands above and fix every failure."
+  - id: go.architecture.layers
+    section: architecture
+    level: must
+    when: "router"
+    text: "Keep handlers thin: decode and validate in the handler, business logic in a service, SQL in a repository or store package."
+  - id: go.architecture.errors
+    section: architecture
+    level: must
+    text: "Wrap errors with context (`fmt.Errorf(\"doing x: %w\", err)`) and handle each error once: log it or return it, not both."
+  - id: go.architecture.context
+    section: architecture
+    level: must
+    text: "Pass `context.Context` as the first parameter through every call that does I/O; never store it in a struct."
+  - id: go.architecture.goroutines
+    section: architecture
+    level: must
+    text: "Give every goroutine a clear exit (context cancellation or a closed channel); no fire-and-forget goroutines in request paths."
+  - id: go.architecture.interfaces
+    section: architecture
+    level: should
+    text: "Define interfaces where they are consumed, keep them small, and return concrete types."
+  - id: go.architecture.logging
+    section: architecture
+    level: should
+    text: "Log with `log/slog` structured fields; never log secrets, tokens, or full request bodies."
+  - id: go.architecture.dependencies
+    section: architecture
+    level: should
+    text: "Prefer the standard library; ask before adding a dependency."
+  - id: go.security.sql
+    section: security
+    level: never
+    when: "database"
+    text: "Never build SQL with `fmt.Sprintf` or string concatenation; pass values as query parameters (`$1`, `$2`)."
+  - id: go.security.sqlc
+    section: security
+    level: should
+    when: "db_access == \"sqlc\""
+    text: "Write queries in the sqlc query files and regenerate; do not hand-write SQL strings in Go code."
+  - id: go.security.input
+    section: security
+    level: must
+    when: "router"
+    text: "Decode request bodies through `http.MaxBytesReader` with `DisallowUnknownFields`, then validate every field before use."
+  - id: go.security.server-timeouts
+    section: security
+    level: must
+    when: "router"
+    text: "Configure `http.Server` timeouts (`ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout`); never use bare `http.ListenAndServe`."
+  - id: go.security.errors
+    section: security
+    level: must
+    when: "router"
+    text: "Return generic error messages to clients; keep internal error details in logs."
+  - id: go.security.secrets
+    section: security
+    level: never
+    text: "Never hardcode secrets or credentials; read them from env and add new variables to `.env.example`."
+  - id: go.security.crypto
+    section: security
+    level: never
+    text: "Never use `math/rand` for tokens or keys (use `crypto/rand`), and never set `InsecureSkipVerify: true`."
+  - id: go.security.exec
+    section: security
+    level: never
+    text: "Never pass user input to a shell (`sh -c`); call `exec.Command` with an explicit argument list."
+  - id: go.security.jwt
+    section: security
+    level: must
+    when: "auth == \"jwt\""
+    text: "Pin the expected signing method when parsing JWTs and validate expiry, issuer, and audience."
+  - id: go.security.paths
+    section: security
+    level: must
+    text: "Confine user-supplied file paths to a base directory with `os.Root`; never join raw input into a path."
+  - id: go.testing.table
+    section: testing
+    level: must
+    text: "Write table-driven tests for every behavior change and keep them passing under `-race`."
+  - id: go.testing.testify
+    section: testing
+    level: should
+    when: "test == \"testify\""
+    text: "Use `testify/require` for assertions that must stop the test and `assert` for the rest."
+  - id: go.testing.http
+    section: testing
+    level: should
+    when: "router"
+    text: "Test handlers with `httptest`, including invalid-input and unauthorized cases."
+  - id: go.testing.database
+    section: testing
+    level: should
+    when: "database"
+    text: "Test repository code against a real database (testcontainers), not mocks."

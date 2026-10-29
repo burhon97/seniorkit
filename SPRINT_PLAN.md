@@ -426,7 +426,7 @@ Planned capacity assumes 1–2 developers working with AI assistants (see OQ1). 
 ## 7. Open questions (decisions needed before Sprint 1)
 
 1. **Sprint count and capacity.** The brief asks for about 5–6 sprints but lists 7 phases (Sprint 0 + 6). This plan uses **7 one-week sprints (S0–S6)**. Is that acceptable, or should the plugin (S2) be merged into the S1/S3 work to reach 6? What is the team size? The plan assumes 1–2 developers with AI assistants.
-2. **What "TypeScript: React/Next.js + Node" covers.** Is it one TypeScript pack with framework facets (the plan's assumption), or separate `nextjs` and `node` packs? Is plain React + Vite (no Next) in scope? The plan says yes.
+2. ~~**What "TypeScript: React/Next.js + Node" covers.**~~ **Resolved (2026-10-29):** one TypeScript pack, with framework and runtime as facets (next, react, vite, express, fastify). Plain React + Vite is in scope.
 3. **Email auth flavor.** Email + password (the plan's choice: argon2id, no reset flow in the MVP) or a magic link, which needs an email provider (which one?). If a GitHub login shares an email with an existing password account: auto-link or refuse?
 4. **Upload content boundary.** Are relative file paths and line numbers acceptable in uploaded reports, or should paths be hashed or redacted by default? The plan includes paths, never snippets, and offers `--redact-paths`.
 5. **Hosting and deploy target** for the backend, frontend, and Postgres (Fly.io, Render, AWS, a self-hosted VPS?) and the domain. Should the backend serve the SPA, or does a CDN serve it?
@@ -436,6 +436,6 @@ Planned capacity assumes 1–2 developers working with AI assistants (see OQ1). 
 9. **Monorepo support in user projects.** Root-only plus one workspace level (the plan), or full support for pnpm/Turbo/Go workspaces with per-package config?
 10. **Frontend UI kit.** Hand-rolled primitives, Radix-based (shadcn/ui), or another library? Is there a design reference or brand?
 11. **Naming and distribution.** GitHub org and module path (`github.com/<org>/seniorkit`), the Homebrew tap name, and the license (MIT/Apache-2.0 for the CLI and packs? Is the backend open source?).
-12. **Relationship between `CLAUDE.md` and `AGENTS.md`.** Two fully rendered files (the plan's choice: each stays self-contained), or `CLAUDE.md` importing `@AGENTS.md` plus Claude-specific extras to avoid duplication?
+12. ~~**Relationship between `CLAUDE.md` and `AGENTS.md`.**~~ **Resolved (2026-10-29):** two fully rendered, self-contained files from the one rule model. No `@AGENTS.md` import.
 13. **Minimum supported versions.** Go (1.23+?), Node (20 LTS+?), Next.js (14+?), and the Claude Code version the plugin targets.
 14. **Router choice for the backend.** stdlib `net/http` 1.22+ ServeMux (the plan's default, used with oapi-codegen) or chi?

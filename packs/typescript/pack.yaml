@@ -1,4 +1,365 @@
-# Stub pack definition. The v1 schema lands in S1-T2.
+# TypeScript pack: React / Next.js / Vite on the front, Node (Express, Fastify) on the back.
+schema: 1
 id: typescript
-version: 0.0.0
-name: TypeScript (React / Next.js / Node)
+version: 0.1.0
+name: TypeScript (React, Next.js, Node)
+detect:
+  applies:
+    - file_exists: package.json
+  facets:
+    - facet: language
+      value: typescript
+      any:
+        - file_exists: tsconfig.json
+        - json_path: { file: package.json, path: dependencies.typescript }
+        - json_path: { file: package.json, path: devDependencies.typescript }
+    - facet: framework
+      value: next
+      any:
+        - json_path: { file: package.json, path: dependencies.next }
+        - json_path: { file: package.json, path: devDependencies.next }
+    - facet: framework
+      value: react
+      any:
+        - json_path: { file: package.json, path: dependencies.react }
+        - json_path: { file: package.json, path: devDependencies.react }
+    - facet: framework
+      value: vite
+      any:
+        - json_path: { file: package.json, path: dependencies.vite }
+        - json_path: { file: package.json, path: devDependencies.vite }
+    - facet: framework
+      value: express
+      any:
+        - json_path: { file: package.json, path: dependencies.express }
+        - json_path: { file: package.json, path: devDependencies.express }
+    - facet: framework
+      value: fastify
+      any:
+        - json_path: { file: package.json, path: dependencies.fastify }
+        - json_path: { file: package.json, path: devDependencies.fastify }
+    - facet: package_manager
+      value: pnpm
+      any:
+        - file_exists: pnpm-lock.yaml
+    - facet: package_manager
+      value: yarn
+      any:
+        - file_exists: yarn.lock
+    - facet: package_manager
+      value: npm
+      any:
+        - file_exists: package-lock.json
+    - facet: package_manager
+      value: bun
+      any:
+        - file_exists: bun.lock
+        - file_exists: bun.lockb
+    - facet: orm
+      value: prisma
+      any:
+        - json_path: { file: package.json, path: dependencies.@prisma/client }
+        - json_path: { file: package.json, path: devDependencies.@prisma/client }
+        - json_path: { file: package.json, path: dependencies.prisma }
+        - json_path: { file: package.json, path: devDependencies.prisma }
+    - facet: orm
+      value: drizzle
+      any:
+        - json_path: { file: package.json, path: dependencies.drizzle-orm }
+        - json_path: { file: package.json, path: devDependencies.drizzle-orm }
+    - facet: orm
+      value: typeorm
+      any:
+        - json_path: { file: package.json, path: dependencies.typeorm }
+        - json_path: { file: package.json, path: devDependencies.typeorm }
+    - facet: database
+      value: postgres
+      any:
+        - json_path: { file: package.json, path: dependencies.pg }
+        - json_path: { file: package.json, path: devDependencies.pg }
+        - json_path: { file: package.json, path: dependencies.postgres }
+        - json_path: { file: package.json, path: devDependencies.postgres }
+        - json_path: { file: package.json, path: dependencies.@neondatabase/serverless }
+        - json_path: { file: package.json, path: devDependencies.@neondatabase/serverless }
+        - content_regex: { files: "prisma/schema.prisma", pattern: "provider\\s*=\\s*\"postgresql\"" }
+    - facet: database
+      value: mysql
+      any:
+        - json_path: { file: package.json, path: dependencies.mysql2 }
+        - json_path: { file: package.json, path: devDependencies.mysql2 }
+    - facet: database
+      value: sqlite
+      any:
+        - json_path: { file: package.json, path: dependencies.better-sqlite3 }
+        - json_path: { file: package.json, path: devDependencies.better-sqlite3 }
+    - facet: auth
+      value: next-auth
+      any:
+        - json_path: { file: package.json, path: dependencies.next-auth }
+        - json_path: { file: package.json, path: devDependencies.next-auth }
+        - json_path: { file: package.json, path: dependencies.@auth/core }
+        - json_path: { file: package.json, path: devDependencies.@auth/core }
+    - facet: auth
+      value: clerk
+      any:
+        - json_path: { file: package.json, path: dependencies.@clerk/nextjs }
+        - json_path: { file: package.json, path: devDependencies.@clerk/nextjs }
+        - json_path: { file: package.json, path: dependencies.@clerk/clerk-react }
+        - json_path: { file: package.json, path: devDependencies.@clerk/clerk-react }
+        - json_path: { file: package.json, path: dependencies.@clerk/express }
+        - json_path: { file: package.json, path: devDependencies.@clerk/express }
+    - facet: auth
+      value: supabase
+      any:
+        - json_path: { file: package.json, path: dependencies.@supabase/supabase-js }
+        - json_path: { file: package.json, path: devDependencies.@supabase/supabase-js }
+    - facet: auth
+      value: lucia
+      any:
+        - json_path: { file: package.json, path: dependencies.lucia }
+        - json_path: { file: package.json, path: devDependencies.lucia }
+    - facet: validation
+      value: zod
+      any:
+        - json_path: { file: package.json, path: dependencies.zod }
+        - json_path: { file: package.json, path: devDependencies.zod }
+    - facet: validation
+      value: valibot
+      any:
+        - json_path: { file: package.json, path: dependencies.valibot }
+        - json_path: { file: package.json, path: devDependencies.valibot }
+    - facet: test
+      value: vitest
+      any:
+        - json_path: { file: package.json, path: dependencies.vitest }
+        - json_path: { file: package.json, path: devDependencies.vitest }
+    - facet: test
+      value: jest
+      any:
+        - json_path: { file: package.json, path: dependencies.jest }
+        - json_path: { file: package.json, path: devDependencies.jest }
+    - facet: test
+      value: playwright
+      any:
+        - json_path: { file: package.json, path: dependencies.@playwright/test }
+        - json_path: { file: package.json, path: devDependencies.@playwright/test }
+    - facet: test
+      value: testing-library
+      any:
+        - json_path: { file: package.json, path: dependencies.@testing-library/react }
+        - json_path: { file: package.json, path: devDependencies.@testing-library/react }
+    - facet: lint
+      value: eslint
+      any:
+        - json_path: { file: package.json, path: dependencies.eslint }
+        - json_path: { file: package.json, path: devDependencies.eslint }
+    - facet: lint
+      value: biome
+      any:
+        - json_path: { file: package.json, path: dependencies.@biomejs/biome }
+        - json_path: { file: package.json, path: devDependencies.@biomejs/biome }
+    - facet: deploy
+      value: vercel
+      any:
+        - file_exists: vercel.json
+    - facet: deploy
+      value: netlify
+      any:
+        - file_exists: netlify.toml
+    - facet: deploy
+      value: docker
+      any:
+        - file_exists: Dockerfile
+    - facet: script
+      any:
+        - json_keys: { file: package.json, path: scripts }
+rules:
+  - id: typescript.stack.next
+    section: stack
+    level: info
+    when: "framework == \"next\""
+    text: "Next.js with React and TypeScript."
+  - id: typescript.stack.vite
+    section: stack
+    level: info
+    when: "framework == \"vite\" && framework != \"next\""
+    text: "React single-page app built with Vite."
+  - id: typescript.stack.express
+    section: stack
+    level: info
+    when: "framework == \"express\""
+    text: "Node API on Express."
+  - id: typescript.stack.fastify
+    section: stack
+    level: info
+    when: "framework == \"fastify\""
+    text: "Node API on Fastify."
+  - id: typescript.stack.prisma
+    section: stack
+    level: info
+    when: "orm == \"prisma\""
+    text: "Data access through Prisma{{if has \"database\" \"postgres\"}} on PostgreSQL{{end}}; the schema lives in `prisma/schema.prisma`."
+  - id: typescript.stack.drizzle
+    section: stack
+    level: info
+    when: "orm == \"drizzle\""
+    text: "Data access through Drizzle ORM{{if has \"database\" \"postgres\"}} on PostgreSQL{{end}}."
+  - id: typescript.stack.auth
+    section: stack
+    level: info
+    when: "auth"
+    text: "Authentication: {{facet \"auth\"}}."
+  - id: typescript.commands.test
+    section: commands
+    level: info
+    when: "script == \"test\""
+    text: "Test: `{{run \"test\"}}`"
+  - id: typescript.commands.lint
+    section: commands
+    level: info
+    when: "script == \"lint\""
+    text: "Lint: `{{run \"lint\"}}`"
+  - id: typescript.commands.typecheck
+    section: commands
+    level: info
+    when: "script == \"typecheck\""
+    text: "Typecheck: `{{run \"typecheck\"}}`"
+  - id: typescript.commands.typecheck-tsc
+    section: commands
+    level: info
+    when: "language == \"typescript\" && script != \"typecheck\""
+    text: "Typecheck: `npx tsc --noEmit`"
+  - id: typescript.commands.build
+    section: commands
+    level: info
+    when: "script == \"build\""
+    text: "Build: `{{run \"build\"}}`"
+  - id: typescript.commands.verify
+    section: commands
+    level: must
+    text: "Before calling a task done, run the lint, typecheck, and test commands above and fix every failure."
+  - id: typescript.architecture.strict
+    section: architecture
+    level: must
+    when: "language == \"typescript\""
+    text: "Keep TypeScript strict: no `any`, `@ts-ignore`, or non-null `!` to silence errors; fix the types instead."
+  - id: typescript.architecture.server-only
+    section: architecture
+    level: must
+    when: "framework == \"next\""
+    text: "Keep secrets, database access, and privileged logic in server code (Server Components, Route Handlers, Server Actions) and mark those modules with `import \"server-only\"`."
+  - id: typescript.architecture.next-public
+    section: architecture
+    level: never
+    when: "framework == \"next\""
+    text: "Never put secrets in `NEXT_PUBLIC_*` variables: they are bundled into the browser."
+  - id: typescript.architecture.vite-env
+    section: architecture
+    level: never
+    when: "framework == \"vite\""
+    text: "Never put secrets in `VITE_*` variables: they are bundled into the browser."
+  - id: typescript.architecture.prisma-client
+    section: architecture
+    level: must
+    when: "orm == \"prisma\""
+    text: "Reuse one shared Prisma client instance; never create a client per request."
+  - id: typescript.architecture.conventions
+    section: architecture
+    level: should
+    text: "Match the existing folder structure, naming, and patterns before introducing new ones; keep modules small and focused."
+  - id: typescript.architecture.dependencies
+    section: architecture
+    level: should
+    text: "Ask before adding a dependency; prefer the platform and the libraries already in `package.json`."
+  - id: typescript.security.validate-zod
+    section: security
+    level: must
+    when: "validation == \"zod\""
+    text: "Validate every external input (request body, params, search params, form data, env) with a Zod schema at the boundary; on `safeParse` failure return 400."
+  - id: typescript.security.validate-valibot
+    section: security
+    level: must
+    when: "validation == \"valibot\" && validation != \"zod\""
+    text: "Validate every external input (request body, params, search params, form data, env) with a Valibot schema at the boundary; on failure return 400."
+  - id: typescript.security.validate-missing
+    section: security
+    level: must
+    when: "!validation"
+    text: "Validate every external input at the boundary with a schema library (add Zod); never trust request data."
+  - id: typescript.security.public-endpoints
+    section: security
+    level: must
+    when: "framework == \"next\""
+    text: "Treat every Route Handler and Server Action as a public endpoint: check authentication and authorization inside it."
+  - id: typescript.security.secrets
+    section: security
+    level: never
+    text: "Never hardcode secrets, tokens, or connection strings; read them from env and add new variables to `.env.example`."
+  - id: typescript.security.prisma-raw
+    section: security
+    level: never
+    when: "orm == \"prisma\""
+    text: "Never use `$queryRawUnsafe` or `$executeRawUnsafe`; use the query API or `$queryRaw` tagged templates."
+  - id: typescript.security.drizzle-raw
+    section: security
+    level: never
+    when: "orm == \"drizzle\""
+    text: "Never build SQL with string interpolation or `sql.raw()`; use the query builder or the `sql` tagged template."
+  - id: typescript.security.sql-raw
+    section: security
+    level: never
+    when: "database && !orm"
+    text: "Never build SQL by string concatenation or template literals; use parameterized queries."
+  - id: typescript.security.html
+    section: security
+    level: never
+    when: "framework == \"react\""
+    text: "Never pass non-constant data to `dangerouslySetInnerHTML`, `eval`, or `new Function`."
+  - id: typescript.security.headers-node
+    section: security
+    level: must
+    when: "framework in [\"express\", \"fastify\"]"
+    text: "Send security headers (`helmet` or `@fastify/helmet`) and set session cookies `httpOnly`, `secure`, and `sameSite`."
+  - id: typescript.security.headers-next
+    section: security
+    level: should
+    when: "framework == \"next\""
+    text: "Set security headers (CSP, `X-Content-Type-Options`, `Referrer-Policy`) in `next.config` `headers()` or middleware."
+  - id: typescript.security.auth
+    section: security
+    level: never
+    when: "auth"
+    text: "Never hand-roll sessions, JWT handling, or password hashing; use {{facet \"auth\"}}."
+  - id: typescript.security.errors
+    section: security
+    level: must
+    text: "Return generic error messages to clients; log details server-side without secrets or personal data."
+  - id: typescript.testing.vitest
+    section: testing
+    level: must
+    when: "test == \"vitest\""
+    text: "Add or update Vitest tests for every behavior change, following the existing test file locations."
+  - id: typescript.testing.jest
+    section: testing
+    level: must
+    when: "test == \"jest\" && test != \"vitest\""
+    text: "Add or update Jest tests for every behavior change, following the existing test file locations."
+  - id: typescript.testing.missing
+    section: testing
+    level: must
+    when: "!(test in [\"vitest\", \"jest\"])"
+    text: "No unit test runner is set up: add Vitest before adding features and cover new code with tests."
+  - id: typescript.testing.rtl
+    section: testing
+    level: should
+    when: "test == \"testing-library\""
+    text: "Test components through Testing Library queries by role and label, not implementation details."
+  - id: typescript.testing.playwright
+    section: testing
+    level: should
+    when: "test == \"playwright\""
+    text: "Cover critical user flows (sign-in, payments, data entry) with Playwright end-to-end tests."
+  - id: typescript.testing.rejections
+    section: testing
+    level: must
+    text: "Test the rejection path of every validated input and every authorization check, not only the happy path."
