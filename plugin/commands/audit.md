@@ -7,9 +7,11 @@ allowed-tools: Bash(seniorkit version:*), Bash(seniorkit audit --format json:*)
 Audit the project with SeniorKit. Follow these steps in order.
 
 1. **Check the CLI.** Run `seniorkit version --min-version 0.1.0`. If it is missing or too old, show the install or upgrade instructions and stop.
-2. **Run the audit.** Run `seniorkit audit --format json $ARGUMENTS`.
-   - If the CLI reports that `audit` is an unknown command, tell the user this seniorkit version does not include audit yet, suggest upgrading, and stop.
-3. **Summarize:** the overall score, the score per category, and the "fix first" list (at most five findings: check id, file:line, one-line fix). Mention how many findings were suppressed, if any.
+2. **Run the audit.** Run `seniorkit audit --format json $ARGUMENTS`. The JSON follows `schemas/audit-report.v1.json`.
+   - Exit 4 only means the score is below `--fail-under`; the report on stdout is still complete.
+   - Exit 1 is an error (for example a suppression without a reason): show the message and stop.
+3. **Summarize:** `score.overall` and `score.categories`, then the five findings to fix first: the highest severity first, security before AI setup and quality, one per `checkId`, each with `file:line` and its `fix`. Mention the number of `suppressed` findings and any `errors` (checks that could not run).
 4. **Offer** to fix the top findings one at a time. Stop and wait for the answer.
 5. For each finding the user accepts: show the planned edit, ask before applying it, apply only that edit, then move to the next. Never batch fixes, and never touch files unrelated to the finding.
-6. After the fixes, run the audit again and report the new score.
+6. After the fixes, run the audit again and report the old and new score. For AI-setup findings, the fix is usually `/seniorkit:init`; offer it instead of editing those files by hand.
+7. If the user says a finding is a false positive, offer to suppress it with an entry in `.seniorkit/audit-ignore.yaml` that has a specific `reason`. Never add a suppression without their confirmation.

@@ -45,13 +45,23 @@ In the `next-app-clean` copy after step 2:
 2. `/seniorkit:update`. Expect: "- orm: prisma", "+ orm: drizzle" (or just the removal), the rule
    changes, and only Prisma-related blocks changing.
 
-## 5. Conventions skill
+## 5. audit
+
+1. `cp -R testdata/fixtures/go-api-vuln /tmp/sk-vuln && cd /tmp/sk-vuln && git init -q`, start `claude`.
+2. `/seniorkit:audit`. Expect: the score (about 44), category scores, five fixes led by security
+   findings, and a question before any edit.
+3. Accept three fixes. Expect: one edit at a time, each shown first, then a re-run with a higher score
+   (verified headless on 2026-10-30: 44 → 59).
+4. Say one finding is a false positive. Expect: an offer to add an `.seniorkit/audit-ignore.yaml`
+   entry with a reason, written only after you agree.
+
+## 6. Conventions skill
 
 1. Ask: "Add a team rule: all dates are stored in UTC." Expect: it lands outside the seniorkit markers in
    CLAUDE.md (and AGENTS.md).
 2. `/seniorkit:update` reports no conflict, and the rule is still there.
 
-## 6. Missing binary
+## 7. Missing binary
 
 1. Start Claude Code with a PATH that has no `seniorkit`, run `/seniorkit:init`.
    Expect: the install command is printed and nothing else happens.

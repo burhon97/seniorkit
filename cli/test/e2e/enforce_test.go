@@ -321,3 +321,64 @@ func TestDoctor(t *testing.T) {
 		t.Fatalf("missing binary: exit %d\n%s", r.code, r.stdout)
 	}
 }
+
+func TestAuditEndToEnd(t *testing.T) {
+	data, err := os.ReadFile("../../../schemas/audit-report.v1.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, _ := jsonschema.UnmarshalJSON(bytes.NewReader(data))
+	c := jsonschema.NewCompiler()
+	if err := c.AddResource("audit.json", doc); err != nil {
+		t.Fatal(err)
+	}
+	sch, err := c.Compile("audit.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dir := copyFixture(t, "go-api-vuln")
+	r := run(t, dir, "audit", "--format", "json", "--fail-under", "80")
+	if r.code != 4 {
+		t.Fatalf("exit %d, want 4\n%s", r.code, r.stderr)
+	}
+	inst, err := jsonschema.UnmarshalJSON(strings.NewReader(r.stdout))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sch.Validate(inst); err != nil {
+		t.Fatalf("report violates schema: %v", err)
+	}
+	var before struct {
+		Score struct{ Overall int } `json:"score"`
+	}
+	_ = json.Unmarshal([]byte(r.stdout), &before)
+	for _, leak := range []string{"Wq7Lm2Xk9Rt4", "k8Jw2Lq9", "SELECT id, name"} {
+		if strings.Contains(r.stdout, leak) {
+			t.Fatalf("report contains source or secret text %q", leak)
+		}
+	}
+
+	// Fix two issues the way /seniorkit:audit would, then suppress one with a reason.
+	admin := strings.Replace(read(t, dir, "internal/admin/admin.go"), "InsecureSkipVerify: true", "MinVersion: tls.VersionTLS12", 1)
+	write(t, dir, "internal/admin/admin.go", admin)
+	mustInit(t, dir)
+	write(t, dir, ".seniorkit/audit-ignore.yaml", "ignore:\n  - check: go.shell-exec\n    path: internal/admin/**\n    reason: admin-only maintenance tool, input comes from an allowlist\n")
+
+	r = run(t, dir, "audit", "--format", "json")
+	var after struct {
+		Score      struct{ Overall int } `json:"score"`
+		Suppressed []struct {
+			CheckID string `json:"checkId"`
+		} `json:"suppressed"`
+	}
+	if r.code != 0 || json.Unmarshal([]byte(r.stdout), &after) != nil {
+		t.Fatalf("exit %d\n%s", r.code, r.stderr)
+	}
+	if after.Score.Overall <= before.Score.Overall || len(after.Suppressed) != 1 {
+		t.Fatalf("score %d -> %d, suppressed %v", before.Score.Overall, after.Score.Overall, after.Suppressed)
+	}
+	if strings.Contains(r.stdout, `"checkId": "go.insecure-skip-verify"`) {
+		t.Fatal("fixed finding still reported")
+	}
+}

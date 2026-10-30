@@ -1,0 +1,28 @@
+# Facets detection must produce (SC1) and every issue planted in this fixture (SC3).
+# The audit benchmark requires exactly these findings: check id, file, and line (0 = file-level).
+facets:
+  database: [postgres]
+  language: [go]
+  router: [chi]
+findings:
+  - { check: ai.missing-agents-md, file: "", line: 0 }
+  - { check: ai.missing-claude-md, file: "", line: 0 }
+  - { check: ai.no-hooks, file: "", line: 0 }
+  - { check: go.deprecated-jwt, file: "go.mod", line: 6 }
+  - { check: go.insecure-skip-verify, file: "internal/admin/admin.go", line: 17 }
+  - { check: go.no-linter, file: "", line: 0 }
+  - { check: go.server-no-timeouts, file: "cmd/api/main.go", line: 28 }
+  - { check: go.shell-exec, file: "internal/admin/admin.go", line: 12 }
+  - { check: go.sql-string-build, file: "internal/store/store.go", line: 21 }
+  - { check: go.sql-string-build, file: "internal/store/store.go", line: 39 }
+  - { check: go.unchecked-rows-err, file: "internal/store/store.go", line: 28 }
+  - { check: go.weak-rand-token, file: "internal/auth/auth.go", line: 15 }
+  - { check: quality.no-ci, file: "", line: 0 }
+  - { check: quality.no-tests, file: "", line: 0 }
+  - { check: security.cors-wildcard-credentials, file: "cmd/api/main.go", line: 33 }
+  - { check: security.env-file-committed, file: ".env", line: 0 }
+  - { check: security.hardcoded-secret, file: "cmd/api/main.go", line: 19 }
+  - { check: security.hardcoded-secret, file: "internal/auth/auth.go", line: 11 }
+  - { check: security.missing-env-example, file: "", line: 0 }
+  - { check: security.missing-lockfile, file: "", line: 0 }
+  - { check: security.weak-jwt, file: "internal/auth/auth.go", line: 21 }

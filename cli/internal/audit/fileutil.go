@@ -1,0 +1,80 @@
+package audit
+
+import (
+	"bytes"
+	"context"
+	"path"
+	"regexp"
+	"strings"
+
+	"github.com/burhon97/senior-kit/cli/internal/scan"
+)
+
+// IsTestFile reports test code and fixtures, where checks are noisier and
+// findings matter less.
+func IsTestFile(p string) bool {
+	base := path.Base(p)
+	if strings.HasSuffix(base, "_test.go") || strings.Contains(base, ".test.") || strings.Contains(base, ".spec.") {
+		return true
+	}
+	for _, dir := range []string{"__tests__", "testdata", "fixtures", "e2e", "tests", "test"} {
+		if strings.HasPrefix(p, dir+"/") || strings.Contains(p, "/"+dir+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// MatchAny reports whether p matches one of the globs.
+func MatchAny(globs []string, p string) bool {
+	for _, g := range globs {
+		if scan.MatchGlob(g, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// Files returns the indexed files matching include and not exclude, in
+// index order. Test files are left out unless tests is true.
+func Files(idx *scan.FileIndex, include, exclude []string, tests bool) []string {
+	var out []string
+	for _, f := range idx.Files() {
+		if (!tests && IsTestFile(f.Path)) || !MatchAny(include, f.Path) || MatchAny(exclude, f.Path) {
+			continue
+		}
+		out = append(out, f.Path)
+	}
+	return out
+}
+
+// Match is a regex hit with its 1-based line.
+type Match struct {
+	File string
+	Line int
+}
+
+// Grep returns the lines of files matching re. Files above the read limit
+// are skipped; ctx is checked between files.
+func Grep(ctx context.Context, idx *scan.FileIndex, files []string, re *regexp.Regexp) ([]Match, error) {
+	var out []Match
+	for _, f := range files {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		data, err := idx.Read(f, 0)
+		if err != nil {
+			continue
+		}
+		for _, loc := range re.FindAllIndex(data, -1) {
+			out = append(out, Match{File: f, Line: 1 + bytes.Count(data[:loc[0]], []byte("\n"))})
+		}
+	}
+	return out, nil
+}
+
+// Contains reports whether file f matches re.
+func Contains(idx *scan.FileIndex, f string, re *regexp.Regexp) bool {
+	data, err := idx.Read(f, 0)
+	return err == nil && re.Match(data)
+}

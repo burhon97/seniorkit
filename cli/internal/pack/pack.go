@@ -29,6 +29,50 @@ type Pack struct {
 	Verify   []Verify   `yaml:"verify"`
 	DepAudit []DepAudit `yaml:"dep_audit"`
 	Skills   []Skill    `yaml:"skills"`
+	Checks   []Check    `yaml:"checks"`
+}
+
+// Check is a declarative audit check with exactly one detector.
+type Check struct {
+	ID           string   `yaml:"id"`
+	Category     string   `yaml:"category"`
+	Severity     string   `yaml:"severity"`
+	Confidence   float64  `yaml:"confidence"`
+	Title        string   `yaml:"title"`
+	Fix          string   `yaml:"fix"`
+	When         string   `yaml:"when"`
+	Experimental bool     `yaml:"experimental"`
+	Regex        *Regex   `yaml:"regex"`
+	AbsentRegex  *Regex   `yaml:"absent_regex"`
+	AbsentFile   []string `yaml:"absent_file"`
+	JSONPath     *JSONRef `yaml:"json_path_missing"`
+	ManifestDep  *Deps    `yaml:"manifest_dep"`
+}
+
+// Regex selects files by glob and matches an RE2 pattern in them.
+type Regex struct {
+	Files   []string `yaml:"files"`
+	Exclude []string `yaml:"exclude"`
+	Pattern string   `yaml:"pattern"`
+	Unless  string   `yaml:"unless"`
+	Tests   bool     `yaml:"tests"`
+}
+
+// Deps lists dependencies by ecosystem.
+type Deps struct {
+	NPM []string `yaml:"npm"`
+	Go  []string `yaml:"go"`
+}
+
+// Detectors counts the detectors set on c; a valid check has exactly one.
+func (c Check) Detectors() int {
+	n := 0
+	for _, set := range []bool{c.Regex != nil, c.AbsentRegex != nil, len(c.AbsentFile) > 0, c.JSONPath != nil, c.ManifestDep != nil} {
+		if set {
+			n++
+		}
+	}
+	return n
 }
 
 // Verify is a command the pre-commit hook runs. Run is a text template with
@@ -265,6 +309,19 @@ func (p *Pack) check() error {
 		}
 		if strings.Count(strings.TrimSpace(r.Text), "\n") > 1 {
 			errs = append(errs, fmt.Errorf("/rules/%d/text: at most 2 lines", i))
+		}
+	}
+	checks := map[string]bool{}
+	for i, c := range p.Checks {
+		if checks[c.ID] {
+			errs = append(errs, fmt.Errorf("/checks/%d/id: duplicate check id %q", i, c.ID))
+		}
+		checks[c.ID] = true
+		if !strings.HasPrefix(c.ID, p.ID+".") {
+			errs = append(errs, fmt.Errorf("/checks/%d/id: %q must start with %q", i, c.ID, p.ID+"."))
+		}
+		if c.Detectors() != 1 {
+			errs = append(errs, fmt.Errorf("/checks/%d: want exactly one detector, got %d", i, c.Detectors()))
 		}
 	}
 	skills := map[string]bool{}

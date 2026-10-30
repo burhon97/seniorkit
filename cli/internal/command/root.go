@@ -13,6 +13,6 @@ func NewRoot() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(newVersionCmd(), newInitCmd(), newUpdateCmd(), newDoctorCmd(), newHookCmd())
+	root.AddCommand(newVersionCmd(), newInitCmd(), newUpdateCmd(), newAuditCmd(), newDoctorCmd(), newHookCmd())
 	return root
 }

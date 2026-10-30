@@ -116,6 +116,21 @@ skills:
   - id: go-db-migration
     template: templates/skills/go-db-migration.md
     when: "migrations"
+# Audit checks (see checks in the schema). The Go AST checks are built in (go.*).
+checks:
+  - id: go.deprecated-jwt
+    category: security
+    severity: high
+    title: Unmaintained JWT library with known vulnerabilities
+    fix: "Switch to github.com/golang-jwt/jwt/v5 and pin the accepted signing methods when parsing."
+    manifest_dep:
+      go: [github.com/dgrijalva/jwt-go]
+  - id: go.no-linter
+    category: quality
+    severity: low
+    title: No golangci-lint configuration
+    fix: "Add a .golangci.yml with gosec, errcheck, and staticcheck enabled, and run it in CI."
+    absent_file: [".golangci.yml", ".golangci.yaml", ".golangci.toml", ".golangci.json"]
 rules:
   - id: go.stack.module
     section: stack
