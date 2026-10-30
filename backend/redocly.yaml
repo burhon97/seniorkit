@@ -1,0 +1,8 @@
+# Lint config for api/openapi.yaml: npx @redocly/cli@2.72.1 lint api/openapi.yaml
+extends:
+  - recommended
+rules:
+  # Every operation declares a `default` RFC 9457 problem response, which covers all 4xx and 5xx.
+  operation-4xx-response: off
+  # The license is open question OQ11 in SPRINT_PLAN.md.
+  info-license: off

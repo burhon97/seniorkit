@@ -4,6 +4,8 @@
 FROM golang:1.27.3-alpine AS build
 WORKDIR /src/backend
 ENV CGO_ENABLED=0 GOFLAGS=-trimpath GOWORK=off
+# The pack registry embeds ../packs (replace directive in go.mod).
+COPY packs/ /src/packs/
 COPY backend/go.mod backend/go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY backend/ ./

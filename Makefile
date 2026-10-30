@@ -13,10 +13,16 @@ help: ## Show available targets
 	@awk 'BEGIN{FS=":.*## "} /^[a-zA-Z_-]+:.*## /{printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 .PHONY: dev
-dev: ## Start the full local stack (postgres, migrations, backend, frontend)
+dev: .env ## Start the full local stack (postgres, migrations, backend, frontend)
 	docker compose up --build -d
 	@echo "backend:  http://localhost:8080/healthz"
 	@echo "frontend: http://localhost:5173"
+
+# First run: copy .env.example and fill JWT_SECRET with a random value.
+.env:
+	@secret=$$(openssl rand -base64 48 | tr -d '\n'); \
+	awk -v s="$$secret" '/^JWT_SECRET=$$/ { print "JWT_SECRET=" s; next } { print }' .env.example > .env
+	@echo "created .env with a random JWT_SECRET"
 
 .PHONY: down
 down: ## Stop the local stack
@@ -43,6 +49,27 @@ test-go: ## go test -race every Go module
 .PHONY: test-frontend
 test-frontend: ## Vitest
 	cd frontend && pnpm test
+
+SQLC_IMAGE    := sqlc/sqlc:1.30.0
+REDOCLY       := npx --yes @redocly/cli@2.72.1
+
+.PHONY: gen
+gen: ## Regenerate sqlc queries and the OpenAPI server
+	docker run --rm -v "$(CURDIR)/backend":/src -w /src $(SQLC_IMAGE) generate
+	cd backend && go tool oapi-codegen -config api/oapi-codegen.yaml api/openapi.yaml
+
+.PHONY: gen-check
+gen-check: gen ## Fail if generated code is out of date
+	docker run --rm -v "$(CURDIR)/backend":/src -w /src $(SQLC_IMAGE) vet
+	git diff --exit-code -- backend/internal/repository/db backend/internal/apigen
+
+.PHONY: lint-api
+lint-api: ## Lint the OpenAPI spec
+	cd backend && $(REDOCLY) lint api/openapi.yaml
+
+.PHONY: test-integration
+test-integration: ## Backend integration tests against Postgres in Docker (testcontainers)
+	cd backend && go test -tags=integration -count=1 -coverpkg=./internal/service/... ./test/integration/...
 
 .PHONY: build
 build: build-cli build-backend build-frontend ## Build all artifacts
