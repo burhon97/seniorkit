@@ -35,6 +35,7 @@ jobs:
               - 'packs/**'
               - 'testdata/**'
               - 'schemas/**'
+              - 'docs/checks.md'
               - 'go.work'
               - '.golangci.yml'
               - '.github/workflows/ci.yml'

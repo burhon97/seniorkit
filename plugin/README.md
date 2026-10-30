@@ -23,7 +23,7 @@ permission for `seniorkit … --yes`, so nothing changes without two confirmatio
 |---|---|
 | `/seniorkit:init [--git-hooks]` | Detect the stack and generate CLAUDE.md, AGENTS.md, `.claude/` agents and skills, and enforcement hooks. |
 | `/seniorkit:update` | Show what changed in the stack and refresh the generated config. |
-| `/seniorkit:audit` | Score the project and fix the top findings one at a time (needs a CLI with `audit`). |
+| `/seniorkit:audit [--fail-under N]` | Score security, AI setup, and quality, then fix the top findings one at a time. |
 | `/seniorkit:doctor` | Check the CLI, config, hooks, and tools. |
 
 The `seniorkit-conventions` skill teaches Claude to put your own rules outside the managed blocks, so

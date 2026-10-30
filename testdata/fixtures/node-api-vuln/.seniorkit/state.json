@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "toolVersion": "v0.1.0",
+  "packs": [{ "id": "typescript", "version": "0.1.0" }],
+  "facets": {
+    "framework": ["express"],
+    "language": ["typescript"],
+    "lint": ["eslint"],
+    "orm": ["drizzle"],
+    "package_manager": ["npm"],
+    "script": ["start", "test"],
+    "test": ["vitest"]
+  },
+  "files": {}
+}

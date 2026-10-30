@@ -25,3 +25,6 @@ frontend/dist/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# The vulnerable audit fixtures plant committed env files on purpose.
+!testdata/fixtures/*-vuln/.env

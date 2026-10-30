@@ -33,7 +33,8 @@ func TestGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
-		if !e.IsDir() {
+		// The -vuln fixtures exist for the audit benchmark and carry their own AI config.
+		if !e.IsDir() || strings.HasSuffix(e.Name(), "-vuln") {
 			continue
 		}
 		t.Run(e.Name(), func(t *testing.T) {

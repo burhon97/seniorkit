@@ -203,6 +203,105 @@ skills:
   - id: typescript-db-migration
     template: templates/skills/typescript-db-migration.md
     when: "orm in [\"prisma\", \"drizzle\"]"
+# Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
+checks:
+  - id: typescript.raw-sql
+    category: security
+    severity: high
+    confidence: 0.9
+    title: SQL built from strings instead of parameters
+    fix: "Use the ORM query API or a tagged template (Prisma `$queryRaw`, Drizzle `sql`), which sends values as parameters; never `$queryRawUnsafe`, `sql.raw`, or `${}` in a query string."
+    regex:
+      files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs"]
+      pattern: '\$(?:queryRawUnsafe|executeRawUnsafe)\(|\bsql\.raw\(|\.raw\(\s*`[^`]*\$\{|\.query\(\s*`[^`]*\$\{'
+  - id: typescript.dangerous-html
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: HTML injected with dangerouslySetInnerHTML without sanitizing
+    fix: "Render the content as text, or sanitize it with DOMPurify before passing it to dangerouslySetInnerHTML."
+    regex:
+      files: ["**/*.tsx", "**/*.jsx", "**/*.ts", "**/*.js"]
+      pattern: 'dangerouslySetInnerHTML'
+      unless: 'DOMPurify|sanitize(?:Html)?\('
+  - id: typescript.eval
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Code built at runtime with eval or new Function
+    fix: "Remove eval and new Function; parse data with JSON.parse and dispatch on known values instead."
+    regex:
+      files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs"]
+      pattern: '(?:^|[^.\w])eval\(|\bnew Function\('
+  - id: typescript.unvalidated-body
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: Request data used without schema validation
+    fix: "Parse the body, params, and query with a schema (`schema.safeParse(...)`) and use only the parsed value; return 400 on failure."
+    regex:
+      files: ["app/**/route.ts", "src/app/**/route.ts", "pages/api/**/*.ts", "src/pages/api/**/*.ts", "**/routes/**/*.ts", "**/server/**/*.ts", "**/api/**/*.ts", "**/actions/**/*.ts"]
+      pattern: 'await\s+\w+\.(?:json|formData)\(\)|\breq\.(?:body|query|params)\b'
+      unless: '\.(?:safeParse|parse|parseAsync|safeParseAsync)\(|\bv\.(?:parse|safeParse)\('
+  - id: typescript.insecure-cookie
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Cookie set without httpOnly
+    fix: "Set session and auth cookies with `httpOnly: true`, `secure: true`, and `sameSite: 'lax'` (or 'strict')."
+    regex:
+      files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs"]
+      pattern: 'cookies\(\)\)?\.set\(|\bres\.cookie\(|\breply\.setCookie\('
+      unless: 'httpOnly'
+  - id: typescript.next-public-secret
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Secret exposed to the browser through a NEXT_PUBLIC_ variable
+    when: "framework == \"next\""
+    fix: "Rename it without the NEXT_PUBLIC_ prefix and read it only in server code; NEXT_PUBLIC_ values are bundled into the client."
+    regex:
+      files: ["**/*.ts", "**/*.tsx", "**/*.js", ".env.example"]
+      pattern: 'NEXT_PUBLIC_[A-Z0-9_]*(?:SECRET|PRIVATE|PASSWORD|SERVICE_ROLE)'
+  - id: typescript.no-security-headers
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: No security headers configured
+    when: "framework == \"next\""
+    fix: "Return security headers (Content-Security-Policy, X-Content-Type-Options, Referrer-Policy) from `headers()` in next.config or from middleware."
+    absent_regex:
+      files: ["next.config.*", "middleware.ts", "middleware.js", "src/middleware.ts"]
+      pattern: 'Content-Security-Policy|X-Content-Type-Options'
+  - id: typescript.no-helmet
+    category: security
+    severity: medium
+    confidence: 0.9
+    title: No security headers middleware (helmet)
+    when: "framework in [\"express\", \"fastify\"]"
+    fix: "Add `helmet` (Express) or `@fastify/helmet` and register it before the routes."
+    absent_regex:
+      files: ["package.json"]
+      pattern: '"(?:helmet|@fastify/helmet)"'
+  - id: typescript.weak-crypto-lib
+    category: security
+    severity: low
+    title: Unmaintained or weak crypto library
+    fix: "Use the built-in Web Crypto or node:crypto APIs (and bcrypt/argon2 for passwords) instead."
+    manifest_dep:
+      npm: [crypto-js, md5, sha1]
+  - id: typescript.no-test-script
+    category: quality
+    severity: low
+    title: package.json has no test script
+    fix: "Add a `test` script so people and agents run the tests the same way."
+    json_path_missing: { file: package.json, path: scripts.test }
+  - id: typescript.no-linter
+    category: quality
+    severity: low
+    title: No ESLint or Biome configuration
+    fix: "Add an ESLint flat config (eslint.config.js) or biome.json and run it in CI."
+    absent_file: ["eslint.config.*", ".eslintrc", ".eslintrc.*", "biome.json", "biome.jsonc"]
 rules:
   - id: typescript.stack.next
     section: stack
