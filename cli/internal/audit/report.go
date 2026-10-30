@@ -117,6 +117,12 @@ func (r *Report) WriteText(w io.Writer) {
 	for _, c := range Categories {
 		fmt.Fprintf(w, "  %-9s %3d\n", categoryNames[c], r.Score.Categories[c])
 	}
+	if len(r.Packs) == 0 {
+		// Without a stack, only cross-stack checks ran: a high score here
+		// says little about AI setup or quality.
+		fmt.Fprintln(w, "\nNo supported stack detected (looked for package.json and go.mod in the project root),")
+		fmt.Fprintln(w, "so only the cross-stack security checks ran. In a monorepo, audit each package directory.")
+	}
 	if len(r.Findings) == 0 {
 		fmt.Fprintln(w, "\nNo findings.")
 		r.writeFooter(w)

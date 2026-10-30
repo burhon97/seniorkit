@@ -1,0 +1,11 @@
+# Findings SeniorKit's own audit accepts on this repository, each with the reason.
+ignore:
+  - check: security.env-file-committed
+    path: "testdata/fixtures/*-vuln/.env"
+    reason: Planted on purpose in the vulnerable audit fixtures; the values are fake.
+  - check: security.hardcoded-secret
+    path: "testdata/fixtures/**"
+    reason: Fake secrets planted in the audit fixtures (also allowlisted in .gitleaks.toml).
+  - check: security.hardcoded-secret
+    path: ".claude/skills/**"
+    reason: Vendored skill references that show insecure code as counter-examples.

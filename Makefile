@@ -90,6 +90,23 @@ build-backend: ## Backend API binary into bin/
 build-frontend: ## Production frontend bundle, checked against the size budget
 	cd frontend && pnpm build && pnpm check:dist
 
+FUZZTIME ?= 10m
+FUZZ_TARGETS := cli/internal/merge:FuzzMerge cli/internal/settings:FuzzMerge cli/internal/model:FuzzCompile \
+	cli/internal/pack:FuzzLoad cli/internal/hook:FuzzParseInput cli/internal/hook:FuzzParseCommit \
+	backend/internal/reportschema:FuzzValidate
+
+.PHONY: fuzz
+fuzz: ## Fuzz every parser for FUZZTIME each (default 10m)
+	@set -e; for t in $(FUZZ_TARGETS); do pkg=$${t%%:*}; fn=$${t##*:}; mod=$${pkg%%/*}; \
+		echo "==> $$fn ($$pkg)"; (cd $$mod && go test ./$${pkg#*/} -run '^$$' -fuzz "^$$fn\$$" -fuzztime $(FUZZTIME)); done
+
+GORELEASER := docker run --rm -v "$(CURDIR)":/src -w /src goreleaser/goreleaser:v2.18.3
+
+.PHONY: release-dry
+release-dry: ## Build every release archive into dist/ without signing or publishing
+	$(GORELEASER) check
+	$(GORELEASER) release --snapshot --clean --skip=sign,sbom,publish
+
 .PHONY: vuln
 vuln: ## govulncheck + pnpm audit
 	@set -e; for m in $(GO_MODULES); do echo "==> govulncheck $$m"; (cd $$m && govulncheck ./...); done
@@ -98,3 +115,7 @@ vuln: ## govulncheck + pnpm audit
 .PHONY: migrate
 migrate: ## Apply migrations to $$DATABASE_URL (local Go toolchain)
 	cd backend && go run ./cmd/migrate up
+
+.PHONY: verify-mvp
+verify-mvp: build-cli ## Check the MVP success criteria (SC1-SC8, SC11) against every fixture
+	cd cli && go run ./test/verifymvp -bin ../bin/seniorkit -fixtures ../testdata/fixtures -cli .

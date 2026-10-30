@@ -73,12 +73,14 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog.L
 
 	root := server.Chain(mux,
 		server.WithRequestID(),
+		server.RealIP(cfg.TrustedProxies),
 		server.Recover(log),
 		server.AccessLog(log),
 		server.SecurityHeaders(),
 		server.CORS(cfg.CORSOrigins),
 		server.MaxBody(MaxBodyBytes),
 		server.RateLimitIP(server.NewLimiter(cfg.RateLimitIP)),
+		server.RateLimitRoutes(server.NewLimiter(cfg.RateLimitAuth), "POST /v1/auth/login", "POST /v1/auth/register"),
 	)
 	return &App{Handler: root, Health: health, Service: svc}, nil
 }
@@ -92,6 +94,8 @@ func OpenPool(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	}
 	pc.MaxConns = 20
 	pc.MaxConnIdleTime = 5 * time.Minute
+	pc.MaxConnLifetime = time.Hour // rotate, so failovers and credential changes take effect
+	pc.MaxConnLifetimeJitter = 5 * time.Minute
 	pc.ConnConfig.RuntimeParams["statement_timeout"] = "10000"
 	pc.ConnConfig.RuntimeParams["idle_in_transaction_session_timeout"] = "15000"
 	pool, err := pgxpool.NewWithConfig(ctx, pc)

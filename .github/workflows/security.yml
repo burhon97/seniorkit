@@ -54,3 +54,15 @@ jobs:
         with:
           node-version: 24
       - run: pnpm audit --audit-level=high
+
+  # Weekly only: a short run of every fuzz target (make fuzz runs them longer).
+  fuzz:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: cli/go.mod
+          cache-dependency-path: cli/go.sum
+      - run: make fuzz FUZZTIME=2m

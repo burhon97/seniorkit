@@ -6,7 +6,30 @@ Make AI coding assistants (Claude Code, OpenAI Codex) produce senior-level, secu
 - `seniorkit update`: refreshes that config as your project changes and keeps your own rules.
 - `seniorkit audit`: scores your AI setup and security posture, with concrete fixes.
 
-> Status: pre-alpha. See [SPRINT_PLAN.md](SPRINT_PLAN.md) for the MVP plan.
+> Status: v0.1.0 is being prepared ([CHANGELOG.md](CHANGELOG.md)). See [SPRINT_PLAN.md](SPRINT_PLAN.md) for the MVP plan.
+
+## Install
+
+```sh
+brew install burhon97/tap/seniorkit
+# or, with Go 1.27+:
+go install github.com/burhon97/senior-kit/cli/cmd/seniorkit@latest
+```
+
+Release archives for macOS, Linux, and Windows are signed; see [how to verify them](docs/releasing.md#verifying-a-release). Then follow the [quick start](docs/quick-start.md).
+
+## Documentation
+
+| Doc | What |
+|---|---|
+| [Quick start](docs/quick-start.md) | Install, generate your AI setup, audit, and track scores |
+| [Command reference](docs/commands.md) | Every command, flag, and exit code (generated) |
+| [Audit checks](docs/checks.md) and [scoring](docs/scoring.md) | What `audit` looks for and how the score is computed |
+| [Privacy](docs/privacy.md) | Exactly what `audit --upload` sends, and what it never sends |
+| [Writing a pack](docs/pack-authoring.md) | Add a stack without touching the core |
+| [Plugin](plugin/README.md) | The Claude Code plugin |
+| [Security](docs/security/threat-model.md) | Threat model and security reviews |
+| [Deploying](docs/deploy/backend.md) and [releasing](docs/releasing.md) | For maintainers |
 
 ## Repository layout
 
@@ -37,3 +60,7 @@ Run `make help` for all targets.
 - Never commit secrets. Only `.env.example` is tracked. CI runs gitleaks on the full history.
 - Dependencies are scanned with govulncheck and `pnpm audit` on every PR and weekly.
 - The CLI never uploads source code. Report uploads are opt-in and contain audit metadata only.
+
+## License
+
+[Apache License 2.0](LICENSE).

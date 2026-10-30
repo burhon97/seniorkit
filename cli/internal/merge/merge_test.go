@@ -182,6 +182,25 @@ func assertUserTextKept(t *testing.T, before, after []byte) {
 	}
 }
 
+func TestRejectsBodiesThatWouldNotParse(t *testing.T) {
+	for _, body := range []string{"no newline", "x\n<!-- seniorkit:end id=intro -->\n"} {
+		if _, err := Merge([]byte("own\n"), []render.Block{blk("intro", body)}, Options{}); err == nil {
+			t.Errorf("accepted body %q", body)
+		}
+	}
+}
+
+// TestAppendEndsUnterminatedLastLine pins the one change SeniorKit makes to
+// user text: a file without a final newline gets one, so the appended begin
+// marker starts on its own line.
+func TestAppendEndsUnterminatedLastLine(t *testing.T) {
+	r := mustMerge(t, []byte("own rule"), []render.Block{blk("intro", "# T\n")}, Options{})
+	if !strings.HasPrefix(string(r.Content), "own rule\n\n<!-- seniorkit:begin id=intro ") {
+		t.Fatalf("got %q", r.Content)
+	}
+	assertUserTextKept(t, []byte("own rule\n"), r.Content)
+}
+
 // TestPropertyUserTextPreserved is SC7: for random documents mixing user text
 // and managed blocks, any merge leaves the text outside markers byte-identical
 // and a second merge with the same blocks is a no-op.

@@ -98,7 +98,7 @@ func run(m *testing.M) int {
 		Env: "test", DatabaseURL: dsn, JWTSecret: []byte(secret),
 		PublicURL: "http://localhost:8080", FrontendURL: "https://app.example.test",
 		CORSOrigins: []string{"https://app.example.test"}, GitHubClientID: "gh-client", GitHubClientSecret: "gh-secret",
-		RateLimitIP: 100_000, RateLimitAPIKey: 100_000,
+		RateLimitIP: 100_000, RateLimitAPIKey: 100_000, RateLimitAuth: 100_000,
 	}
 	log := slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	ep := fakeGH.endpoints()

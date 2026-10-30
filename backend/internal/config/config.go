@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -28,9 +29,14 @@ type Config struct {
 	// GitHub OAuth app; GitHub sign-in is disabled when empty.
 	GitHubClientID     string
 	GitHubClientSecret string
-	// Requests per minute per client IP, and per API key on upload routes.
+	// Requests per minute per client IP, per API key on upload routes, and
+	// per client IP on password sign-in and registration.
 	RateLimitIP     int
 	RateLimitAPIKey int
+	RateLimitAuth   int
+	// TrustedProxies are the load balancers whose X-Forwarded-For is
+	// believed. Empty: the TCP peer is the client.
+	TrustedProxies []netip.Prefix
 }
 
 // GitHubEnabled reports whether GitHub sign-in is configured.
@@ -77,6 +83,7 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	cfg.RateLimitIP = positiveInt(get("RATE_LIMIT_IP_PER_MIN", "120"), "RATE_LIMIT_IP_PER_MIN", &errs)
 	cfg.RateLimitAPIKey = positiveInt(get("RATE_LIMIT_API_KEY_PER_MIN", "30"), "RATE_LIMIT_API_KEY_PER_MIN", &errs)
+	cfg.RateLimitAuth = positiveInt(get("RATE_LIMIT_AUTH_PER_MIN", "10"), "RATE_LIMIT_AUTH_PER_MIN", &errs)
 
 	if err := cfg.LogLevel.UnmarshalText([]byte(get("LOG_LEVEL", "info"))); err != nil {
 		errs = append(errs, fmt.Errorf("LOG_LEVEL: %w", err))
@@ -102,8 +109,34 @@ func Load(getenv func(string) string) (Config, error) {
 		cfg.CORSOrigins = append(cfg.CORSOrigins, o)
 	}
 
+	for _, v := range strings.Split(get("TRUSTED_PROXIES", ""), ",") {
+		if v = strings.TrimSpace(v); v == "" {
+			continue
+		}
+		p, err := netip.ParsePrefix(v)
+		if a, aerr := netip.ParseAddr(v); err != nil && aerr == nil {
+			p, err = netip.PrefixFrom(a, a.BitLen()), nil // a single address
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("TRUSTED_PROXIES: %q is not an IP or CIDR", v))
+			continue
+		}
+		cfg.TrustedProxies = append(cfg.TrustedProxies, p.Masked())
+	}
+
 	switch cfg.Env {
-	case "development", "test", "production":
+	case "production":
+		// The development defaults point at localhost; production must say
+		// where it runs and which origin may call it.
+		for key, u := range map[string]string{"PUBLIC_URL": cfg.PublicURL, "FRONTEND_URL": cfg.FrontendURL} {
+			if !strings.HasPrefix(u, "https://") {
+				errs = append(errs, fmt.Errorf("%s must be set to an https URL in production", key))
+			}
+		}
+		if len(cfg.CORSOrigins) == 0 {
+			errs = append(errs, errors.New("CORS_ALLOWED_ORIGINS is required in production (the dashboard origin)"))
+		}
+	case "development", "test":
 	default:
 		errs = append(errs, fmt.Errorf("APP_ENV %q must be development, test, or production", cfg.Env))
 	}

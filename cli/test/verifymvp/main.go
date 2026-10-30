@@ -1,0 +1,433 @@
+// Command verifymvp checks the MVP success criteria (SPRINT_PLAN.md §1)
+// black-box: it runs the built seniorkit binary on a copy of every fixture
+// and prints one PASS/FAIL line per criterion. `make verify-mvp` runs it.
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"time"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// Thresholds from SPRINT_PLAN.md §1.
+const (
+	minCleanScore   = 90              // SC2
+	minIssueTypes   = 15              // SC3
+	maxDocLines     = 150             // SC5
+	maxAgents       = 3               // SC5
+	maxSkills       = 4               // SC5
+	maxAssetLines   = 80              // SC5
+	maxInitTime     = 2 * time.Second // SC11
+	maxAuditTime    = 3 * time.Second // SC11
+	maxBinaryBytes  = 25 << 20        // SC11
+	largeRepoFiles  = 5000            // SC11
+	largeRepoSource = "go-api-clean"  // SC11 base project
+	exitNeedsYes    = 3               // SC8
+	propertyTest    = "TestPropertyUserTextPreserved"
+)
+
+var (
+	bin      = flag.String("bin", "bin/seniorkit", "seniorkit binary to verify")
+	fixtures = flag.String("fixtures", "testdata/fixtures", "fixture directory")
+	cliDir   = flag.String("cli", "cli", "CLI module directory (for the SC7 property test)")
+	timing   = flag.Bool("timing", true, "check SC11 timings (disable on slow shared runners)")
+)
+
+type expected struct {
+	Facets   map[string][]string `yaml:"facets"`
+	Findings []struct {
+		Check string `yaml:"check"`
+		File  string `yaml:"file"`
+		Line  int    `yaml:"line"`
+	} `yaml:"findings"`
+}
+
+type finding struct {
+	CheckID  string `json:"checkId"`
+	Severity string `json:"severity"`
+	File     string `json:"file"`
+	Line     int    `json:"line"`
+}
+
+type report struct {
+	Score struct {
+		Overall int `json:"overall"`
+	} `json:"score"`
+	Findings []finding `json:"findings"`
+}
+
+// result collects the failures of one criterion.
+type result struct {
+	id, title string
+	fails     []string
+	notes     []string
+}
+
+func (r *result) failf(format string, a ...any) { r.fails = append(r.fails, fmt.Sprintf(format, a...)) }
+func (r *result) notef(format string, a ...any) { r.notes = append(r.notes, fmt.Sprintf(format, a...)) }
+
+func main() {
+	flag.Parse()
+	abs, err := filepath.Abs(*bin)
+	if err != nil {
+		fatal(err)
+	}
+	*bin = abs
+	work, err := os.MkdirTemp("", "verify-mvp")
+	if err != nil {
+		fatal(err)
+	}
+	defer os.RemoveAll(work)
+
+	names, err := fixtureNames()
+	if err != nil {
+		fatal(err)
+	}
+	sc := map[string]*result{}
+	for _, c := range [][2]string{
+		{"SC1", "stack detection matches EXPECTED.yaml on every fixture"},
+		{"SC2", fmt.Sprintf("clean fixtures score >= %d after init", minCleanScore)},
+		{"SC3", fmt.Sprintf(">= %d issue types, 100%% recall on planted issues", minIssueTypes)},
+		{"SC4", "no medium-or-above finding on clean fixtures"},
+		{"SC5", "generated config stays within its size budgets"},
+		{"SC6", "a second init changes nothing"},
+		{"SC7", "user content outside managed blocks is preserved"},
+		{"SC8", "no writes without consent"},
+		{"SC11", "speed and binary budgets"},
+	} {
+		sc[c[0]] = &result{id: c[0], title: c[1]}
+	}
+
+	issueTypes := map[string]bool{}
+	for _, name := range names {
+		exp, err := readExpected(name)
+		if err != nil {
+			fatal(err)
+		}
+		dir := filepath.Join(work, name)
+		if err := copyDir(filepath.Join(*fixtures, name), dir); err != nil {
+			fatal(err)
+		}
+		clean := strings.HasSuffix(name, "-clean")
+		vuln := strings.HasSuffix(name, "-vuln")
+
+		checkFacets(sc["SC1"], name, dir, exp)
+		if vuln {
+			rep, err := audit(dir)
+			if err != nil {
+				sc["SC3"].failf("%s: %v", name, err)
+				continue
+			}
+			checkRecall(sc["SC3"], name, rep, exp)
+			for _, f := range rep.Findings {
+				issueTypes[f.CheckID] = true
+			}
+			continue
+		}
+		if !clean {
+			continue
+		}
+		if r := run(dir, "init"); r.code != exitNeedsYes || exists(dir, "CLAUDE.md") || exists(dir, ".seniorkit") {
+			sc["SC8"].failf("%s: non-TTY init without --yes exited %d or wrote files", name, r.code)
+		}
+		if r := run(dir, "init", "--yes"); r.code != 0 {
+			sc["SC6"].failf("%s: init --yes exited %d: %s", name, r.code, r.stderr)
+			continue
+		}
+		checkBudgets(sc["SC5"], name, dir)
+		before, err := snapshot(dir)
+		if err != nil {
+			fatal(err)
+		}
+		r := run(dir, "init", "--yes")
+		after, err := snapshot(dir)
+		if err != nil {
+			fatal(err)
+		}
+		if r.code != 0 || !strings.Contains(r.stdout, "No changes.") || before != after {
+			sc["SC6"].failf("%s: second init exited %d or changed files", name, r.code)
+		}
+		rep, err := audit(dir)
+		if err != nil {
+			sc["SC2"].failf("%s: %v", name, err)
+			continue
+		}
+		sc["SC2"].notef("%s %d", name, rep.Score.Overall)
+		if rep.Score.Overall < minCleanScore {
+			sc["SC2"].failf("%s scores %d", name, rep.Score.Overall)
+		}
+		for _, f := range rep.Findings {
+			if f.Severity != "low" && f.Severity != "info" {
+				sc["SC4"].failf("%s: %s %s at %s:%d", name, f.Severity, f.CheckID, f.File, f.Line)
+			}
+		}
+	}
+	sc["SC3"].notef("%d issue types", len(issueTypes))
+	if len(issueTypes) < minIssueTypes {
+		sc["SC3"].failf("vulnerable fixtures exercise %d issue types", len(issueTypes))
+	}
+	checkProperty(sc["SC7"])
+	checkPerformance(sc["SC11"], work)
+
+	failed := 0
+	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7", "SC8", "SC11"} {
+		r := sc[id]
+		status := "PASS"
+		if len(r.fails) > 0 {
+			status = "FAIL"
+			failed++
+		}
+		note := ""
+		if len(r.notes) > 0 {
+			note = " (" + strings.Join(r.notes, ", ") + ")"
+		}
+		fmt.Printf("%s  %-4s %s%s\n", status, r.id, r.title, note)
+		for _, f := range r.fails {
+			fmt.Printf("        - %s\n", f)
+		}
+	}
+	fmt.Printf("\n%d fixtures; SC9, SC10, SC12, and SC13 are checked elsewhere (manual, API tests, coverage gates).\n", len(names))
+	if failed > 0 {
+		fmt.Printf("%d criteria failed.\n", failed)
+		os.Exit(1)
+	}
+}
+
+func checkFacets(r *result, name, dir string, exp *expected) {
+	out := run(dir, "init", "--json", "--dry-run")
+	var got struct {
+		Facets map[string][]string `json:"facets"`
+	}
+	if out.code != 0 {
+		r.failf("%s: init --json exited %d", name, out.code)
+		return
+	}
+	if err := json.Unmarshal([]byte(out.stdout), &got); err != nil {
+		r.failf("%s: %v", name, err)
+		return
+	}
+	for _, k := range union(keys(exp.Facets), keys(got.Facets)) {
+		if !slices.Equal(sorted(exp.Facets[k]), sorted(got.Facets[k])) {
+			r.failf("%s: facet %s = %v, want %v", name, k, got.Facets[k], exp.Facets[k])
+		}
+	}
+}
+
+func checkRecall(r *result, name string, rep *report, exp *expected) {
+	for _, want := range exp.Findings {
+		if !slices.ContainsFunc(rep.Findings, func(f finding) bool {
+			return f.CheckID == want.Check && f.File == want.File && f.Line == want.Line
+		}) {
+			r.failf("%s: missed %s at %s:%d", name, want.Check, want.File, want.Line)
+		}
+	}
+}
+
+func checkBudgets(r *result, name, dir string) {
+	for _, f := range []string{"CLAUDE.md", "AGENTS.md"} {
+		if n := lines(filepath.Join(dir, f)); n > maxDocLines {
+			r.failf("%s: %s has %d lines", name, f, n)
+		}
+	}
+	agents, _ := filepath.Glob(filepath.Join(dir, ".claude/agents/*.md"))
+	skills, _ := filepath.Glob(filepath.Join(dir, ".claude/skills/*/SKILL.md"))
+	if len(agents) > maxAgents || len(skills) > maxSkills {
+		r.failf("%s: %d agents, %d skills", name, len(agents), len(skills))
+	}
+	for _, p := range append(agents, skills...) {
+		if n := lines(p); n > maxAssetLines {
+			rel, _ := filepath.Rel(dir, p)
+			r.failf("%s: %s has %d lines", name, rel, n)
+		}
+	}
+}
+
+// checkProperty runs the SC7 property test (200 random documents).
+func checkProperty(r *result) {
+	cmd := exec.CommandContext(context.Background(), "go", "test", "-count=1", "-run", "^"+propertyTest+"$", "./internal/merge")
+	cmd.Dir = *cliDir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		r.failf("%s: %v\n%s", propertyTest, err, out)
+	}
+}
+
+// checkPerformance builds a 5k-file project and times init and audit on it,
+// then checks the binary's size and that it was built without cgo.
+func checkPerformance(r *result, work string) {
+	dir := filepath.Join(work, "large")
+	if err := copyDir(filepath.Join(*fixtures, largeRepoSource), dir); err != nil {
+		fatal(err)
+	}
+	for i := range largeRepoFiles {
+		p := filepath.Join(dir, "internal", fmt.Sprintf("gen%03d", i/50), fmt.Sprintf("f%04d.go", i))
+		src := fmt.Sprintf("package gen%03d\n\n// F%d returns its input.\nfunc F%d(x int) int { return x }\n", i/50, i, i)
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(src), 0o600); err != nil {
+			fatal(err)
+		}
+	}
+	timeIt := func(args ...string) time.Duration {
+		start := time.Now()
+		if res := run(dir, args...); res.code != 0 {
+			r.failf("%s exited %d: %s", strings.Join(args, " "), res.code, res.stderr)
+		}
+		return time.Since(start)
+	}
+	initTime := timeIt("init", "--yes")
+	auditTime := timeIt("audit", "--format", "json")
+	r.notef("init %s, audit %s on %d files", initTime.Round(time.Millisecond), auditTime.Round(time.Millisecond), largeRepoFiles)
+	if *timing && initTime > maxInitTime {
+		r.failf("init took %s", initTime)
+	}
+	if *timing && auditTime > maxAuditTime {
+		r.failf("audit took %s", auditTime)
+	}
+
+	info, err := os.Stat(*bin)
+	if err != nil {
+		fatal(err)
+	}
+	r.notef("binary %.1f MB", float64(info.Size())/(1<<20))
+	if info.Size() > maxBinaryBytes {
+		r.failf("binary is %d bytes", info.Size())
+	}
+	out, err := exec.CommandContext(context.Background(), "go", "version", "-m", *bin).Output()
+	if err != nil {
+		r.failf("go version -m: %v", err)
+	} else if !strings.Contains(string(out), "CGO_ENABLED=0") {
+		r.failf("binary was not built with CGO_ENABLED=0 (%s/%s)", runtime.GOOS, runtime.GOARCH)
+	}
+}
+
+type output struct {
+	code           int
+	stdout, stderr string
+}
+
+// run executes the binary in dir without a terminal, as CI and agents do.
+func run(dir string, args ...string) output {
+	cmd := exec.CommandContext(context.Background(), *bin, args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "NO_COLOR=1")
+	var out, errOut bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errOut
+	err := cmd.Run()
+	code := 0
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		code = ee.ExitCode()
+	} else if err != nil {
+		fatal(err)
+	}
+	return output{code, out.String(), errOut.String()}
+}
+
+func audit(dir string) (*report, error) {
+	out := run(dir, "audit", "--format", "json")
+	if out.code != 0 {
+		return nil, fmt.Errorf("audit exited %d: %s", out.code, out.stderr)
+	}
+	var rep report
+	if err := json.Unmarshal([]byte(out.stdout), &rep); err != nil {
+		return nil, fmt.Errorf("audit output: %w", err)
+	}
+	return &rep, nil
+}
+
+func fixtureNames() ([]string, error) {
+	entries, err := os.ReadDir(*fixtures)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, e := range entries {
+		if e.IsDir() {
+			out = append(out, e.Name())
+		}
+	}
+	return out, nil
+}
+
+func readExpected(name string) (*expected, error) {
+	data, err := os.ReadFile(filepath.Join(*fixtures, name, "EXPECTED.yaml"))
+	if err != nil {
+		return nil, err
+	}
+	var e expected
+	if err := yaml.Unmarshal(data, &e); err != nil {
+		return nil, fmt.Errorf("%s/EXPECTED.yaml: %w", name, err)
+	}
+	return &e, nil
+}
+
+// snapshot concatenates every file under dir, for change detection.
+func snapshot(dir string) (string, error) {
+	var b strings.Builder
+	fsys := os.DirFS(dir)
+	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(fsys, p)
+		b.WriteString(p + "\x00" + string(data) + "\x00")
+		return err
+	})
+	return b.String(), err
+}
+
+func copyDir(src, dst string) error {
+	return os.CopyFS(dst, os.DirFS(src))
+}
+
+func exists(dir, name string) bool {
+	_, err := os.Stat(filepath.Join(dir, name))
+	return err == nil
+}
+
+func lines(p string) int {
+	data, err := os.ReadFile(p)
+	if err != nil {
+		return 0
+	}
+	return bytes.Count(data, []byte("\n"))
+}
+
+func keys(m map[string][]string) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}
+
+func union(a, b []string) []string {
+	out := slices.Concat(a, b)
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+func sorted(s []string) []string {
+	out := slices.Clone(s)
+	slices.Sort(out)
+	return out
+}
+
+func fatal(err error) {
+	fmt.Fprintln(os.Stderr, "verify-mvp:", err)
+	os.Exit(2)
+}

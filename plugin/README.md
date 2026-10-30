@@ -8,14 +8,20 @@ permission for `seniorkit … --yes`, so nothing changes without two confirmatio
 
 1. Install the CLI: `brew install burhon97/tap/seniorkit` or
    `go install github.com/burhon97/senior-kit/cli/cmd/seniorkit@latest`.
-2. Install the plugin:
+2. Install the plugin in Claude Code:
 
    ```text
-   /plugin install seniorkit --marketplace burhon97/senior-kit
+   /plugin marketplace add burhon97/senior-kit
+   /plugin install seniorkit@seniorkit
    ```
 
-   From a local clone instead: `/plugin marketplace add ./` in the repository root, then
-   `/plugin install seniorkit@seniorkit`.
+   From a local clone instead, run `/plugin marketplace add ./` in the repository root.
+
+## Versions
+
+The plugin version (in `.claude-plugin/plugin.json` and the marketplace entry) matches the CLI release
+it was tested with. Every command first runs `seniorkit version --min-version X`, so an older CLI stops
+with upgrade instructions instead of failing halfway. A test in `cli/test/plugin` keeps these in sync.
 
 ## Commands
 

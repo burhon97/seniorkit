@@ -10,6 +10,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"net/netip"
 	"regexp"
 	"runtime/debug"
 	"slices"
@@ -65,7 +66,10 @@ func WriteProblem(w http.ResponseWriter, r *http.Request, p Problem) {
 
 type ctxKey int
 
-const requestIDKey ctxKey = iota
+const (
+	requestIDKey ctxKey = iota
+	clientIPKey
+)
 
 var requestIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
@@ -222,17 +226,30 @@ func MaxBody(limit int64) Middleware {
 
 // Limiter is a set of token buckets keyed by client (IP or API key).
 type Limiter struct {
-	mu      sync.Mutex
-	buckets map[string]*bucket
-	limit   rate.Limit
-	burst   int
-	now     func() time.Time
+	mu        sync.Mutex
+	buckets   map[string]*bucket
+	limit     rate.Limit
+	burst     int
+	now       func() time.Time
+	lastSweep time.Time
 }
 
 type bucket struct {
 	l    *rate.Limiter
 	seen time.Time
 }
+
+const (
+	// sweepAbove is the bucket count above which idle buckets are evicted,
+	// at most once per sweepEvery so a flood cannot make every call O(n).
+	sweepAbove = 10_000
+	sweepEvery = time.Minute
+	idleAfter  = 10 * time.Minute
+	// maxBuckets bounds memory: past it, new clients share one bucket until
+	// a sweep frees space.
+	maxBuckets  = 100_000
+	overflowKey = "overflow"
+)
 
 // NewLimiter allows perMinute requests per key with a burst of a quarter
 // minute's worth (at least 5).
@@ -250,14 +267,19 @@ func (l *Limiter) Allow(key string) (bool, time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
-	if len(l.buckets) > 10_000 { // evict idle clients so the map stays bounded
+	if len(l.buckets) > sweepAbove && now.Sub(l.lastSweep) >= sweepEvery {
+		l.lastSweep = now
 		for k, b := range l.buckets {
-			if now.Sub(b.seen) > 10*time.Minute {
+			if now.Sub(b.seen) > idleAfter {
 				delete(l.buckets, k)
 			}
 		}
 	}
 	b, ok := l.buckets[key]
+	if !ok && len(l.buckets) >= maxBuckets {
+		key = overflowKey
+		b, ok = l.buckets[key]
+	}
 	if !ok {
 		b = &bucket{l: rate.NewLimiter(l.limit, l.burst)}
 		l.buckets[key] = b
@@ -277,11 +299,12 @@ func TooMany(w http.ResponseWriter, r *http.Request, wait time.Duration) {
 	WriteProblem(w, r, Problem{Status: http.StatusTooManyRequests, Detail: "rate limit exceeded; retry later"})
 }
 
-// RateLimitIP limits requests per client IP.
+// RateLimitIP limits requests per client IP. IPv6 clients are limited per
+// /64, the block one subscriber usually controls.
 func RateLimitIP(l *Limiter) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if ok, wait := l.Allow("ip:" + clientIP(r)); !ok {
+			if ok, wait := l.Allow("ip:" + rateKey(clientIP(r))); !ok {
 				TooMany(w, r, wait)
 				return
 			}
@@ -290,9 +313,70 @@ func RateLimitIP(l *Limiter) Middleware {
 	}
 }
 
-// clientIP is the TCP peer. X-Forwarded-For is not trusted: behind a proxy,
-// the proxy must rate limit (see docs/security/threat-model.md).
+// RateLimitRoutes applies l per client IP to the listed "METHOD /path"
+// routes only, for endpoints that are expensive (password hashing) or
+// attractive to brute force.
+func RateLimitRoutes(l *Limiter, routes ...string) Middleware {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if slices.Contains(routes, r.Method+" "+r.URL.Path) {
+				if ok, wait := l.Allow("ip:" + rateKey(clientIP(r))); !ok {
+					TooMany(w, r, wait)
+					return
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func rateKey(ip string) string {
+	a, err := netip.ParseAddr(ip)
+	if err != nil || !a.Is6() || a.Is4In6() {
+		return ip
+	}
+	p, _ := a.Prefix(64)
+	return p.String()
+}
+
+// RealIP records the client IP for logging and rate limiting. It is the TCP
+// peer unless the peer is a trusted proxy: then it is the rightmost
+// X-Forwarded-For entry that is not itself a trusted proxy. Entries to the
+// left of that are client-controlled and never used.
+func RealIP(trusted []netip.Prefix) Middleware {
+	isTrusted := func(a netip.Addr) bool {
+		return slices.ContainsFunc(trusted, func(p netip.Prefix) bool { return p.Contains(a.Unmap()) })
+	}
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ip := peerIP(r)
+			if a, err := netip.ParseAddr(ip); err == nil && isTrusted(a) {
+				hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+				for i := len(hops) - 1; i >= 0; i-- {
+					h, err := netip.ParseAddr(strings.TrimSpace(hops[i]))
+					if err != nil {
+						break
+					}
+					ip = h.Unmap().String()
+					if !isTrusted(h) {
+						break
+					}
+				}
+			}
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), clientIPKey, ip)))
+		})
+	}
+}
+
+// clientIP is the address RealIP recorded, else the TCP peer.
 func clientIP(r *http.Request) string {
+	if ip, ok := r.Context().Value(clientIPKey).(string); ok {
+		return ip
+	}
+	return peerIP(r)
+}
+
+func peerIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr

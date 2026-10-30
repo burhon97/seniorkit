@@ -151,9 +151,10 @@ func mergeKeys(a, b map[string][]string) map[string][]string {
 }
 
 var (
-	envReadRe     = regexp.MustCompile(`process\.env\.|import\.meta\.env\.|os\.Getenv\(|os\.LookupEnv\(`)
-	corsAnyRe     = regexp.MustCompile(`(?i)origin["']?\s*:\s*["']\*["']|Access-Control-Allow-Origin["']?\s*,\s*["']\*["']|Allow(?:ed)?Origins:\s*\[\]string\{\s*"\*"`)
-	corsCredsRe   = regexp.MustCompile(`(?i)credentials["']?\s*:\s*true|Allow-Credentials["']?\s*,\s*["']true|AllowCredentials:\s*true`)
+	envReadRe   = regexp.MustCompile(`process\.env\.|import\.meta\.env\.|os\.Getenv\(|os\.LookupEnv\(`)
+	corsAnyRe   = regexp.MustCompile(`(?i)origin["']?\s*:\s*["']\*["']|Access-Control-Allow-Origin["']?\s*,\s*["']\*["']|Allow(?:ed)?Origins:\s*\[\]string\{\s*"\*"`)
+	corsCredsRe = regexp.MustCompile(`(?i)credentials["']?\s*:\s*true|Allow-Credentials["']?\s*,\s*["']true|AllowCredentials:\s*true`)
+	// seniorkit-ignore security.weak-jwt: this is the check's own pattern, not a JWT call.
 	weakJWTRe     = regexp.MustCompile("jwt\\.(?:sign|verify)\\([^,()]+,\\s*[\"'`][^\"'`]{0,64}[\"'`]|algorithms\\s*:\\s*\\[[^\\]]*[\"']none[\"']|SigningMethodNone|UnsafeAllowNoneSignatureType|SignedString\\(\\[\\]byte\\(\"")
 	envExampleRe  = []string{".env.example", ".env.sample", ".env.template"}
 	lockfiles     = []string{"package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "npm-shrinkwrap.json"}

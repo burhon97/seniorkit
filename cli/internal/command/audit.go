@@ -72,7 +72,7 @@ Exit codes: 0 done, 1 error, 3 upload not confirmed, 4 score below --fail-under.
 	cmd.Flags().StringVarP(&dir, "dir", "C", ".", "project root")
 	cmd.Flags().StringVar(&format, "format", "text", "output format: text or json")
 	cmd.Flags().IntVar(&failUnder, "fail-under", 0, "exit 4 when the overall score is below this (for CI)")
-	cmd.Flags().BoolVar(&up.upload, "upload", false, "upload the report (metadata only) after confirmation; see `seniorkit login`")
+	cmd.Flags().BoolVar(&up.upload, "upload", false, "upload the report (metadata only) after confirmation (run seniorkit login first)")
 	cmd.Flags().BoolVarP(&up.yes, "yes", "y", false, "with --upload: do not ask for confirmation")
 	cmd.Flags().BoolVar(&up.printPayload, "print-payload", false, "print the exact upload payload as JSON and send nothing")
 	cmd.Flags().BoolVar(&up.redactPaths, "redact-paths", false, "replace file paths in the upload with hashes")

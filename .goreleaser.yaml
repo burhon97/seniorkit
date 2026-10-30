@@ -1,0 +1,80 @@
+# Release build for the seniorkit CLI (S6-T1). release.yml runs it on a vX.Y.Z tag;
+# `make release-dry` runs the same build locally without publishing.
+version: 2
+
+project_name: seniorkit
+
+builds:
+  - id: seniorkit
+    dir: cli
+    main: ./cmd/seniorkit
+    binary: seniorkit
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/burhon97/senior-kit/cli/internal/buildinfo.Version={{ .Version }}
+      - -X github.com/burhon97/senior-kit/cli/internal/buildinfo.Commit={{ .ShortCommit }}
+      - -X github.com/burhon97/senior-kit/cli/internal/buildinfo.Date={{ .CommitDate }}
+    # Reproducible: the same commit gives byte-identical binaries.
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - docs/quick-start.md
+      - docs/privacy.md
+
+checksum:
+  name_template: checksums.txt
+
+sboms:
+  - artifacts: archive
+
+# Keyless signing with the workflow's GitHub OIDC identity. Signing the checksum
+# file covers every archive listed in it; see docs/releasing.md to verify.
+signs:
+  - cmd: cosign
+    signature: "${artifact}.sigstore.json"
+    args: ["sign-blob", "--bundle=${signature}", "${artifact}", "--yes"]
+    artifacts: checksum
+    output: true
+
+homebrew_casks:
+  - name: seniorkit
+    binaries: [seniorkit]
+    repository:
+      owner: burhon97
+      name: homebrew-tap
+      token: '{{ envOrDefault "HOMEBREW_TAP_TOKEN" "" }}'
+    directory: Casks
+    homepage: https://github.com/burhon97/senior-kit
+    description: Make AI coding assistants produce senior-level, secure code
+    license: Apache-2.0
+    skip_upload: '{{ if isEnvSet "HOMEBREW_TAP_TOKEN" }}false{{ else }}true{{ end }}'
+    # The binary is signed with cosign, not notarized by Apple, so Gatekeeper
+    # would quarantine it.
+    hooks:
+      post:
+        install: |
+          if OS.mac?
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/seniorkit"]
+          end
+
+changelog:
+  disable: true # CHANGELOG.md is the source of release notes
+
+release:
+  draft: true # published by hand after the release checklist (docs/releasing.md)
+  footer: |
+    Verify the download: see https://github.com/burhon97/senior-kit/blob/main/docs/releasing.md#verifying-a-release
