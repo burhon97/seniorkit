@@ -2,5 +2,6 @@
 
 package secrets
 
-// raceFactor relaxes timing assertions under the race detector.
-const raceFactor = 10
+// raceEnabled skips wall-clock assertions: the race detector slows the
+// scanner by an unpredictable factor (5-25x on CI runners).
+const raceEnabled = true
