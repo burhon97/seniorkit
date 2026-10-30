@@ -1,1 +1,1 @@
-export { parseEnv, type Env } from './env'
+export { getEnv, parseEnv, type Env } from './env'

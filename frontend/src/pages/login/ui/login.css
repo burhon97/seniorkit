@@ -1,0 +1,28 @@
+.sk-login {
+  max-width: 440px;
+}
+
+.sk-login__github,
+.sk-login__submit {
+  width: 100%;
+}
+
+.sk-login__or {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text-muted);
+  margin: var(--space-4) 0;
+}
+
+.sk-login__or::before,
+.sk-login__or::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+
+.sk-login__switch {
+  margin-top: var(--space-4);
+  text-align: center;
+}

@@ -1,0 +1,18 @@
+.sk-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+  margin-bottom: var(--space-4);
+}
+
+.sk-filters__field {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1 1 160px;
+}
+
+.sk-filters__field label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}

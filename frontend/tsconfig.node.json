@@ -8,7 +8,14 @@
     "types": ["node"],
     "strict": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
-  "include": ["vite.config.ts", "eslint.config.js", "steiger.config.ts"]
+  "include": [
+    "vite.config.ts",
+    "eslint.config.js",
+    "steiger.config.ts",
+    "security-headers.ts",
+    "security-headers.test.ts"
+  ]
 }

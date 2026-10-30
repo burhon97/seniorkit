@@ -64,6 +64,8 @@ services:
     volumes:
       - ./frontend/src:/app/src
       - ./frontend/index.html:/app/index.html
+      # The quick-start page imports docs/quick-start.md (vite alias @docs → ../docs).
+      - ./docs:/docs:ro
     depends_on:
       - backend
 

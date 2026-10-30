@@ -54,12 +54,16 @@ SQLC_IMAGE    := sqlc/sqlc:1.30.0
 REDOCLY       := npx --yes @redocly/cli@2.72.1
 
 .PHONY: gen
-gen: ## Regenerate sqlc queries and the OpenAPI server
+gen: gen-backend ## Regenerate sqlc queries, the OpenAPI server, and the frontend API types
+	cd frontend && pnpm gen:api
+
+.PHONY: gen-backend
+gen-backend:
 	docker run --rm -v "$(CURDIR)/backend":/src -w /src $(SQLC_IMAGE) generate
 	cd backend && go tool oapi-codegen -config api/oapi-codegen.yaml api/openapi.yaml
 
 .PHONY: gen-check
-gen-check: gen ## Fail if generated code is out of date
+gen-check: gen-backend ## Fail if generated backend code is out of date (CI's frontend job checks the API types)
 	docker run --rm -v "$(CURDIR)/backend":/src -w /src $(SQLC_IMAGE) vet
 	git diff --exit-code -- backend/internal/repository/db backend/internal/apigen
 
@@ -83,8 +87,8 @@ build-backend: ## Backend API binary into bin/
 	cd backend && CGO_ENABLED=0 go build -trimpath -o ../bin/api ./cmd/api
 
 .PHONY: build-frontend
-build-frontend: ## Production frontend bundle
-	cd frontend && pnpm build
+build-frontend: ## Production frontend bundle, checked against the size budget
+	cd frontend && pnpm build && pnpm check:dist
 
 .PHONY: vuln
 vuln: ## govulncheck + pnpm audit

@@ -26,7 +26,9 @@ type Querier interface {
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
 	ListAPIKeys(ctx context.Context, userID uuid.UUID) ([]ListAPIKeysRow, error)
 	ListPackVersions(ctx context.Context) ([]ListPackVersionsRow, error)
-	// latest_score is -1 (and latest_report_at meaningless) for a project with no reports yet.
+	// latest_score is -1 (and latest_report_id/latest_report_at meaningless) for a
+	// project with no reports yet. recent_scores holds up to the last 5 scores,
+	// oldest first, for the dashboard trend.
 	ListProjects(ctx context.Context, userID uuid.UUID) ([]ListProjectsRow, error)
 	// Keyset pagination, newest first. Pass the last row's (created_at, id) as the cursor.
 	ListReports(ctx context.Context, arg ListReportsParams) ([]ListReportsRow, error)

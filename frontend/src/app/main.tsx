@@ -1,9 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { parseEnv } from '@/shared/config'
+import { getEnv } from '@/shared/config'
 import { App } from './App'
+import './styles/tokens.css'
+import './styles/global.css'
 
-parseEnv(import.meta.env)
+getEnv()
 
 const root = document.getElementById('root')
 if (!root) throw new Error('#root element missing from index.html')

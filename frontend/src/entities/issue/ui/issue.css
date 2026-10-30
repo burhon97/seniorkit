@@ -1,0 +1,29 @@
+.sk-severity {
+  display: inline-block;
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sk-severity--critical {
+  color: var(--sev-critical);
+  background: var(--sev-critical-bg);
+}
+
+.sk-severity--high {
+  color: var(--sev-high);
+  background: var(--sev-high-bg);
+}
+
+.sk-severity--medium {
+  color: var(--sev-medium);
+  background: var(--sev-medium-bg);
+}
+
+.sk-severity--low {
+  color: var(--sev-low);
+  background: var(--sev-low-bg);
+}
