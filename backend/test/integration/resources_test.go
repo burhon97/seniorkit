@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -139,14 +140,22 @@ func TestHistoryAndPagination(t *testing.T) {
 
 	var projects struct {
 		Items []struct {
-			ID          string `json:"id"`
-			LatestScore int    `json:"latestScore"`
-			ReportCount int    `json:"reportCount"`
+			ID             string `json:"id"`
+			LatestScore    int    `json:"latestScore"`
+			LatestReportID string `json:"latestReportId"`
+			RecentScores   []int  `json:"recentScores"`
+			ReportCount    int    `json:"reportCount"`
 		} `json:"items"`
 	}
 	c.expect(http.StatusOK, "GET", "/v1/projects", nil).json(t, &projects)
-	if len(projects.Items) != 1 || projects.Items[0].LatestScore != 70 || projects.Items[0].ReportCount != 3 {
+	if len(projects.Items) != 1 || projects.Items[0].LatestScore != 70 || projects.Items[0].ReportCount != 3 ||
+		!slices.Equal(projects.Items[0].RecentScores, []int{40, 55, 70}) {
 		t.Fatalf("projects %+v", projects)
+	}
+	var latest struct{ Score int }
+	c.expect(http.StatusOK, "GET", "/v1/reports/"+projects.Items[0].LatestReportID, nil).json(t, &latest)
+	if latest.Score != 70 {
+		t.Fatalf("latest report score %d", latest.Score)
 	}
 
 	type page struct {

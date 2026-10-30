@@ -443,7 +443,7 @@ components:
 
     Project:
       type: object
-      required: [id, name, createdAt, updatedAt, reportCount]
+      required: [id, name, createdAt, updatedAt, reportCount, recentScores]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -451,7 +451,13 @@ components:
         updatedAt: { type: string, format: date-time }
         reportCount: { type: integer }
         latestScore: { type: integer, minimum: 0, maximum: 100 }
+        latestReportId: { type: string, format: uuid }
         latestReportAt: { type: string, format: date-time }
+        recentScores:
+          type: array
+          description: Up to the last 5 scores, oldest first (empty before the first report)
+          maxItems: 5
+          items: { type: integer, minimum: 0, maximum: 100 }
 
     ReportSummary:
       type: object

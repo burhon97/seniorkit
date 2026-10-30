@@ -8,6 +8,10 @@ describe('parseEnv', () => {
     })
   })
 
+  it('drops a trailing slash so paths join cleanly', () => {
+    expect(parseEnv({ VITE_API_BASE_URL: 'https://api.example.test/' }).apiBaseUrl).toBe('https://api.example.test')
+  })
+
   it('names the invalid key', () => {
     expect(() => parseEnv({ VITE_API_BASE_URL: 'not a url' })).toThrow(/VITE_API_BASE_URL/)
   })

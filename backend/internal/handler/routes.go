@@ -294,10 +294,14 @@ func (h *Handler) ListProjects(ctx context.Context, _ apigen.ListProjectsRequest
 	}
 	out := apigen.ListProjects200JSONResponse{Items: make([]apigen.Project, 0, len(rows))}
 	for _, r := range rows {
-		p := apigen.Project{Id: r.ID, Name: r.Name, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, ReportCount: int(r.ReportCount)}
+		p := apigen.Project{Id: r.ID, Name: r.Name, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+			ReportCount: int(r.ReportCount), RecentScores: make([]int, 0, len(r.RecentScores))}
 		if r.LatestScore >= 0 {
-			score, at := int(r.LatestScore), r.LatestReportAt
-			p.LatestScore, p.LatestReportAt = &score, &at
+			score, id, at := int(r.LatestScore), r.LatestReportID, r.LatestReportAt
+			p.LatestScore, p.LatestReportId, p.LatestReportAt = &score, &id, &at
+		}
+		for _, s := range r.RecentScores {
+			p.RecentScores = append(p.RecentScores, int(s))
 		}
 		out.Items = append(out.Items, p)
 	}
