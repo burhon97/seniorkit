@@ -16,6 +16,8 @@ import (
 // shutdown starts so load balancers stop routing new traffic.
 type Health struct {
 	draining atomic.Bool
+	// Ready checks dependencies (the database); nil means always ready.
+	Ready func(context.Context) error
 }
 
 // Routes registers the health endpoints on mux.
@@ -23,10 +25,18 @@ func (h *Health) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeStatus(w, http.StatusOK, "ok")
 	})
-	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		if h.draining.Load() {
 			writeStatus(w, http.StatusServiceUnavailable, "draining")
 			return
+		}
+		if h.Ready != nil {
+			ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+			defer cancel()
+			if err := h.Ready(ctx); err != nil {
+				writeStatus(w, http.StatusServiceUnavailable, "database unavailable")
+				return
+			}
 		}
 		writeStatus(w, http.StatusOK, "ready")
 	})

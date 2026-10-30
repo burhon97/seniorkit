@@ -42,6 +42,11 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-debug}
       DATABASE_URL: postgres://${POSTGRES_USER:-seniorkit}:${POSTGRES_PASSWORD:-seniorkit}@postgres:5432/${POSTGRES_DB:-seniorkit}?sslmode=disable
       CORS_ALLOWED_ORIGINS: http://localhost:${FRONTEND_HOST_PORT:-5173}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (make dev generates one)}
+      PUBLIC_URL: http://localhost:${BACKEND_HOST_PORT:-8080}
+      FRONTEND_URL: http://localhost:${FRONTEND_HOST_PORT:-5173}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
     ports:
       - "127.0.0.1:${BACKEND_HOST_PORT:-8080}:8080"
     depends_on:

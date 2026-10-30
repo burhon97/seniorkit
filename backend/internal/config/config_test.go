@@ -12,7 +12,7 @@ func env(m map[string]string) func(string) string {
 }
 
 func TestLoadDefaults(t *testing.T) {
-	cfg, err := Load(env(map[string]string{"DATABASE_URL": "postgres://x"}))
+	cfg, err := Load(env(map[string]string{"DATABASE_URL": "postgres://x", "JWT_SECRET": testSecret}))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -28,10 +28,10 @@ func TestLoadErrors(t *testing.T) {
 		wantErr []string
 	}{
 		{"missing database url", map[string]string{}, []string{"DATABASE_URL is required"}},
-		{"bad log level", map[string]string{"DATABASE_URL": "x", "LOG_LEVEL": "loud"}, []string{"LOG_LEVEL"}},
-		{"bad timeout", map[string]string{"DATABASE_URL": "x", "SHUTDOWN_TIMEOUT": "-1s"}, []string{"SHUTDOWN_TIMEOUT must be positive"}},
-		{"wildcard cors", map[string]string{"DATABASE_URL": "x", "CORS_ALLOWED_ORIGINS": "*"}, []string{"not *"}},
-		{"bad env", map[string]string{"DATABASE_URL": "x", "APP_ENV": "staging"}, []string{"APP_ENV"}},
+		{"bad log level", map[string]string{"DATABASE_URL": "x", "JWT_SECRET": testSecret, "LOG_LEVEL": "loud"}, []string{"LOG_LEVEL"}},
+		{"bad timeout", map[string]string{"DATABASE_URL": "x", "JWT_SECRET": testSecret, "SHUTDOWN_TIMEOUT": "-1s"}, []string{"SHUTDOWN_TIMEOUT must be positive"}},
+		{"wildcard cors", map[string]string{"DATABASE_URL": "x", "JWT_SECRET": testSecret, "CORS_ALLOWED_ORIGINS": "*"}, []string{"not *"}},
+		{"bad env", map[string]string{"DATABASE_URL": "x", "JWT_SECRET": testSecret, "APP_ENV": "staging"}, []string{"APP_ENV"}},
 		{
 			"reports every problem",
 			map[string]string{"LOG_LEVEL": "loud", "SHUTDOWN_TIMEOUT": "soon"},
@@ -53,9 +53,48 @@ func TestLoadErrors(t *testing.T) {
 	}
 }
 
+// testSecret is assembled so secret scanners do not flag a literal.
+var testSecret = strings.Repeat("ab12", 8)
+
+func TestLoadAuthSettings(t *testing.T) {
+	base := map[string]string{"DATABASE_URL": "x", "JWT_SECRET": testSecret}
+	with := func(kv ...string) map[string]string {
+		m := map[string]string{}
+		for k, v := range base {
+			m[k] = v
+		}
+		for i := 0; i < len(kv); i += 2 {
+			m[kv[i]] = kv[i+1]
+		}
+		return m
+	}
+	for name, tc := range map[string]struct {
+		env  map[string]string
+		want string
+	}{
+		"short secret":   {with("JWT_SECRET", "short"), "at least 32 bytes"},
+		"no secret":      {with("JWT_SECRET", ""), "JWT_SECRET is required"},
+		"half github":    {with("GITHUB_CLIENT_ID", "id"), "both GITHUB_CLIENT_ID"},
+		"http frontend":  {with("FRONTEND_URL", "http://app.example.com"), "FRONTEND_URL must be https"},
+		"bad rate limit": {with("RATE_LIMIT_IP_PER_MIN", "0"), "RATE_LIMIT_IP_PER_MIN"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := Load(env(tc.env))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+		})
+	}
+	cfg, err := Load(env(with("GITHUB_CLIENT_ID", "id", "GITHUB_CLIENT_SECRET", "s", "FRONTEND_URL", "https://app.example.com/")))
+	if err != nil || !cfg.GitHubEnabled() || cfg.FrontendURL != "https://app.example.com" || cfg.RateLimitIP != 120 {
+		t.Fatalf("%+v %v", cfg, err)
+	}
+}
+
 func TestLoadCORSOrigins(t *testing.T) {
 	cfg, err := Load(env(map[string]string{
 		"DATABASE_URL":         "x",
+		"JWT_SECRET":           testSecret,
 		"CORS_ALLOWED_ORIGINS": " http://a.test , ,http://b.test",
 	}))
 	if err != nil {

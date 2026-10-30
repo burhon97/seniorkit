@@ -6,13 +6,14 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
-	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 
+	"github.com/burhon97/senior-kit/backend/internal/app"
 	"github.com/burhon97/senior-kit/backend/internal/config"
 	"github.com/burhon97/senior-kit/backend/internal/server"
+	"github.com/burhon97/senior-kit/packs"
 )
 
 func main() {
@@ -34,14 +35,22 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	health := &server.Health{}
-	mux := http.NewServeMux()
-	health.Routes(mux)
+	pool, err := app.OpenPool(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
 
-	srv := server.New(cfg.HTTPAddr, mux, logger)
+	// Publish the packs compiled into this build; idempotent across restarts.
+	a, err := app.New(ctx, cfg, pool, logger, app.Options{Packs: packs.FS})
+	if err != nil {
+		return err
+	}
+
+	srv := server.New(cfg.HTTPAddr, a.Handler, logger)
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.HTTPAddr)
 	if err != nil {
 		return fmt.Errorf("listen %s: %w", cfg.HTTPAddr, err)
 	}
-	return server.Run(ctx, srv, ln, health, cfg.ShutdownTimeout, logger)
+	return server.Run(ctx, srv, ln, a.Health, cfg.ShutdownTimeout, logger)
 }

@@ -14,6 +14,7 @@ func newAuditCmd() *cobra.Command {
 		dir       string
 		format    string
 		failUnder int
+		up        uploadFlags
 	)
 	cmd := &cobra.Command{
 		Use:   "audit",
@@ -27,7 +28,10 @@ Suppress a finding with an entry (check, path, reason, optional expires) in
 .seniorkit/audit-ignore.yaml, or a "seniorkit-ignore <check-id>: <reason>" comment on or
 above the line.
 
-Exit codes: 0 done, 1 error, 4 score below --fail-under.`,
+Uploading is opt-in: --upload sends the report (never code) to the SeniorKit API after showing
+exactly what it contains and asking you, or with --yes. --print-payload prints the JSON instead.
+
+Exit codes: 0 done, 1 error, 3 upload not confirmed, 4 score below --fail-under.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if format != "text" && format != "json" {
@@ -41,12 +45,20 @@ Exit codes: 0 done, 1 error, 4 score below --fail-under.`,
 				return &ExitError{Code: ExitFailure, Err: err}
 			}
 			out := cmd.OutOrStdout()
+			if up.printPayload {
+				return printPayload(cmd, dir, rep, up)
+			}
 			if format == "json" {
 				if err := rep.WriteJSON(out); err != nil {
 					return &ExitError{Code: ExitFailure, Err: err}
 				}
 			} else {
 				rep.WriteText(out)
+			}
+			if up.upload {
+				if err := runUpload(cmd, dir, rep, up, format == "json"); err != nil {
+					return err
+				}
 			}
 			if rep.Score.Overall < failUnder {
 				if format == "text" {
@@ -60,5 +72,11 @@ Exit codes: 0 done, 1 error, 4 score below --fail-under.`,
 	cmd.Flags().StringVarP(&dir, "dir", "C", ".", "project root")
 	cmd.Flags().StringVar(&format, "format", "text", "output format: text or json")
 	cmd.Flags().IntVar(&failUnder, "fail-under", 0, "exit 4 when the overall score is below this (for CI)")
+	cmd.Flags().BoolVar(&up.upload, "upload", false, "upload the report (metadata only) after confirmation; see `seniorkit login`")
+	cmd.Flags().BoolVarP(&up.yes, "yes", "y", false, "with --upload: do not ask for confirmation")
+	cmd.Flags().BoolVar(&up.printPayload, "print-payload", false, "print the exact upload payload as JSON and send nothing")
+	cmd.Flags().BoolVar(&up.redactPaths, "redact-paths", false, "replace file paths in the upload with hashes")
+	cmd.Flags().StringVar(&up.projectName, "project-name", "", "project name shown in the dashboard (default: the directory name)")
+	cmd.MarkFlagsMutuallyExclusive("upload", "print-payload")
 	return cmd
 }

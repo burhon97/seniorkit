@@ -28,6 +28,9 @@ type State struct {
 	Packs         []detect.PackRef    `json:"packs"`
 	Facets        detect.Facets       `json:"facets"`
 	Files         map[string]FileInfo `json:"files"`
+	// ProjectID identifies the project in uploaded reports. It is generated
+	// on the first `audit --upload`, so every clone uploads to one history.
+	ProjectID string `json:"projectId,omitempty"`
 }
 
 // FileInfo records what SeniorKit owns in one file: managed block ids for
