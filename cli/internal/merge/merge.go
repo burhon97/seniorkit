@@ -98,6 +98,12 @@ func (s segment) String() string {
 // Merge applies blocks (in canonical order) to existing. Pass nil existing
 // for a file that does not exist yet.
 func Merge(existing []byte, blocks []render.Block, opts Options) (Result, error) {
+	for _, b := range blocks {
+		// Either would write a file that no longer parses.
+		if b.Body != "" && !strings.HasSuffix(b.Body, "\n") || markerRe.MatchString(b.Body) {
+			return Result{}, fmt.Errorf("block %q: body must end in a newline and contain no seniorkit markers", b.ID)
+		}
+	}
 	if existing == nil {
 		return create(blocks), nil
 	}

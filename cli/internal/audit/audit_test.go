@@ -222,7 +222,8 @@ func TestReportText(t *testing.T) {
 		{CheckID: "quality.no-ci", Category: Quality, Severity: Low, Confidence: 1, Message: "No CI", Fix: "Add CI."},
 		{CheckID: "x.new", Category: Security, Severity: Medium, Confidence: 1, Message: "New check", Fix: "f", Experimental: true},
 	}
-	r := NewReport("test", "2026-10-30T12:00:00Z", &detect.Result{}, res, kept, []Suppressed{{CheckID: "a.b", Reason: "r"}})
+	det := &detect.Result{Packs: []detect.PackRef{{ID: "go", Version: "0.1.0"}}}
+	r := NewReport("test", "2026-10-30T12:00:00Z", det, res, kept, []Suppressed{{CheckID: "a.b", Reason: "r"}})
 	var b bytes.Buffer
 	r.WriteText(&b)
 	want := `SeniorKit audit score: 95/100
@@ -271,7 +272,8 @@ func TestReportJSONAndErrors(t *testing.T) {
 	r := NewReport("test", "2026-10-30T12:00:00Z", &detect.Result{}, res, nil, nil)
 	var b bytes.Buffer
 	r.WriteText(&b)
-	if !strings.Contains(b.String(), "No findings.") || !strings.Contains(b.String(), "warning: check failed to run: go.x: parse failed") {
+	if !strings.Contains(b.String(), "No findings.") || !strings.Contains(b.String(), "warning: check failed to run: go.x: parse failed") ||
+		!strings.Contains(b.String(), "No supported stack detected") {
 		t.Fatalf("text:\n%s", b.String())
 	}
 	b.Reset()

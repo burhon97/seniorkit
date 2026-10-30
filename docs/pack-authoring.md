@@ -1,0 +1,134 @@
+# Writing a stack pack
+
+A pack teaches SeniorKit one stack: how to detect it, which rules go into `CLAUDE.md` and `AGENTS.md`, which skills and hooks to generate, and which audit checks to run. A pack is data only. Adding a stack never changes core code (see [ADR-0002](adr/0002-pack-format.md)).
+
+The two shipped packs, [`packs/go`](../packs/go/pack.yaml) and [`packs/typescript`](../packs/typescript/pack.yaml), are the best reference. `packs/schema/pack.schema.json` is the authoritative format, and the loader reports the file and field of every violation.
+
+## Layout
+
+```text
+packs/<id>/
+├── pack.yaml               # detection, rules, verify commands, dependency audits, skills, checks
+└── templates/skills/*.md   # optional: Claude Code skills (at most 2 per pack)
+```
+
+Then add `all:<id>` to the `//go:embed` line in [`packs/embed.go`](../packs/embed.go). That is the only code change, and it is one word.
+
+## `pack.yaml` sections
+
+### Header
+
+```yaml
+schema: 1          # format version
+id: python         # matches the directory name; prefixes every rule and check id
+version: 0.1.0     # bump on every content change (the state file records it)
+name: Python
+```
+
+### `detect`: when the pack applies, and the facets it reports
+
+`applies` lists conditions; the pack is used when any of them matches. Each entry in `facets` sets `facet` to `value` when any of its `any` conditions matches. Every facet carries its evidence (the files that matched), which `seniorkit init --json` prints.
+
+```yaml
+detect:
+  applies:
+    - file_exists: pyproject.toml
+  facets:
+    - facet: framework
+      value: fastapi
+      any:
+        - content_regex: { files: "pyproject.toml", pattern: "(?m)^\\s*\"?fastapi" }
+```
+
+Condition types:
+
+| Type | Matches when |
+|---|---|
+| `file_exists: path` | the file exists |
+| `glob: pattern` | any file matches (`**` spans directories) |
+| `json_path: { file, path }` | the dotted path exists in the JSON file |
+| `json_keys: { file, path }` | used without `value`: emits every key under the path as a value (e.g. `package.json` scripts) |
+| `gomod_require: module` | `go.mod` directly requires a module with this path prefix |
+| `content_regex: { files, pattern }` | an RE2 pattern matches; at most 64 KB per file and 500 files are read |
+
+Detection never runs code from the project and never follows symlinks out of it.
+
+### `rules`: what goes into `CLAUDE.md` and `AGENTS.md`
+
+```yaml
+rules:
+  - id: python.security.sql
+    section: security        # stack, commands, architecture, security, testing
+    level: never             # must, should, never, info
+    text: "Build SQL with f-strings or `%` formatting; use bound parameters."
+    when: 'db_access in ["sqlalchemy", "psycopg"]'
+    targets: both            # both (default), claude, agents
+```
+
+- At most 40 rules per pack, each at most 240 characters and 2 lines. These limits keep the generated files under the 150-line budget, because a long `CLAUDE.md` makes the model worse.
+- Every rule must be concrete and checkable. "Write clean code" is rejected in review; "Wrap errors with `%w` and context" is accepted.
+- Rules render in declaration order within a section. Put the most important rule first.
+- `text` is a Go template with three helpers: `facet "name"` (the joined values), `has "name" "value"`, and `run "script"` (the project's command for a package script, using the detected package manager).
+- `when` is a facet expression: `orm`, `!orm`, `framework == "next"`, `framework != "next"`, `orm in ["prisma", "drizzle"]`, combined with `&&`, `||`, and parentheses. Referencing a facet that no pack declares is a load error, so a typo cannot silently disable a rule.
+
+### `verify` and `dep_audit`: what the hooks run
+
+`verify` lists the commands the `pre-commit` hook runs before a commit (at most 8). `run` is split on spaces and executed without a shell. `dep_audit` lists the dependency audits the `dep-audit` hook runs when a commit touches one of `files`; `format` is `govulncheck` or `npm-audit`.
+
+```yaml
+verify:
+  - name: test
+    run: "pytest -q"
+    when: 'test == "pytest"'
+```
+
+### `skills`: Claude Code skills
+
+At most 2 per pack, so a project that matches two packs stays within the 4-skill budget. Each skill is a template rendered to `.claude/skills/<id>/SKILL.md`, at most 80 lines, with valid skill frontmatter (a golden test checks it).
+
+```yaml
+skills:
+  - id: python-endpoint
+    template: templates/skills/python-endpoint.md
+    when: "framework"
+```
+
+### `checks`: audit checks
+
+Each check has exactly one detector. At most 40 per pack.
+
+```yaml
+checks:
+  - id: python.debug-true
+    category: security          # security, ai_setup, quality
+    severity: high              # critical, high, medium, low
+    confidence: 0.9             # optional, default 1; lower it for heuristics
+    title: Django runs with DEBUG = True
+    fix: "Read DEBUG from the environment and default it to False."
+    regex: { files: ["**/settings.py"], pattern: "(?m)^DEBUG\\s*=\\s*True" }
+```
+
+| Detector | One finding when |
+|---|---|
+| `regex: { files, pattern, exclude?, unless?, tests? }` | per match; `unless` skips files that also match it, `tests: true` includes test files |
+| `absent_regex: { files, pattern }` | no matching file contains the pattern |
+| `absent_file: [paths]` | none of the files exist |
+| `json_path_missing: { file, path }` | the dotted path is missing from the JSON file |
+| `manifest_dep: { npm?: [...], go?: [...] }` | the project depends on a listed package |
+
+Mark a new check `experimental: true` until it has run on real projects: it is reported but does not affect the score. Checks that need real parsing (like the Go AST checks) are built into the CLI and documented in [checks.md](checks.md).
+
+## Tests a pack must pass
+
+1. **Fixtures.** Add a clean and a vulnerable project under `testdata/fixtures/` (`<stack>-clean`, `<stack>-vuln`). Each needs an `EXPECTED.yaml` that lists every facet and, for the vulnerable one, every planted finding (check, file, line). Fake secrets in fixtures must be allowlisted in `.gitleaks.toml`.
+2. **Golden files.** `cd cli && go test ./internal/generate ./test/e2e -update` writes the generated config for the new fixtures; review it like code.
+3. **Check catalog.** `cd cli && go test ./internal/audit/project -update` regenerates [checks.md](checks.md).
+4. **The MVP gate.** `make verify-mvp` must stay green: correct facets, 100% recall on planted issues, no medium-or-above finding on the clean fixture, a clean score of at least 90 after `init`, and the size budgets.
+
+## Review checklist
+
+- [ ] Every rule is concrete and testable, and the pack has 40 rules or fewer.
+- [ ] The generated `CLAUDE.md` for the clean fixture is at most 120 lines.
+- [ ] Every check has a firing and a non-firing fixture case, a fix that says what to do, and a confidence below 1 if it is a heuristic.
+- [ ] No check or rule needs network access or runs project code.
+- [ ] `version` is bumped.

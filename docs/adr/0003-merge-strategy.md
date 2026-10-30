@@ -27,7 +27,9 @@ project changes, and it must work when the user has already written their own co
   The state file is meant to be committed.
 - **Placement.** A new block is inserted after the nearest preceding block in canonical section
   order. If there is none, it is appended after all existing content. A file without markers
-  therefore keeps its content on top.
+  therefore keeps its content on top. The one byte SeniorKit may add to user text is a final
+  newline when the file lacks one, because a marker must start on its own line (found by
+  fuzzing in S6; `FuzzMerge` and `TestAppendEndsUnterminatedLastLine` pin it).
 - **Strict parsing.** Malformed, nested, duplicate, or unterminated markers abort the run for
   that file and write nothing. Guessing could destroy user text.
 - **Safe writes.** Every change is shown as a unified diff first. Writes need a per-file

@@ -247,6 +247,24 @@ var placeholders = []string{
 	"***", "...",
 }
 
+// autocompleteTokens are HTML autocomplete values that sit next to the word
+// "password" in every sign-in form.
+var autocompleteTokens = []string{"current-password", "new-password", "one-time-code"}
+
+// locator reports a path or a URL without credentials: where a secret lives,
+// not the secret. A URL with user:pass@ is left to the other checks.
+func locator(v string) bool {
+	if strings.HasPrefix(v, "/") || strings.HasPrefix(v, "./") || strings.HasPrefix(v, "../") {
+		return true
+	}
+	rest, ok := strings.CutPrefix(v, "https://")
+	if !ok {
+		rest, ok = strings.CutPrefix(v, "http://")
+	}
+	host, _, _ := strings.Cut(rest, "/")
+	return ok && !strings.Contains(host, "@")
+}
+
 func plausible(r *Rule, val string) bool {
 	lower := strings.ToLower(val)
 	if strings.Contains(lower, "example") {
@@ -263,6 +281,9 @@ func plausible(r *Rule, val string) bool {
 		}
 		if strings.IndexFunc(val, func(c rune) bool { return !unicode.IsLetter(c) }) < 0 {
 			return false // a plain word such as "Authorization" is a name, not a secret
+		}
+		if locator(lower) || slices.Contains(autocompleteTokens, lower) {
+			return false
 		}
 	}
 	return r.MinEntropy == 0 || entropy(val) >= r.MinEntropy

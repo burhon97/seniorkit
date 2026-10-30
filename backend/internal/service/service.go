@@ -102,7 +102,7 @@ func normalizeEmail(e string) string { return strings.ToLower(strings.TrimSpace(
 // Register creates a password account and signs it in.
 func (s *Service) Register(ctx context.Context, email, password string) (*Session, error) {
 	email = normalizeEmail(email)
-	hash, err := auth.HashPassword(password)
+	hash, err := auth.HashPassword(ctx, password)
 	if err != nil {
 		return nil, err
 	}
@@ -129,10 +129,13 @@ func (s *Service) Login(ctx context.Context, email, password string) (*Session, 
 		return nil, err
 	}
 	if err != nil || u.PasswordHash == nil {
-		auth.BurnPasswordCheck(password)
+		auth.BurnPasswordCheck(ctx, password)
 		return nil, ErrInvalidCredentials
 	}
-	if err := auth.VerifyPassword(*u.PasswordHash, password); err != nil {
+	if err := auth.VerifyPassword(ctx, *u.PasswordHash, password); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		return nil, ErrInvalidCredentials
 	}
 	var sess *Session

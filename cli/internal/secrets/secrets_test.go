@@ -62,6 +62,13 @@ func TestPlantedSecretsAreFound(t *testing.T) {
 	}
 }
 
+func TestURLWithCredentialsIsStillASecret(t *testing.T) {
+	line := `secretURL := "https://deploy:` + j("Rk2Lm9Wt4", "Zp8Nb3VcYx7") + `@hooks.internal.dev/x"`
+	if got := New().ScanFile("x.go", []byte(line)); len(got) != 1 {
+		t.Fatalf("got %v", got)
+	}
+}
+
 func TestNotSecrets(t *testing.T) {
 	lines := []string{
 		`const password = process.env.DB_PASSWORD`,
@@ -80,6 +87,11 @@ func TestNotSecrets(t *testing.T) {
 		`placeholder="sk_test_1234"`,
 		`DB_PASSWORD=$DB_PASSWORD_FROM_VAULT`,
 		`const line = "secret: ` + j("Rk2Lm9Wt4", "Zp8Nb3VcYx7") + `" // ` + InlineAllow,
+		// Found by running SeniorKit on its own repository (S6-T10).
+		`	TokenURL: "https://github.com/login/oauth/access_token",`,
+		`  apiKeys: '/api-keys',`,
+		`        autoComplete={mode === 'login' ? 'current-password' : 'new-password'}`,
+		`token_path = "./config/tokens.json"`,
 	}
 	s := New()
 	for _, l := range lines {

@@ -132,8 +132,19 @@ jobs:
       - name: Bundle budget and CSP-safe index.html
         run: pnpm check:dist
 
-  # Single required status for branch protection; passes when every job that
-  # ran succeeded and path-skipped jobs are treated as success.
+  # The MVP success criteria (SC1-SC8, SC11) against the built binary.
+  verify-mvp:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: cli/go.mod
+          cache-dependency-path: cli/go.sum
+      - run: make verify-mvp
+
   # Playwright against the real stack: the API from docker compose and the
   # built SPA served with its production security headers (vite preview).
   e2e:
@@ -179,13 +190,15 @@ jobs:
           path: frontend/test-results
           retention-days: 7
 
+  # Single required status for branch protection; passes when every job that
+  # ran succeeded and path-skipped jobs are treated as success.
   ci-ok:
     if: always()
-    needs: [changes, go, backend-api, frontend, e2e]
+    needs: [changes, go, backend-api, frontend, verify-mvp, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: verify
         run: |
-          for r in "${{ needs.changes.result }}" "${{ needs.go.result }}" "${{ needs.backend-api.result }}" "${{ needs.frontend.result }}" "${{ needs.e2e.result }}"; do
+          for r in "${{ needs.changes.result }}" "${{ needs.go.result }}" "${{ needs.backend-api.result }}" "${{ needs.frontend.result }}" "${{ needs.verify-mvp.result }}" "${{ needs.e2e.result }}"; do
             case "$r" in success|skipped) ;; *) echo "job result: $r"; exit 1 ;; esac
           done

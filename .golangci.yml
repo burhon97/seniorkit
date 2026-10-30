@@ -31,6 +31,10 @@ linters:
     rules:
       - path: _test\.go
         linters: [gosec, noctx]
+      # A dev tool: it runs the binary and reads the files its own flags name.
+      - path: test/verifymvp/
+        linters: [gosec]
+        text: "G204|G304"
 
 formatters:
   enable:

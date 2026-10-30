@@ -2,10 +2,12 @@ package server
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -155,5 +157,102 @@ func TestLimiterEvictsIdleClients(t *testing.T) {
 	l.Allow("fresh")
 	if len(l.buckets) > 2 {
 		t.Fatalf("%d buckets kept", len(l.buckets))
+	}
+}
+
+func TestLimiterBoundsMemory(t *testing.T) {
+	l := NewLimiter(60)
+	now := time.Unix(0, 0)
+	l.now = func() time.Time { return now }
+	for i := range maxBuckets + 500 {
+		l.Allow(fmt.Sprint("k", i))
+	}
+	if n := len(l.buckets); n != maxBuckets+1 {
+		t.Fatalf("%d buckets, want the cap plus one shared overflow bucket", n)
+	}
+	// Active clients keep their own bucket; newcomers share the overflow one.
+	if _, ok := l.buckets[overflowKey]; !ok {
+		t.Fatal("no overflow bucket")
+	}
+	// The sweep runs at most once per minute, then frees idle buckets.
+	now = now.Add(idleAfter + time.Second)
+	l.Allow("fresh")
+	if n := len(l.buckets); n > 2 {
+		t.Fatalf("%d buckets after the sweep", n)
+	}
+}
+
+func TestRateLimitGroupsIPv6By64(t *testing.T) {
+	l := NewLimiter(60)
+	h := RateLimitIP(l)(ok)
+	for i := range 16 {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.RemoteAddr = fmt.Sprintf("[2001:db8:1:2::%x]:5000", i+1)
+		w := serve(h, r)
+		if i < 15 && w.Code != 200 || i == 15 && w.Code != 429 {
+			t.Fatalf("request %d from the same /64: %d", i, w.Code)
+		}
+	}
+	r := httptest.NewRequest("GET", "/", nil)
+	r.RemoteAddr = "[2001:db8:1:3::1]:5000"
+	if w := serve(h, r); w.Code != 200 {
+		t.Fatal("another /64 shares the bucket")
+	}
+}
+
+func TestRealIPWithoutTrustedProxies(t *testing.T) {
+	var got string
+	h := RealIP(nil)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = clientIP(r) }))
+	r := httptest.NewRequest("GET", "/", nil)
+	r.RemoteAddr = "10.0.0.2:1"
+	r.Header.Set("X-Forwarded-For", "198.51.100.1")
+	serve(h, r)
+	if got != "10.0.0.2" {
+		t.Fatalf("client IP %q", got)
+	}
+}
+
+func TestRealIP(t *testing.T) {
+	trusted := []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")}
+	tests := []struct {
+		name, peer string
+		xff        []string
+		want       string
+	}{
+		{"untrusted peer: header ignored", "203.0.113.7:1", []string{"198.51.100.1"}, "203.0.113.7"},
+		{"trusted proxy", "10.0.0.2:1", []string{"198.51.100.1"}, "198.51.100.1"},
+		{"client-supplied entries are skipped", "10.0.0.2:1", []string{"6.6.6.6, 198.51.100.1"}, "198.51.100.1"},
+		{"chained trusted proxies", "10.0.0.2:1", []string{"198.51.100.1, 10.0.0.9"}, "198.51.100.1"},
+		{"multiple header lines", "10.0.0.2:1", []string{"6.6.6.6", "198.51.100.1"}, "198.51.100.1"},
+		{"garbage stops the walk", "10.0.0.2:1", []string{"198.51.100.1, nonsense"}, "10.0.0.2"},
+		{"no header", "10.0.0.2:1", nil, "10.0.0.2"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got string
+			h := RealIP(trusted)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = clientIP(r) }))
+			r := httptest.NewRequest("GET", "/", nil)
+			r.RemoteAddr = tt.peer
+			for _, v := range tt.xff {
+				r.Header.Add("X-Forwarded-For", v)
+			}
+			serve(h, r)
+			if got != tt.want {
+				t.Fatalf("client IP %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRateLimitRoutes(t *testing.T) {
+	h := RateLimitRoutes(NewLimiter(1), "POST /v1/auth/login")(ok) // burst 5
+	for i := range 6 {
+		w := serve(h, httptest.NewRequest("POST", "/v1/auth/login", nil))
+		if i < 5 && w.Code != 200 || i == 5 && w.Code != 429 {
+			t.Fatalf("login %d: %d", i, w.Code)
+		}
+	}
+	if w := serve(h, httptest.NewRequest("GET", "/v1/me", nil)); w.Code != 200 {
+		t.Fatal("other routes are limited too")
 	}
 }

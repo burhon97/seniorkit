@@ -67,6 +67,8 @@ describe('returnPath', () => {
   it.each([
     [{ from: '/reports/abc?severity=high' }, '/reports/abc?severity=high'],
     [{ from: '//evil.example' }, '/dashboard'],
+    [{ from: '/\\evil.example' }, '/dashboard'],
+    [{ from: '/\t/evil.example' }, '/dashboard'],
     [{ from: 'https://evil.example' }, '/dashboard'],
     [{ from: '/login' }, '/dashboard'],
     [null, '/dashboard'],

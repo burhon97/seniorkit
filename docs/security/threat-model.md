@@ -16,7 +16,8 @@ Browser ↔ API (JWT + refresh cookie) · CLI ↔ API (API key) · API ↔ Postg
 
 | STRIDE | Threat | Mitigation | Evidence |
 |---|---|---|---|
-| S | Password guessing | argon2id (64 MiB, t=3); per-IP rate limit; 12-character minimum | `auth_test.go`, `middleware_test.go` (429) |
+| S | Password guessing | argon2id (64 MiB, t=3); per-IP limit of 10/min on sign-in and registration on top of the general limit; 12-character minimum | `auth_test.go`, `TestRateLimitRoutes` |
+| D | Memory exhaustion through concurrent logins (64 MiB per hash) | At most 4 argon2id runs at once; waiting requests give up with their context (S6) | `TestHashSlotsBoundConcurrency` |
 | S | Account enumeration through login | Unknown email, GitHub-only account, and wrong password give the same 401 body and run one argon2id verification each | `TestLoginFailuresLookAlike` |
 | S | Forged or algorithm-confused JWT | HS256 only (`none`, HS384, other keys rejected), issuer and expiry required, 32-byte minimum key | `TestTokens`, `TestAccessTokenChecks` |
 | S | Stolen refresh token | Opaque, stored as SHA-256, rotated on every use; replaying a used token revokes the whole family and is logged | `TestRefreshRotationAndReuseDetection` |
@@ -71,5 +72,5 @@ signed.
 | Cross-origin abuse | CORS allowlist from config, no `*` (config rejects it), credentials only for listed origins |
 | Clickjacking, sniffing, caching tokens | `X-Frame-Options: DENY`, `nosniff`, `Cache-Control: no-store` on `/v1/` |
 | Panics leaking internals | Recover middleware returns a generic 500; details are logged |
-| Rate-limit bypass with `X-Forwarded-For` | The header is not trusted; behind a proxy, the proxy must rate limit (S6 deploy) |
+| Rate-limit bypass with `X-Forwarded-For` | The header is read only from peers in `TRUSTED_PROXIES`, and then only its rightmost untrusted entry; IPv6 clients share a bucket per /64, and the limiter's memory is capped (S6, ADR-0008; `TestRealIP`, `TestLimiterBoundsMemory`) |
 | Vulnerable dependencies | govulncheck and pnpm audit in CI, Dependabot. GO-2026-5932 (`golang.org/x/crypto`, no fix released) is in a module we require but in code we do not call: accepted, re-checked weekly |

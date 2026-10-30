@@ -4,6 +4,7 @@
 package auth
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
@@ -23,23 +24,46 @@ const (
 	saltLen      = 16
 )
 
+// MaxConcurrentHashes bounds argon2id runs in flight: each holds 64 MiB, so
+// unbounded logins could exhaust memory long before the rate limits apply.
+const MaxConcurrentHashes = 4
+
+var hashSlots = make(chan struct{}, MaxConcurrentHashes)
+
+// withSlot runs fn once a hash slot is free, or returns ctx's error.
+func withSlot(ctx context.Context, fn func()) error {
+	select {
+	case hashSlots <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	defer func() { <-hashSlots }()
+	fn()
+	return nil
+}
+
 // ErrMismatch means a password or token did not match.
 var ErrMismatch = errors.New("credentials do not match")
 
 // HashPassword returns an argon2id hash in PHC string format.
-func HashPassword(password string) (string, error) {
+func HashPassword(ctx context.Context, password string) (string, error) {
 	salt := make([]byte, saltLen)
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
-	key := argon2.IDKey([]byte(password), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
+	var key []byte
+	if err := withSlot(ctx, func() {
+		key = argon2.IDKey([]byte(password), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
+	}); err != nil {
+		return "", err
+	}
 	b64 := base64.RawStdEncoding
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
 		argon2.Version, argonMemory, argonTime, argonThreads, b64.EncodeToString(salt), b64.EncodeToString(key)), nil
 }
 
 // VerifyPassword checks password against a PHC argon2id hash.
-func VerifyPassword(hash, password string) error {
+func VerifyPassword(ctx context.Context, hash, password string) error {
 	parts := strings.Split(hash, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" {
 		return errors.New("unsupported password hash")
@@ -62,7 +86,12 @@ func VerifyPassword(hash, password string) error {
 	if err != nil {
 		return err
 	}
-	got := argon2.IDKey([]byte(password), salt, iter, mem, threads, uint32(len(want))) //nolint:gosec // G115: len of a 32-byte key
+	var got []byte
+	if err := withSlot(ctx, func() {
+		got = argon2.IDKey([]byte(password), salt, iter, mem, threads, uint32(len(want))) //nolint:gosec // G115: len of a 32-byte key
+	}); err != nil {
+		return err
+	}
 	if subtle.ConstantTimeCompare(got, want) != 1 {
 		return ErrMismatch
 	}
@@ -72,7 +101,7 @@ func VerifyPassword(hash, password string) error {
 // dummyHash is verified against when the user does not exist, so an unknown
 // email costs the same time as a wrong password.
 var dummyHash = func() string {
-	h, err := HashPassword("seniorkit-timing-equalizer")
+	h, err := HashPassword(context.Background(), "seniorkit-timing-equalizer")
 	if err != nil {
 		panic(err)
 	}
@@ -80,4 +109,6 @@ var dummyHash = func() string {
 }()
 
 // BurnPasswordCheck spends the time of one verification.
-func BurnPasswordCheck(password string) { _ = VerifyPassword(dummyHash, password) }
+func BurnPasswordCheck(ctx context.Context, password string) {
+	_ = VerifyPassword(ctx, dummyHash, password)
+}

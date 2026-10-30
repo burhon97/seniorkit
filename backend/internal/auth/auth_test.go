@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -11,21 +12,21 @@ import (
 )
 
 func TestPassword(t *testing.T) {
-	h, err := HashPassword("correct horse battery staple")
+	h, err := HashPassword(t.Context(), "correct horse battery staple")
 	if err != nil || !strings.HasPrefix(h, "$argon2id$v=19$m=65536,t=3,p=2$") {
 		t.Fatalf("%q %v", h, err)
 	}
-	if err := VerifyPassword(h, "correct horse battery staple"); err != nil {
+	if err := VerifyPassword(t.Context(), h, "correct horse battery staple"); err != nil {
 		t.Fatal(err)
 	}
-	if err := VerifyPassword(h, "wrong"); !errors.Is(err, ErrMismatch) {
+	if err := VerifyPassword(t.Context(), h, "wrong"); !errors.Is(err, ErrMismatch) {
 		t.Fatalf("got %v", err)
 	}
-	if h2, _ := HashPassword("correct horse battery staple"); h2 == h {
+	if h2, _ := HashPassword(t.Context(), "correct horse battery staple"); h2 == h {
 		t.Fatal("salt not random")
 	}
 	for _, bad := range []string{"", "$2a$10$bcrypt", "$argon2id$v=1$m=1,t=1,p=1$x$y"} {
-		if VerifyPassword(bad, "x") == nil {
+		if VerifyPassword(t.Context(), bad, "x") == nil {
 			t.Errorf("accepted %q", bad)
 		}
 	}
@@ -77,5 +78,22 @@ func TestAPIKey(t *testing.T) {
 	}
 	if a, b := HashToken("x"), HashToken("x"); string(a) != string(b) || len(a) != 32 {
 		t.Fatal("hash not stable")
+	}
+}
+
+func TestHashSlotsBoundConcurrency(t *testing.T) {
+	// Fill every slot, then a hash must wait and give up with its context.
+	for range MaxConcurrentHashes {
+		hashSlots <- struct{}{}
+	}
+	defer func() {
+		for range MaxConcurrentHashes {
+			<-hashSlots
+		}
+	}()
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	if _, err := HashPassword(ctx, "correct horse battery staple"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err %v, want the context deadline", err)
 	}
 }

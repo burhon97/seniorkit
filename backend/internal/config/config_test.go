@@ -32,6 +32,12 @@ func TestLoadErrors(t *testing.T) {
 		{"bad timeout", map[string]string{"DATABASE_URL": "x", "JWT_SECRET": testSecret, "SHUTDOWN_TIMEOUT": "-1s"}, []string{"SHUTDOWN_TIMEOUT must be positive"}},
 		{"wildcard cors", map[string]string{"DATABASE_URL": "x", "JWT_SECRET": testSecret, "CORS_ALLOWED_ORIGINS": "*"}, []string{"not *"}},
 		{"bad env", map[string]string{"DATABASE_URL": "x", "JWT_SECRET": testSecret, "APP_ENV": "staging"}, []string{"APP_ENV"}},
+		{"bad proxy", map[string]string{"DATABASE_URL": "x", "JWT_SECRET": testSecret, "TRUSTED_PROXIES": "10.0.0.0/8, lb"}, []string{`"lb" is not an IP`}},
+		{
+			"production needs explicit URLs and origins",
+			map[string]string{"DATABASE_URL": "x", "JWT_SECRET": testSecret, "APP_ENV": "production"},
+			[]string{"PUBLIC_URL must be set to an https URL", "FRONTEND_URL must be set", "CORS_ALLOWED_ORIGINS is required"},
+		},
 		{
 			"reports every problem",
 			map[string]string{"LOG_LEVEL": "loud", "SHUTDOWN_TIMEOUT": "soon"},
@@ -102,5 +108,23 @@ func TestLoadCORSOrigins(t *testing.T) {
 	}
 	if len(cfg.CORSOrigins) != 2 || cfg.CORSOrigins[0] != "http://a.test" || cfg.CORSOrigins[1] != "http://b.test" {
 		t.Fatalf("got %v", cfg.CORSOrigins)
+	}
+}
+
+func TestLoadProduction(t *testing.T) {
+	cfg, err := Load(env(map[string]string{
+		"DATABASE_URL": "x", "JWT_SECRET": testSecret, "APP_ENV": "production",
+		"PUBLIC_URL": "https://api.example.com", "FRONTEND_URL": "https://app.example.com",
+		"CORS_ALLOWED_ORIGINS": "https://app.example.com", "TRUSTED_PROXIES": "10.0.0.0/8, 192.0.2.7, fd00::/8",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, p := range cfg.TrustedProxies {
+		got = append(got, p.String())
+	}
+	if strings.Join(got, " ") != "10.0.0.0/8 192.0.2.7/32 fd00::/8" {
+		t.Fatalf("trusted proxies %v", got)
 	}
 }

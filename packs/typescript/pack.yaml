@@ -222,7 +222,8 @@ checks:
     fix: "Render the content as text, or sanitize it with DOMPurify before passing it to dangerouslySetInnerHTML."
     regex:
       files: ["**/*.tsx", "**/*.jsx", "**/*.ts", "**/*.js"]
-      pattern: 'dangerouslySetInnerHTML'
+      # The JSX attribute or a props key, not the name in a string (an ESLint rule banning it).
+      pattern: 'dangerouslySetInnerHTML\s*(?:=\s*\{|:)'
       unless: 'DOMPurify|sanitize(?:Html)?\('
   - id: typescript.eval
     category: security
