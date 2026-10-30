@@ -1,0 +1,15 @@
+{
+  "session_id": "3f2c9a1e-5b7d-4e8f-9a0b-1c2d3e4f5a6b",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-app/3f2c9a1e-5b7d-4e8f-9a0b-1c2d3e4f5a6b.jsonl",
+  "cwd": "{{ROOT}}",
+  "permission_mode": "acceptEdits",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Edit",
+  "tool_input": {
+    "file_path": "{{ROOT}}/src/pay.ts",
+    "old_string": "const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!)",
+    "new_string": "const stripe = new Stripe('{{SECRET}}')",
+    "replace_all": false
+  },
+  "tool_use_id": "toolu_01ABCDEG"
+}

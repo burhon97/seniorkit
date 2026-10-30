@@ -1,0 +1,323 @@
+package e2e
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"flag"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+)
+
+var updateGolden = flag.Bool("update", false, "rewrite golden files")
+
+// runWith is run with extra environment and stdin.
+func runWith(t *testing.T, dir string, env []string, stdin string, args ...string) result {
+	t.Helper()
+	cmd := exec.Command(bin, args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), env...)
+	cmd.Stdin = strings.NewReader(stdin)
+	var out, errOut bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errOut
+	err := cmd.Run()
+	code := 0
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		code = ee.ExitCode()
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	return result{code, out.String(), errOut.String()}
+}
+
+func write(t *testing.T, dir, name, content string) {
+	t.Helper()
+	p := filepath.Join(dir, name)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func mustInit(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	if r := run(t, dir, append([]string{"init", "--yes"}, args...)...); r.code != 0 {
+		t.Fatalf("init: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+}
+
+// switchToPrisma swaps drizzle for prisma in the react-vite-node fixture.
+func switchToPrisma(t *testing.T, dir string) {
+	t.Helper()
+	pkg := read(t, dir, "package.json")
+	pkg = strings.Replace(pkg, `"drizzle-orm"`, `"@prisma/client"`, 1)
+	write(t, dir, "package.json", pkg)
+	write(t, dir, "prisma/schema.prisma", "datasource db {\n  provider = \"postgresql\"\n  url      = env(\"DATABASE_URL\")\n}\n")
+}
+
+// The demo scenario of S2: adding Prisma changes only the Prisma-related
+// rules, and the summary says so.
+func TestUpdateAfterAddingPrisma(t *testing.T) {
+	dir := copyFixture(t, "react-vite-node-clean")
+	if !strings.Contains(read(t, dir, "package.json"), `"drizzle-orm"`) {
+		t.Fatal("fixture changed: expected drizzle-orm in package.json")
+	}
+	mustInit(t, dir)
+	switchToPrisma(t, dir)
+
+	r := run(t, dir, "update", "--dry-run")
+	if r.code != 0 {
+		t.Fatalf("exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	goldenPath := filepath.Join(golden, "update", "react-vite-node-prisma.txt")
+	if *updateGolden {
+		write(t, filepath.Dir(goldenPath), filepath.Base(goldenPath), r.stdout)
+	}
+	want, err := os.ReadFile(goldenPath)
+	if err != nil {
+		t.Fatalf("%v (run with -update to create)", err)
+	}
+	if r.stdout != string(want) {
+		t.Fatalf("update output differs from %s (run with -update after reviewing):\n%s", goldenPath, r.stdout)
+	}
+
+	if r := run(t, dir, "update", "--yes"); r.code != 0 {
+		t.Fatalf("apply: exit %d\n%s", r.code, r.stderr)
+	}
+	r = run(t, dir, "update")
+	if r.code != 0 || !strings.Contains(r.stdout, "Stack unchanged") || !strings.Contains(r.stdout, "Up to date.") {
+		t.Fatalf("second update: exit %d\n%s", r.code, r.stdout)
+	}
+}
+
+func TestUpdateNeedsInit(t *testing.T) {
+	dir := copyFixture(t, "go-api-clean")
+	r := run(t, dir, "update")
+	if r.code != 1 || !strings.Contains(r.stderr, "run `seniorkit init` first") {
+		t.Fatalf("exit %d\n%s", r.code, r.stderr)
+	}
+}
+
+// A facet that goes away removes its skill, unless the user edited it.
+func TestUnselectedSkillIsRemoved(t *testing.T) {
+	dir := copyFixture(t, "react-vite-node-clean")
+	mustInit(t, dir)
+	skill := ".claude/skills/typescript-db-migration/SKILL.md"
+	if !exists(dir, skill) {
+		t.Fatal("skill not generated")
+	}
+	write(t, dir, "package.json", strings.Replace(read(t, dir, "package.json"), `"drizzle-orm"`, `"left-pad"`, 1))
+
+	r := run(t, dir, "update", "--yes")
+	if r.code != 0 || !strings.Contains(r.stdout, skill+": delete") || exists(dir, skill) {
+		t.Fatalf("exit %d, exists=%v\n%s", r.code, exists(dir, skill), r.stdout)
+	}
+	if strings.Contains(read(t, dir, ".seniorkit/state.json"), skill) {
+		t.Fatal("state still lists the removed skill")
+	}
+}
+
+func TestGeneratedFileEditsAndDeletionsAreKept(t *testing.T) {
+	dir := copyFixture(t, "go-api-clean")
+	mustInit(t, dir)
+
+	agent := ".claude/agents/code-reviewer.md"
+	edited := read(t, dir, agent) + "\n- Also check our logging conventions in docs/logging.md.\n"
+	write(t, dir, agent, edited)
+	skill := ".claude/skills/go-db-migration/SKILL.md"
+	if err := os.Remove(filepath.Join(dir, skill)); err != nil {
+		t.Fatal(err)
+	}
+
+	r := run(t, dir, "update", "--yes")
+	if r.code != 0 || !strings.Contains(r.stderr, agent+" differs") || !strings.Contains(r.stderr, "--reset-block "+agent) {
+		t.Fatalf("exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	if read(t, dir, agent) != edited {
+		t.Fatal("hand-edited agent was overwritten")
+	}
+	if exists(dir, skill) || !strings.Contains(r.stdout, skill+": deleted by you, not re-created") {
+		t.Fatalf("deleted skill was re-created\n%s", r.stdout)
+	}
+
+	r = run(t, dir, "update", "--yes", "--reset-block", agent)
+	if r.code != 0 || read(t, dir, agent) == edited {
+		t.Fatalf("reset did not restore the agent: exit %d\n%s", r.code, r.stderr)
+	}
+}
+
+func TestUserSettingsArePreserved(t *testing.T) {
+	dir := copyFixture(t, "go-api-clean")
+	user := `{
+  "permissions": { "allow": ["Bash(make test)"] },
+  "hooks": {
+    "PostToolUse": [{ "matcher": "Write", "hooks": [{ "type": "command", "command": "gofmt -w ." }] }]
+  }
+}
+`
+	write(t, dir, ".claude/settings.json", user)
+	mustInit(t, dir)
+	got := read(t, dir, ".claude/settings.json")
+	for _, want := range []string{`"Bash(make test)"`, `"gofmt -w ."`, `"seniorkit hook secret-scan"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("settings missing %s:\n%s", want, got)
+		}
+	}
+	if strings.Index(got, "permissions") > strings.Index(got, "hooks") {
+		t.Error("key order changed")
+	}
+}
+
+func TestInvalidSettingsAbortsWithoutWriting(t *testing.T) {
+	dir := copyFixture(t, "go-api-clean")
+	write(t, dir, ".claude/settings.json", "{ \"hooks\": { ,} }\n")
+	r := run(t, dir, "init", "--yes")
+	if r.code != 1 || !strings.Contains(r.stderr, "not valid JSON") || !strings.Contains(r.stderr, "nothing was written") {
+		t.Fatalf("exit %d\n%s", r.code, r.stderr)
+	}
+	if exists(dir, "CLAUDE.md") || read(t, dir, ".claude/settings.json") != "{ \"hooks\": { ,} }\n" {
+		t.Fatal("files were written")
+	}
+}
+
+func gitInit(t *testing.T, dir string) {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	cmd := exec.Command("git", "-C", dir, "init", "-q")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+}
+
+func gitEnv() []string {
+	return []string{
+		"PATH=" + filepath.Dir(bin) + string(os.PathListSeparator) + os.Getenv("PATH"),
+		"GIT_CONFIG_GLOBAL=/dev/null", "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com",
+		"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com",
+	}
+}
+
+func git(t *testing.T, dir string, args ...string) (string, error) {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	cmd.Env = append(os.Environ(), gitEnv()...)
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+// With --git-hooks, a plain `git commit` (Codex, a terminal) is checked too.
+func TestGitHookBlocksSecretCommit(t *testing.T) {
+	dir := copyFixture(t, "go-api-clean")
+	gitInit(t, dir)
+	mustInit(t, dir, "--git-hooks")
+	info, err := os.Stat(filepath.Join(dir, ".git/hooks/pre-commit"))
+	if err != nil || info.Mode().Perm()&0o100 == 0 {
+		t.Fatalf("hook not installed as executable: %v", err)
+	}
+
+	write(t, dir, "internal/config/aws.go", "package config\n\nconst accessKey = \""+"AKIA"+"Q3ZJ7W2KXN4RT5PL"+"\"\n")
+	if out, err := git(t, dir, "add", "."); err != nil {
+		t.Fatal(out)
+	}
+	out, err := git(t, dir, "commit", "-m", "add config")
+	if err == nil || !strings.Contains(out, "internal/config/aws.go:3") {
+		t.Fatalf("commit with a secret was not blocked (err=%v):\n%s", err, out)
+	}
+	if strings.Contains(out, "Q3ZJ7W2KXN4RT5PL") {
+		t.Fatal("hook output leaks the secret")
+	}
+}
+
+func TestGitHookRefusesForeignHook(t *testing.T) {
+	dir := copyFixture(t, "go-api-clean")
+	gitInit(t, dir)
+	foreign := "#!/bin/sh\nnpx lint-staged\n"
+	write(t, dir, ".git/hooks/pre-commit", foreign)
+	r := run(t, dir, "init", "--yes", "--git-hooks")
+	if r.code != 0 || !strings.Contains(r.stdout, "pre-commit: skipped (a pre-commit hook that SeniorKit did not write exists") {
+		t.Fatalf("exit %d\n%s", r.code, r.stdout)
+	}
+	if read(t, dir, ".git/hooks/pre-commit") != foreign {
+		t.Fatal("foreign hook overwritten")
+	}
+
+	dir = copyFixture(t, "go-api-clean")
+	gitInit(t, dir)
+	if out, err := git(t, dir, "config", "core.hooksPath", ".husky"); err != nil {
+		t.Fatal(out)
+	}
+	r = run(t, dir, "init", "--yes", "--git-hooks")
+	if r.code != 0 || !strings.Contains(r.stdout, `core.hooksPath is ".husky"`) || exists(dir, ".git/hooks/pre-commit") {
+		t.Fatalf("exit %d\n%s", r.code, r.stdout)
+	}
+}
+
+// The Claude Code side: the hook command reads the tool call on stdin and
+// exits 2 to block it.
+func TestHookCommandBlocksWrite(t *testing.T) {
+	dir := t.TempDir()
+	in := map[string]any{
+		"cwd": dir, "hook_event_name": "PreToolUse", "tool_name": "Write",
+		"tool_input": map[string]any{"file_path": filepath.Join(dir, "pay.ts"), "content": "stripe('" + "sk_" + "live_" + "51Hq8Rk2Lm9Wt4Zp8Nb3VcYx7Q" + "')\n"},
+	}
+	payload, _ := json.Marshal(in)
+	r := runWith(t, dir, nil, string(payload), "hook", "secret-scan")
+	if r.code != 2 || !strings.Contains(r.stderr, "pay.ts:1: Stripe live secret key") {
+		t.Fatalf("exit %d\n%s", r.code, r.stderr)
+	}
+	r = runWith(t, dir, nil, "{not json", "hook", "secret-scan")
+	if r.code != 0 || !strings.Contains(r.stderr, "warning") {
+		t.Fatalf("malformed input must warn and allow: exit %d\n%s", r.code, r.stderr)
+	}
+}
+
+func TestDoctor(t *testing.T) {
+	data, err := os.ReadFile("../../../schemas/doctor-output.v1.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, _ := jsonschema.UnmarshalJSON(bytes.NewReader(data))
+	c := jsonschema.NewCompiler()
+	if err := c.AddResource("doctor.json", doc); err != nil {
+		t.Fatal(err)
+	}
+	sch, err := c.Compile("doctor.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dir := copyFixture(t, "go-api-clean")
+	env := gitEnv()
+	r := runWith(t, dir, env, "", "doctor")
+	if r.code != 1 || !strings.Contains(r.stdout, "seniorkit init") {
+		t.Fatalf("before init: exit %d\n%s", r.code, r.stdout)
+	}
+	mustInit(t, dir)
+	r = runWith(t, dir, env, "", "doctor", "--json")
+	if r.code != 0 {
+		t.Fatalf("after init: exit %d\n%s", r.code, r.stdout)
+	}
+	inst, err := jsonschema.UnmarshalJSON(strings.NewReader(r.stdout))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sch.Validate(inst); err != nil {
+		t.Fatalf("doctor output violates schema: %v\n%s", err, r.stdout)
+	}
+
+	// Without seniorkit on PATH the hooks cannot run: unhealthy.
+	r = runWith(t, dir, []string{"PATH=/usr/bin:/bin"}, "", "doctor")
+	if r.code != 1 || !strings.Contains(r.stdout, "not on PATH") {
+		t.Fatalf("missing binary: exit %d\n%s", r.code, r.stdout)
+	}
+}

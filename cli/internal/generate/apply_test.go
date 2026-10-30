@@ -36,7 +36,9 @@ func applyAll(t *testing.T, dir string) []string {
 // file remembers SeniorKit wrote it.
 func TestDeletedBlockStaysDeleted(t *testing.T) {
 	dir := goProject(t)
-	if got := applyAll(t, dir); !slices.Equal(got, []string{"CLAUDE.md", "AGENTS.md"}) {
+	want := []string{"CLAUDE.md", "AGENTS.md", ".claude/settings.json",
+		".claude/agents/code-reviewer.md", ".claude/agents/security-reviewer.md", ".claude/agents/test-writer.md"}
+	if got := applyAll(t, dir); !slices.Equal(got, want) {
 		t.Fatalf("first apply wrote %v", got)
 	}
 

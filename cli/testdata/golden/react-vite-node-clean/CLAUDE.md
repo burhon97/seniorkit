@@ -13,12 +13,12 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Data access through Drizzle ORM on PostgreSQL.
 <!-- seniorkit:end id=stack -->
 
-<!-- seniorkit:begin id=commands hash=5ac000e141a4 -->
+<!-- seniorkit:begin id=commands hash=9147a605cd63 -->
 ## Commands
 
 - Test: `npm test`
 - Lint: `npm run lint`
-- Typecheck: `npx tsc --noEmit`
+- Typecheck: `npx --no-install tsc --noEmit`
 - Build: `npm run build`
 - Before calling a task done, run the lint, typecheck, and test commands above and fix every failure.
 <!-- seniorkit:end id=commands -->

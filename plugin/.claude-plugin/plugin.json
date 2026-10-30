@@ -1,0 +1,11 @@
+{
+  "name": "seniorkit",
+  "version": "0.1.0",
+  "description": "Make Claude Code write senior-level, secure code: stack-specific CLAUDE.md and AGENTS.md, focused subagents and skills, and hooks that block secrets and failing checks. A thin layer over the seniorkit CLI.",
+  "author": {
+    "name": "burhon97"
+  },
+  "homepage": "https://github.com/burhon97/senior-kit",
+  "repository": "https://github.com/burhon97/senior-kit",
+  "keywords": ["security", "code-quality", "claude-md", "agents-md", "hooks"]
+}

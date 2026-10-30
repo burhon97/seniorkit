@@ -30,9 +30,12 @@ type State struct {
 	Files         map[string]FileInfo `json:"files"`
 }
 
-// FileInfo records the managed blocks SeniorKit owns in one file.
+// FileInfo records what SeniorKit owns in one file: managed block ids for
+// Markdown files with markers, or the content hash for files SeniorKit
+// generates whole (agents, skills).
 type FileInfo struct {
-	Blocks []string `json:"blocks"`
+	Blocks []string `json:"blocks,omitempty"`
+	Hash   string   `json:"hash,omitempty"`
 }
 
 // Load reads the state under root. A missing file yields an empty state.

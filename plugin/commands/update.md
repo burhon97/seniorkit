@@ -1,0 +1,19 @@
+---
+description: Refresh SeniorKit's generated config after the project's stack changed (new ORM, framework, test runner, ...)
+allowed-tools: Bash(seniorkit version:*), Bash(seniorkit doctor:*), Bash(seniorkit update --json --dry-run:*)
+---
+
+Refresh the SeniorKit config. Follow these steps in order. Never edit the generated files yourself.
+
+1. **Check the CLI.** Run `seniorkit version --min-version 0.1.0`. If it is missing or too old, show the install or upgrade instructions from its output and stop.
+2. **Preview.** Run `seniorkit update --json --dry-run`.
+   - Exit 1 with "run `seniorkit init` first": tell the user to run `/seniorkit:init` and stop.
+3. **Summarize** for the user:
+   - what changed in the stack: `since.facetsAdded` and `since.facetsRemoved` (for example "+ orm: prisma");
+   - the rule changes: `since.rulesAdded` and `since.rulesRemoved`;
+   - each file whose `status` is not `unchanged`, including generated files being deleted because they no longer apply;
+   - every entry of `conflicts`: hand edits that are kept. Explain they can be overwritten with `--reset-block` (the CLI output names the exact flag).
+   If no file would change, say the config is up to date and stop.
+4. **Ask** whether to apply, then stop and wait for the answer.
+5. **Apply** only after the user clearly agrees: run `seniorkit update --yes` and report the files written.
+6. **Verify.** Run `seniorkit doctor` and report failed or warning checks with their fixes.

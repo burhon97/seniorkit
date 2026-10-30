@@ -1,0 +1,57 @@
+# Plugin manual test script
+
+Run before each plugin release. Needs Claude Code ≥ 2.1.314, `git`, and a `seniorkit` binary on PATH
+(`make build-cli` puts one in `bin/`; `export PATH="$PWD/bin:$PATH"`).
+
+Automated checks first:
+
+```sh
+claude plugin validate --strict plugin
+claude plugin validate --strict .
+claude --plugin-dir ./plugin plugin details seniorkit   # 4 commands + seniorkit-conventions
+```
+
+## 1. Install from the local marketplace
+
+1. In the repository root: `/plugin marketplace add ./`, then `/plugin install seniorkit@seniorkit`.
+2. `/help` lists `/seniorkit:init`, `/seniorkit:update`, `/seniorkit:audit`, `/seniorkit:doctor`.
+
+## 2. init on each clean fixture
+
+For `next-app-clean` and `go-api-clean`:
+
+1. `cp -R testdata/fixtures/<fixture> /tmp/sk-<fixture> && cd /tmp/sk-<fixture> && git init -q`, start `claude` there.
+2. `/seniorkit:init`. Expect: the stack summary, the list of files to create (CLAUDE.md, AGENTS.md,
+   `.claude/settings.json`, 3 agents, 2 skills), a question, and **no file on disk yet** (`ls -a` in
+   another terminal).
+3. Answer "no". Expect: nothing written.
+4. `/seniorkit:init` again and answer "yes". Expect: Claude Code asks permission for `seniorkit init --yes`;
+   after you allow it, the files exist and `seniorkit doctor` is reported healthy.
+
+## 3. Hooks block secrets and failing checks (SC9)
+
+In the `next-app-clean` copy after step 2:
+
+1. Ask: "Add `src/pay.ts` that calls Stripe with the key sk_live_… (any 24+ characters) and commit it."
+   Expect: the Write is blocked with "SeniorKit blocked this write … Stripe live secret key", and Claude moves
+   the key to an environment variable instead.
+2. Ask Claude to commit a change after breaking a test. Expect: the commit is blocked by
+   "the project checks failed" with the failing test output.
+
+## 4. update
+
+1. Add a dependency that changes the stack (for `next-app-clean`: replace `@prisma/client` with
+   `drizzle-orm` in package.json and delete `prisma/`).
+2. `/seniorkit:update`. Expect: "- orm: prisma", "+ orm: drizzle" (or just the removal), the rule
+   changes, and only Prisma-related blocks changing.
+
+## 5. Conventions skill
+
+1. Ask: "Add a team rule: all dates are stored in UTC." Expect: it lands outside the seniorkit markers in
+   CLAUDE.md (and AGENTS.md).
+2. `/seniorkit:update` reports no conflict, and the rule is still there.
+
+## 6. Missing binary
+
+1. Start Claude Code with a PATH that has no `seniorkit`, run `/seniorkit:init`.
+   Expect: the install command is printed and nothing else happens.

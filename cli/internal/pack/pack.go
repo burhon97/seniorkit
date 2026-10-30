@@ -20,12 +20,40 @@ const schemaPath = "schema/pack.schema.json"
 
 // Pack is a parsed, validated stack pack.
 type Pack struct {
-	Schema  int    `yaml:"schema"`
-	ID      string `yaml:"id"`
-	Version string `yaml:"version"`
-	Name    string `yaml:"name"`
-	Detect  Detect `yaml:"detect"`
-	Rules   []Rule `yaml:"rules"`
+	Schema   int        `yaml:"schema"`
+	ID       string     `yaml:"id"`
+	Version  string     `yaml:"version"`
+	Name     string     `yaml:"name"`
+	Detect   Detect     `yaml:"detect"`
+	Rules    []Rule     `yaml:"rules"`
+	Verify   []Verify   `yaml:"verify"`
+	DepAudit []DepAudit `yaml:"dep_audit"`
+	Skills   []Skill    `yaml:"skills"`
+}
+
+// Verify is a command the pre-commit hook runs. Run is a text template with
+// the same helpers as rule text.
+type Verify struct {
+	Name string `yaml:"name"`
+	Run  string `yaml:"run"`
+	When string `yaml:"when"`
+}
+
+// DepAudit is a dependency audit the dep-audit hook runs when a commit
+// touches one of Files.
+type DepAudit struct {
+	Run    string   `yaml:"run"`
+	Format string   `yaml:"format"`
+	Files  []string `yaml:"files"`
+	When   string   `yaml:"when"`
+}
+
+// Skill is a Claude Code skill template. Body is read from Template by Load.
+type Skill struct {
+	ID       string `yaml:"id"`
+	Template string `yaml:"template"`
+	When     string `yaml:"when"`
+	Body     string `yaml:"-"`
 }
 
 // Detect holds the declarative detection rules.
@@ -150,6 +178,14 @@ func load(fsys fs.FS, schema *jsonschema.Schema, id string) (*Pack, error) {
 	if err := p.check(); err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
+	for i := range p.Skills {
+		sk := &p.Skills[i]
+		body, err := fs.ReadFile(fsys, path.Join(id, sk.Template))
+		if err != nil {
+			return nil, fmt.Errorf("%s: /skills/%d/template: %w", file, i, err)
+		}
+		sk.Body = string(body)
+	}
 	return &p, nil
 }
 
@@ -229,6 +265,16 @@ func (p *Pack) check() error {
 		}
 		if strings.Count(strings.TrimSpace(r.Text), "\n") > 1 {
 			errs = append(errs, fmt.Errorf("/rules/%d/text: at most 2 lines", i))
+		}
+	}
+	skills := map[string]bool{}
+	for i, sk := range p.Skills {
+		if skills[sk.ID] {
+			errs = append(errs, fmt.Errorf("/skills/%d/id: duplicate skill id %q", i, sk.ID))
+		}
+		skills[sk.ID] = true
+		if !strings.HasPrefix(sk.ID, p.ID+"-") {
+			errs = append(errs, fmt.Errorf("/skills/%d/id: %q must start with %q", i, sk.ID, p.ID+"-"))
 		}
 	}
 	return errors.Join(errs...)

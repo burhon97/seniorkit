@@ -1,0 +1,18 @@
+{
+  "name": "seniorkit",
+  "owner": {
+    "name": "burhon97"
+  },
+  "metadata": {
+    "description": "SeniorKit: stack-aware AI coding setup with enforcement hooks."
+  },
+  "plugins": [
+    {
+      "name": "seniorkit",
+      "source": "./plugin",
+      "description": "Stack-specific CLAUDE.md, AGENTS.md, subagents, skills, and hooks that block secrets and failing checks.",
+      "version": "0.1.0",
+      "category": "security"
+    }
+  ]
+}

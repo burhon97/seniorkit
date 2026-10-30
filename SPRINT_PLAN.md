@@ -431,11 +431,11 @@ Planned capacity assumes 1–2 developers working with AI assistants (see OQ1). 
 4. **Upload content boundary.** Are relative file paths and line numbers acceptable in uploaded reports, or should paths be hashed or redacted by default? The plan includes paths, never snippets, and offers `--redact-paths`.
 5. **Hosting and deploy target** for the backend, frontend, and Postgres (Fly.io, Render, AWS, a self-hosted VPS?) and the domain. Should the backend serve the SPA, or does a CDN serve it?
 6. **Pack registry semantics in the MVP.** Should the CLI only list and download packs on explicit request, or never use the registry in the MVP? The plan's choice: the endpoint exists and the CLI uses embedded packs only. Is pack signing needed before remote packs are allowed?
-7. **Hook failure policy.** When a hook can't run (malformed input, internal error), should it fail open (warn) or fail closed (block)? The plan: fail closed on detected secrets and failing tests, fail open on internal errors.
-8. **Codex enforcement.** Is the opt-in `--git-hooks` (writing to `.git/hooks`) acceptable, or should it be dropped from the MVP?
+7. ~~**Hook failure policy.**~~ **Resolved (2026-10-30):** block on detected secrets, failing checks, and high/critical vulnerabilities; warn and allow when the hook cannot run (bad input, missing tool, internal error). See ADR-0004.
+8. ~~**Codex enforcement.**~~ **Resolved (2026-10-30):** keep opt-in `--git-hooks`; it never overwrites a foreign hook and refuses when `core.hooksPath` is set. See ADR-0004.
 9. **Monorepo support in user projects.** Root-only plus one workspace level (the plan), or full support for pnpm/Turbo/Go workspaces with per-package config?
 10. **Frontend UI kit.** Hand-rolled primitives, Radix-based (shadcn/ui), or another library? Is there a design reference or brand?
 11. **Naming and distribution.** GitHub org and module path (`github.com/<org>/seniorkit`), the Homebrew tap name, and the license (MIT/Apache-2.0 for the CLI and packs? Is the backend open source?).
 12. ~~**Relationship between `CLAUDE.md` and `AGENTS.md`.**~~ **Resolved (2026-10-29):** two fully rendered, self-contained files from the one rule model. No `@AGENTS.md` import.
-13. **Minimum supported versions.** Go (1.23+?), Node (20 LTS+?), Next.js (14+?), and the Claude Code version the plugin targets.
+13. **Minimum supported versions.** Go (1.23+?), Node (20 LTS+?), Next.js (14+?). *Partly resolved (2026-10-30):* the plugin and generated files target Claude Code 2.1.314, pinned as test schemas; project language/framework minimums are still open.
 14. **Router choice for the backend.** stdlib `net/http` 1.22+ ServeMux (the plan's default, used with oapi-codegen) or chi?

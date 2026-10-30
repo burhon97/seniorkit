@@ -1,0 +1,351 @@
+package hook
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/burhon97/senior-kit/cli/internal/model"
+)
+
+// Secrets are assembled at runtime so no flaggable literal is committed.
+var (
+	awsKey    = "AKIA" + "Q3ZJ7W2KXN4RT5PL"
+	stripeKey = "sk_" + "live_" + "51Hq8Rk2Lm9Wt4Zp8Nb3VcYx7Q"
+	slackTok  = "xoxb-" + "2847561039-4829173650-Rk2Lm9Wt4Zp8"
+)
+
+func payload(t *testing.T, name, root, secret string) *Input {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", "payloads", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := strings.NewReplacer("{{ROOT}}", filepath.ToSlash(root), "{{SECRET}}", secret).Replace(string(data))
+	in, err := ParseInput(strings.NewReader(s))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return in
+}
+
+func TestSecretScanPayloads(t *testing.T) {
+	t.Setenv("CLAUDE_PROJECT_DIR", "")
+	root := t.TempDir()
+	for _, tc := range []struct {
+		file, secret, where string
+	}{
+		{"write.json", awsKey, "src/config.ts:3"},
+		{"edit.json", stripeKey, "src/pay.ts: "},
+		{"multiedit.json", slackTok, "internal/notify/slack.go: "},
+	} {
+		t.Run(tc.file, func(t *testing.T) {
+			res := SecretScan(context.Background(), payload(t, tc.file, root, tc.secret))
+			if !res.Blocked || !strings.Contains(res.Reason, tc.where) {
+				t.Fatalf("want a block naming %q, got %+v", tc.where, res)
+			}
+			if strings.Contains(res.Reason, tc.secret) {
+				t.Fatal("block message leaks the secret")
+			}
+			clean := SecretScan(context.Background(), payload(t, tc.file, root, "process.env.KEY"))
+			if clean.Blocked {
+				t.Fatalf("clean content blocked: %s", clean.Reason)
+			}
+		})
+	}
+}
+
+func TestSecretScanSkipsLocalEnvFiles(t *testing.T) {
+	in := &Input{Cwd: "/p", ToolName: "Write", ToolInput: ToolInput{FilePath: "/p/.env.local", Content: "AWS_KEY=" + awsKey}}
+	if res := SecretScan(context.Background(), in); res.Blocked {
+		t.Fatalf("writing a secret to .env.local is the right place: %s", res.Reason)
+	}
+}
+
+func TestSecretScanCommit(t *testing.T) {
+	root := gitRepo(t)
+	t.Setenv("CLAUDE_PROJECT_DIR", root)
+	writeFile(t, root, "src/config.ts", "export const id = '"+awsKey+"'\n")
+
+	// The command stages the file itself, so the hook must look past the index.
+	res := SecretScan(context.Background(), payload(t, "bash-commit.json", root, ""))
+	if !res.Blocked || !strings.Contains(res.Reason, "src/config.ts:1") {
+		t.Fatalf("want block on the untracked file, got %+v", res)
+	}
+
+	// Staged then committed plainly.
+	runGit(t, root, "add", ".")
+	in := &Input{ToolName: "Bash", ToolInput: ToolInput{Command: "git commit -m wip"}}
+	if res := SecretScan(context.Background(), in); !res.Blocked || !strings.Contains(res.Reason, "src/config.ts:1") {
+		t.Fatalf("want block on the staged line, got %+v", res)
+	}
+
+	// Fix it: only added lines count, so the removed secret is fine.
+	writeFile(t, root, "src/config.ts", "export const id = process.env.AWS_ACCESS_KEY_ID\n")
+	runGit(t, root, "add", ".")
+	if res := SecretScan(context.Background(), in); res.Blocked {
+		t.Fatalf("clean commit blocked: %s", res.Reason)
+	}
+
+	// Non-commit commands are ignored.
+	if res := SecretScan(context.Background(), payload(t, "bash-other.json", root, "")); res.Blocked || len(res.Warnings) > 0 {
+		t.Fatalf("ls should pass silently, got %+v", res)
+	}
+}
+
+func TestSecretScanBlocksStagedEnvFile(t *testing.T) {
+	root := gitRepo(t)
+	t.Setenv("CLAUDE_PROJECT_DIR", root)
+	writeFile(t, root, ".env", "DATABASE_URL=postgres://localhost/app\n")
+	runGit(t, root, "add", "-f", ".env")
+	res := SecretScan(context.Background(), &Input{ToolName: "Bash", ToolInput: ToolInput{Command: "git commit -m env"}})
+	if !res.Blocked || !strings.Contains(res.Reason, "local env file(s) .env") {
+		t.Fatalf("want block on staged .env, got %+v", res)
+	}
+}
+
+func TestScanStaged(t *testing.T) {
+	root := gitRepo(t)
+	writeFile(t, root, "a.go", "package a\n\nvar k = \""+awsKey+"\"\n")
+	runGit(t, root, "add", ".")
+	if res := ScanStaged(context.Background(), root); !res.Blocked || !strings.Contains(res.Reason, "a.go:3") {
+		t.Fatalf("got %+v", res)
+	}
+}
+
+func TestSecretScanOutsideGitWarnsAndAllows(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("CLAUDE_PROJECT_DIR", root)
+	res := SecretScan(context.Background(), &Input{ToolName: "Bash", ToolInput: ToolInput{Command: "git commit -m x"}})
+	if res.Blocked || len(res.Warnings) == 0 {
+		t.Fatalf("want a warning and no block, got %+v", res)
+	}
+}
+
+func TestParseInputErrors(t *testing.T) {
+	for _, in := range []string{"", "not json", `{"tool_input": {}}`} {
+		if _, err := ParseInput(strings.NewReader(in)); err == nil {
+			t.Errorf("ParseInput(%q) succeeded", in)
+		}
+	}
+}
+
+func TestParseCommit(t *testing.T) {
+	for cmd, want := range map[string]*Commit{
+		`git commit -m "x"`:                      {},
+		`git commit -am "x"`:                     {All: true},
+		`git commit --all -m x`:                  {All: true},
+		`git add . && git commit -m x`:           {AddAll: true},
+		`git add -A; git commit -m x`:            {AddAll: true},
+		`git add src/a.ts lib && git commit`:     {AddPaths: []string{"src/a.ts", "lib"}},
+		`git add "b c.ts" && git commit`:         {AddAll: true},
+		`cd web; git -C .. commit -m x`:          {},
+		`GIT_AUTHOR_NAME=a git -c x=y commit`:    {},
+		`/usr/bin/git commit --amend --no-edit`:  {},
+		`git status && git log --oneline -3`:     nil,
+		`echo "git commit"`:                      nil,
+		`git commit-tree abc`:                    nil,
+		`go test ./... && git commit -m "done"`:  {},
+		"git add -A\ngit commit -m 'multi line'": {AddAll: true},
+	} {
+		got, ok := ParseCommit(cmd)
+		if (want != nil) != ok || (ok && !reflect.DeepEqual(got, *want)) {
+			t.Errorf("ParseCommit(%q) = %+v, %v; want %+v", cmd, got, ok, want)
+		}
+	}
+}
+
+// `git add one-file && git commit` scans that file only, not every
+// untracked file in the tree.
+func TestSecretScanCommitScopesToAddedPaths(t *testing.T) {
+	root := gitRepo(t)
+	t.Setenv("CLAUDE_PROJECT_DIR", root)
+	writeFile(t, root, "notes/log.txt", "token "+awsKey+"\n") // untracked, not being added
+	writeFile(t, root, "src/a.ts", "export const a = 1\n")
+	in := &Input{ToolName: "Bash", ToolInput: ToolInput{Command: "git add src/a.ts && git commit -m a"}}
+	if res := SecretScan(context.Background(), in); res.Blocked {
+		t.Fatalf("scanned a file outside the git add paths: %s", res.Reason)
+	}
+	writeFile(t, root, "src/b.ts", "export const k = '"+awsKey+"'\n")
+	in.ToolInput.Command = "git add src && git commit -m b"
+	if res := SecretScan(context.Background(), in); !res.Blocked || !strings.Contains(res.Reason, "src/b.ts:1") || strings.Contains(res.Reason, "notes/") {
+		t.Fatalf("want block on src/b.ts only, got %+v", res)
+	}
+	in.ToolInput.Command = "git add -A && git commit -m all"
+	if res := SecretScan(context.Background(), in); !strings.Contains(res.Reason, "notes/log.txt:1") {
+		t.Fatalf("git add -A includes every file, got %+v", res)
+	}
+}
+
+func TestParseDiff(t *testing.T) {
+	diff := "diff --git a/x.go b/x.go\n--- a/x.go\n+++ b/x.go\n@@ -3,0 +4,2 @@ func f() {\n+one\n+two\n@@ -10 +12 @@\n-old\n+new\n" +
+		"diff --git a/gone.go b/gone.go\n--- a/gone.go\n+++ /dev/null\n@@ -1 +0,0 @@\n-bye\n"
+	got := addedLines{}
+	parseDiff([]byte(diff), got)
+	want := map[int]string{4: "one", 5: "two", 12: "new"}
+	if len(got) != 1 || len(got["x.go"]) != 3 {
+		t.Fatalf("got %v", got)
+	}
+	for n, s := range want {
+		if got["x.go"][n] != s {
+			t.Errorf("line %d = %q, want %q", n, got["x.go"][n], s)
+		}
+	}
+}
+
+func commitInput(root string) *Input {
+	return &Input{Cwd: root, ToolName: "Bash", ToolInput: ToolInput{Command: "git commit -m x"}}
+}
+
+func TestPreCommit(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("CLAUDE_PROJECT_DIR", "")
+	ok := model.Command{Name: "lint", Argv: []string{"sh", "-c", "echo lint ok"}}
+	fail := model.Command{Name: "test", Argv: []string{"sh", "-c", "echo 'FAIL TestLogin: want 200, got 500'; exit 1"}}
+	missing := model.Command{Name: "lint", Argv: []string{"seniorkit-no-such-tool", "run"}}
+	// `npm test` runs but vitest is not installed: an environment problem, not a failing test.
+	uninstalled := model.Command{Name: "test", Argv: []string{"sh", "-c", "echo 'sh: vitest: command not found'; exit 127"}}
+
+	res := PreCommit(context.Background(), commitInput(root), Options{Checks: &Checks{Verify: []model.Command{ok, missing, uninstalled}}})
+	if res.Blocked || len(res.Warnings) != 2 || !strings.Contains(res.Warnings[0], "not installed") || !strings.Contains(res.Warnings[1], "vitest") {
+		t.Fatalf("passing checks with a missing tool: %+v", res)
+	}
+
+	res = PreCommit(context.Background(), commitInput(root), Options{Checks: &Checks{Verify: []model.Command{ok, fail}}})
+	if !res.Blocked || !strings.Contains(res.Reason, "FAIL TestLogin") || !strings.Contains(res.Reason, "exit 1") {
+		t.Fatalf("failing test must block with its output: %+v", res)
+	}
+
+	other := &Input{Cwd: root, ToolName: "Bash", ToolInput: ToolInput{Command: "go build ./..."}}
+	if res := PreCommit(context.Background(), other, Options{Checks: &Checks{Verify: []model.Command{fail}}}); res.Blocked {
+		t.Fatal("non-commit commands must not run checks")
+	}
+}
+
+func TestPreCommitTimeout(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("CLAUDE_PROJECT_DIR", "")
+	// The child sleeps; killing only sh would leave it holding the pipe.
+	slow := model.Command{Name: "test", Argv: []string{"sh", "-c", "sleep 30 & sleep 30; wait"}}
+	start := time.Now()
+	res := PreCommit(context.Background(), commitInput(root), Options{Timeout: 300 * time.Millisecond, Checks: &Checks{Verify: []model.Command{slow}}})
+	if d := time.Since(start); d > 5*time.Second {
+		t.Fatalf("timeout not honored: took %s", d)
+	}
+	if !res.Blocked || !strings.Contains(res.Reason, "timed out") {
+		t.Fatalf("want a timeout block, got %+v", res)
+	}
+}
+
+func TestPreCommitWithoutState(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("CLAUDE_PROJECT_DIR", "")
+	res := PreCommit(context.Background(), commitInput(root), Options{})
+	if res.Blocked || len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "seniorkit init") {
+		t.Fatalf("got %+v", res)
+	}
+}
+
+func TestResolveFromState(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, ".seniorkit/state.json", `{"schemaVersion": 1, "packs": [{"id": "typescript", "version": "0.1.0"}],
+  "facets": {"language": ["typescript"], "package_manager": ["pnpm"], "script": ["lint", "test"]}, "files": {}}`)
+	c, err := Resolve(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, v := range c.Verify {
+		got = append(got, v.String())
+	}
+	if want := "pnpm lint|npx --no-install tsc --noEmit|pnpm test"; strings.Join(got, "|") != want {
+		t.Fatalf("verify = %q, want %q", strings.Join(got, "|"), want)
+	}
+	if len(c.Audits) != 1 || c.Audits[0].Argv[0] != "pnpm" {
+		t.Fatalf("audits = %+v", c.Audits)
+	}
+}
+
+func TestDepAudit(t *testing.T) {
+	root := gitRepo(t)
+	t.Setenv("CLAUDE_PROJECT_DIR", "")
+	vulnerable := model.Audit{Format: "npm-audit", Files: []string{"package.json"},
+		Argv: []string{"sh", "-c", `echo '{"metadata":{"vulnerabilities":{"low":3,"high":1,"critical":0}}}'; exit 1`}}
+	clean := model.Audit{Format: "npm-audit", Files: []string{"package.json"},
+		Argv: []string{"sh", "-c", `echo '{"metadata":{"vulnerabilities":{"low":3,"high":0,"critical":0}}}'`}}
+	broken := model.Audit{Format: "npm-audit", Files: []string{"package.json"}, Argv: []string{"sh", "-c", "echo network error; exit 1"}}
+
+	// No manifest in the commit: nothing runs.
+	writeFile(t, root, "src/a.ts", "export {}\n")
+	runGit(t, root, "add", ".")
+	if res := DepAudit(context.Background(), commitInput(root), Options{Checks: &Checks{Audits: []model.Audit{vulnerable}}}); res.Blocked {
+		t.Fatal("audit ran for a commit without manifest changes")
+	}
+
+	writeFile(t, root, "package.json", "{}\n")
+	runGit(t, root, "add", ".")
+	res := DepAudit(context.Background(), commitInput(root), Options{Checks: &Checks{Audits: []model.Audit{vulnerable}}})
+	if !res.Blocked || !strings.Contains(res.Reason, "0 critical, 1 high") {
+		t.Fatalf("want block, got %+v", res)
+	}
+	if res := DepAudit(context.Background(), commitInput(root), Options{Checks: &Checks{Audits: []model.Audit{clean}}}); res.Blocked {
+		t.Fatalf("low severity must not block: %s", res.Reason)
+	}
+	if res := DepAudit(context.Background(), commitInput(root), Options{Checks: &Checks{Audits: []model.Audit{broken}}}); res.Blocked || len(res.Warnings) != 1 {
+		t.Fatalf("a failing tool must warn, not block: %+v", res)
+	}
+}
+
+func TestAuditFindingsGovulncheck(t *testing.T) {
+	if v, ok := auditFindings("govulncheck", runResult{ExitCode: 3, Output: "Vulnerability #1: GO-2026-0001"}); !ok || !strings.Contains(v, "GO-2026") {
+		t.Fatalf("exit 3 means vulnerabilities: %q %v", v, ok)
+	}
+	if _, ok := auditFindings("govulncheck", runResult{ExitCode: 1}); ok {
+		t.Fatal("exit 1 is a tool failure")
+	}
+}
+
+func TestGitPreCommit(t *testing.T) {
+	root := gitRepo(t)
+	writeFile(t, root, "a.go", "package a\n")
+	runGit(t, root, "add", ".")
+	fail := model.Command{Name: "test", Argv: []string{"sh", "-c", "echo boom; exit 2"}}
+	if res := GitPreCommit(context.Background(), root, Options{Checks: &Checks{Verify: []model.Command{fail}}}); !res.Blocked || !strings.Contains(res.Reason, "boom") {
+		t.Fatalf("got %+v", res)
+	}
+}
+
+func gitRepo(t *testing.T) string {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	root := t.TempDir()
+	runGit(t, root, "init", "-q")
+	return root
+}
+
+func runGit(t *testing.T, root string, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-C", root}, args...)...)
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
+func writeFile(t *testing.T, root, rel, content string) {
+	t.Helper()
+	p := filepath.Join(root, rel)
+	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}

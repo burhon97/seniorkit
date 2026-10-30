@@ -1,12 +1,13 @@
 // Package generate builds the plan behind `seniorkit init` and `update`:
-// scan, detect, select rules, render blocks, and merge them into the existing
-// files. Building a plan never writes; Apply does, file by file.
+// scan, detect, select rules, render, and merge into the existing files.
+// Building a plan never writes; Apply does, file by file.
 package generate
 
 import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,6 +20,7 @@ import (
 	"github.com/burhon97/senior-kit/cli/internal/pack"
 	"github.com/burhon97/senior-kit/cli/internal/render"
 	"github.com/burhon97/senior-kit/cli/internal/scan"
+	"github.com/burhon97/senior-kit/cli/internal/settings"
 	"github.com/burhon97/senior-kit/cli/internal/state"
 )
 
@@ -29,23 +31,36 @@ type Status string
 const (
 	StatusCreate    Status = "create"
 	StatusUpdate    Status = "update"
+	StatusDelete    Status = "delete"
 	StatusUnchanged Status = "unchanged"
 	StatusSkipped   Status = "skipped"
 )
 
+// WholeFileID is the change id reported for files SeniorKit generates whole.
+const WholeFileID = "file"
+
 // FilePlan is the planned change to one managed file.
 type FilePlan struct {
-	Path    string // relative to the root
+	Path    string // relative to the root, slash-separated
 	Status  Status
 	Reason  string // set when skipped
 	Before  []byte // nil when the file does not exist
-	After   []byte
+	After   []byte // nil when the file is deleted
 	Changes []merge.Change
+
+	abs  string
+	mode fs.FileMode
+	// next is the state entry after this file is applied; nil removes it.
+	next *state.FileInfo
+	// track is false for files outside the state file (the git hook).
+	track bool
+	// keep leaves the state entry alone (conflicts, deletions the user made).
+	keep bool
 }
 
 // Pending reports whether applying the plan would write this file.
 func (f FilePlan) Pending() bool {
-	return f.Status == StatusCreate || f.Status == StatusUpdate
+	return f.Status == StatusCreate || f.Status == StatusUpdate || f.Status == StatusDelete
 }
 
 // Plan is the full set of planned changes.
@@ -53,15 +68,29 @@ type Plan struct {
 	Root      string
 	Detection *detect.Result
 	Files     []FilePlan
-	state     *state.State
+	// Previous is what the last run detected (nil before the first run).
+	Previous *Snapshot
+	// RulesAdded and RulesRemoved compare the CLAUDE.md rules with Previous.
+	RulesAdded, RulesRemoved []string
+	state                    *state.State
+}
+
+// Snapshot is a past detection result from the state file.
+type Snapshot struct {
+	Packs  []detect.PackRef
+	Facets detect.Facets
 }
 
 // Options tunes plan building.
 type Options struct {
-	// Reset maps a file path to block ids whose hand edits may be overwritten.
+	// Reset maps a file path to block ids whose hand edits may be
+	// overwritten. For whole files, the id is WholeFileID.
 	Reset map[string][]string
 	// ToolVersion is recorded in the state file.
 	ToolVersion string
+	// GitHooks installs the git pre-commit hook. An installed SeniorKit hook
+	// is kept current either way.
+	GitHooks bool
 }
 
 // Pending reports whether any file would be written.
@@ -83,6 +112,10 @@ func Build(root string, opts Options) (*Plan, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build rule model: %w", err)
 	}
+	assets, err := model.NewAssets(packs)
+	if err != nil {
+		return nil, fmt.Errorf("build pack assets: %w", err)
+	}
 	idx, err := scan.Scan(abs)
 	if err != nil {
 		return nil, err
@@ -97,57 +130,193 @@ func Build(root string, opts Options) (*Plan, error) {
 	}
 
 	plan := &Plan{Root: abs, Detection: det, state: st}
+	if len(st.Packs) > 0 {
+		plan.Previous = &Snapshot{Packs: st.Packs, Facets: st.Facets}
+	}
 	if len(det.Packs) == 0 {
 		return plan, nil
 	}
 
 	applied := make([]string, len(det.Packs))
+	var names []string
 	for i, p := range det.Packs {
 		applied[i] = p.ID
+		names = append(names, packName(packs, p.ID))
 	}
 	data := model.Data{Facets: det.Facets}
 	if gm := idx.Manifests.GoMod; gm != nil {
 		data.GoVersion = gm.GoVersion
 	}
+	if plan.Previous != nil {
+		plan.RulesAdded, plan.RulesRemoved = ruleDelta(m, plan.Previous, applied, det.Facets)
+	}
 
 	for _, t := range render.Targets {
-		fp, err := planFile(abs, t, m.Select(applied, det.Facets, t.Name), data, st, opts)
+		fp, err := planMarkdown(abs, t, m.Select(applied, det.Facets, t.Name), data, st, opts)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", t.File, err)
 		}
 		plan.Files = append(plan.Files, fp)
 	}
+
+	fp, err := planSettings(abs, st)
+	if err != nil {
+		return nil, err
+	}
+	plan.Files = append(plan.Files, fp)
+
+	agents, err := render.Agents(strings.Join(names, " and "), m.Select(applied, det.Facets, model.TargetClaude), data)
+	if err != nil {
+		return nil, err
+	}
+	skills, err := assets.Skills(applied, data)
+	if err != nil {
+		return nil, err
+	}
+	whole := append(agents, render.Skills(skills)...)
+	wanted := map[string]bool{}
+	for _, f := range whole {
+		wanted[f.Path] = true
+		fp, err := planWhole(abs, f.Path, f.Content, st, opts)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", f.Path, err)
+		}
+		plan.Files = append(plan.Files, fp)
+	}
+	// Generated files no longer selected (e.g. a facet went away).
+	for _, p := range slices.Sorted(maps.Keys(st.Files)) {
+		if st.Files[p].Hash == "" || wanted[p] {
+			continue
+		}
+		fp, err := planWhole(abs, p, nil, st, opts)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", p, err)
+		}
+		plan.Files = append(plan.Files, fp)
+	}
+
+	if fp, ok := planGitHook(abs, opts.GitHooks); ok {
+		plan.Files = append(plan.Files, fp)
+	}
+
 	st.ToolVersion = opts.ToolVersion
 	st.Packs = det.Packs
 	st.Facets = det.Facets
 	return plan, nil
 }
 
-func planFile(root string, t render.Target, rules []*model.Rule, data model.Data, st *state.State, opts Options) (FilePlan, error) {
-	fp := FilePlan{Path: t.File}
-	abs := filepath.Join(root, t.File)
+func packName(packs []*pack.Pack, id string) string {
+	for _, p := range packs {
+		if p.ID == id {
+			return p.Name
+		}
+	}
+	return id
+}
 
-	// Writing via rename would replace a symlink (e.g. CLAUDE.md -> AGENTS.md)
-	// with a regular file, so symlinked targets are left alone.
+// FacetDelta lists "facet=value" pairs gained and lost since the last run.
+func (p *Plan) FacetDelta() (added, removed []string) {
+	if p.Previous == nil {
+		return nil, nil
+	}
+	pairs := func(f detect.Facets) []string {
+		var out []string
+		for _, k := range slices.Sorted(maps.Keys(f)) {
+			for _, v := range f[k] {
+				out = append(out, k+"="+v)
+			}
+		}
+		return out
+	}
+	before, after := pairs(p.Previous.Facets), pairs(p.Detection.Facets)
+	for _, f := range after {
+		if !slices.Contains(before, f) {
+			added = append(added, f)
+		}
+	}
+	for _, f := range before {
+		if !slices.Contains(after, f) {
+			removed = append(removed, f)
+		}
+	}
+	return added, removed
+}
+
+// ruleDelta lists CLAUDE.md rule ids gained and lost since prev.
+func ruleDelta(m *model.Model, prev *Snapshot, applied []string, facets detect.Facets) (added, removed []string) {
+	ids := func(packs []string, f detect.Facets) []string {
+		var out []string
+		for _, r := range m.Select(packs, f, model.TargetClaude) {
+			out = append(out, r.ID)
+		}
+		return out
+	}
+	var prevPacks []string
+	for _, p := range prev.Packs {
+		prevPacks = append(prevPacks, p.ID)
+	}
+	before, after := ids(prevPacks, prev.Facets), ids(applied, facets)
+	for _, id := range after {
+		if !slices.Contains(before, id) {
+			added = append(added, id)
+		}
+	}
+	for _, id := range before {
+		if !slices.Contains(after, id) {
+			removed = append(removed, id)
+		}
+	}
+	return added, removed
+}
+
+// readTarget reads a managed file, refusing symlinks: writing via rename
+// would replace the link (e.g. CLAUDE.md -> AGENTS.md) with a regular file.
+// existing is nil when the file does not exist.
+func readTarget(abs string) (existing []byte, skip string, err error) {
 	link, err := fsx.IsSymlink(abs)
 	if err != nil {
-		return fp, err
+		return nil, "", err
 	}
 	if link {
-		fp.Status, fp.Reason = StatusSkipped, "is a symlink; edit its target instead"
-		return fp, nil
+		return nil, "is a symlink; edit its target instead", nil
 	}
-
-	existing, err := os.ReadFile(abs) //nolint:gosec // G304: fixed file name under the root the user chose to scan
+	existing, err = os.ReadFile(abs) //nolint:gosec // G304: a fixed managed path under the root the user chose
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		existing = nil
+		return nil, "", nil
 	case err != nil:
-		return fp, err
+		return nil, "", err
 	case existing == nil:
-		existing = []byte{} // exists but empty: merge, don't create
+		return []byte{}, "", nil // exists but empty: merge, don't create
 	}
+	return existing, "", nil
+}
 
+func newPlan(root, rel string) FilePlan {
+	return FilePlan{Path: rel, abs: filepath.Join(root, filepath.FromSlash(rel)), mode: 0o644, track: true}
+}
+
+func (fp *FilePlan) setStatus(existing, after []byte) {
+	fp.Before, fp.After = existing, after
+	switch {
+	case existing == nil && after != nil:
+		fp.Status = StatusCreate
+	case existing != nil && after == nil:
+		fp.Status = StatusDelete
+	case string(existing) != string(after):
+		fp.Status = StatusUpdate
+	default:
+		fp.Status = StatusUnchanged
+	}
+}
+
+func planMarkdown(root string, t render.Target, rules []*model.Rule, data model.Data, st *state.State, opts Options) (FilePlan, error) {
+	fp := newPlan(root, t.File)
+	existing, skip, err := readTarget(fp.abs)
+	if err != nil || skip != "" {
+		fp.Status, fp.Reason = StatusSkipped, skip
+		return fp, err
+	}
 	blocks, err := render.Blocks(t, rules, data)
 	if err != nil {
 		return fp, err
@@ -159,19 +328,140 @@ func planFile(root string, t render.Target, rules []*model.Rule, data model.Data
 	if err != nil {
 		return fp, err
 	}
-	fp.Before, fp.After, fp.Changes = existing, res.Content, res.Changes
-	switch {
-	case existing == nil:
-		fp.Status = StatusCreate
-	case string(existing) != string(res.Content):
-		fp.Status = StatusUpdate
-	default:
-		fp.Status = StatusUnchanged
+	fp.setStatus(existing, res.Content)
+	fp.Changes = res.Changes
+	fp.next = &state.FileInfo{Blocks: owned(res.Changes)}
+	return fp, nil
+}
+
+func planSettings(root string, st *state.State) (FilePlan, error) {
+	fp := newPlan(root, settings.Path)
+	existing, skip, err := readTarget(fp.abs)
+	if err != nil || skip != "" {
+		fp.Status, fp.Reason = StatusSkipped, skip
+		return fp, err
+	}
+	written := slices.Contains(st.Files[settings.Path].Blocks, settings.BlockID)
+	after, action, err := settings.Merge(existing, settings.Desired(), settings.Options{Written: written})
+	if err != nil {
+		return fp, err
+	}
+	fp.setStatus(existing, after)
+	fp.Changes = []merge.Change{{ID: settings.BlockID, Action: action}}
+	if action == merge.KeptDeleted {
+		fp.keep = true
+	} else {
+		fp.next = &state.FileInfo{Blocks: []string{settings.BlockID}}
 	}
 	return fp, nil
 }
 
-// Conflicts returns "file: block" for every hand-edited block that was kept.
+// planWhole plans a file SeniorKit generates whole. want is nil when the
+// file is no longer selected. A file the user edited is never overwritten
+// or deleted without --reset-block FILE (or FILE:file).
+func planWhole(root, rel string, want []byte, st *state.State, opts Options) (FilePlan, error) {
+	fp := newPlan(root, rel)
+	existing, skip, err := readTarget(fp.abs)
+	if err != nil || skip != "" {
+		fp.Status, fp.Reason, fp.keep = StatusSkipped, skip, true
+		return fp, err
+	}
+	written := st.Files[rel].Hash
+	edited := existing != nil && render.Hash(string(existing)) != written
+	reset := slices.Contains(opts.Reset[rel], WholeFileID)
+	change := func(a merge.Action) { fp.Changes = []merge.Change{{ID: WholeFileID, Action: a}} }
+
+	switch {
+	case want == nil && existing == nil:
+		fp.Status, fp.next = StatusUnchanged, nil // stale state entry
+	case want == nil && edited && !reset:
+		fp.Before, fp.After, fp.Status, fp.keep = existing, existing, StatusUnchanged, true
+		change(merge.Conflict)
+	case want == nil:
+		fp.setStatus(existing, nil)
+		change(merge.Remove)
+	case existing == nil && written != "" && !reset:
+		fp.Status, fp.keep = StatusUnchanged, true
+		change(merge.KeptDeleted)
+	case existing == nil:
+		fp.setStatus(nil, want)
+		change(merge.Create)
+	case string(existing) == string(want):
+		fp.setStatus(existing, want)
+		fp.next = &state.FileInfo{Hash: render.Hash(string(want))}
+		change(merge.Unchanged)
+	case (written != "" && !edited) || reset:
+		fp.setStatus(existing, want)
+		fp.next = &state.FileInfo{Hash: render.Hash(string(want))}
+		change(merge.Update)
+	default: // the user's own file, or our file edited by hand
+		fp.Before, fp.After, fp.Status, fp.keep = existing, existing, StatusUnchanged, true
+		change(merge.Conflict)
+	}
+	if fp.Status == StatusCreate {
+		fp.next = &state.FileInfo{Hash: render.Hash(string(want))}
+	}
+	return fp, nil
+}
+
+// planGitHook plans .git/hooks/pre-commit. ok is false when there is
+// nothing to report (no flag and no SeniorKit hook installed).
+func planGitHook(root string, install bool) (FilePlan, bool) {
+	fp := newPlan(root, render.GitHookPath)
+	fp.mode, fp.track, fp.keep = 0o755, false, true
+	skip := func(reason string) (FilePlan, bool) {
+		fp.Status, fp.Reason = StatusSkipped, reason
+		return fp, install
+	}
+	gitDir := filepath.Join(root, ".git")
+	if info, err := os.Stat(gitDir); err != nil || !info.IsDir() {
+		return skip("not the root of a git repository (worktrees and submodules are not supported yet)")
+	}
+	if hooksPath := gitConfig(root, "core.hookspath"); hooksPath != "" {
+		return skip(fmt.Sprintf("core.hooksPath is %q (a hook manager such as husky?); add `seniorkit hook git-pre-commit` to its pre-commit hook", hooksPath))
+	}
+	existing, reason, err := readTarget(fp.abs)
+	if err != nil {
+		return skip(err.Error())
+	}
+	if reason != "" {
+		return skip(reason)
+	}
+	ours := existing != nil && strings.Contains(string(existing), render.GitHookMarker)
+	switch {
+	case existing != nil && !ours:
+		return skip("a pre-commit hook that SeniorKit did not write exists; add `seniorkit hook git-pre-commit` to it")
+	case !install && !ours:
+		return fp, false
+	}
+	fp.setStatus(existing, []byte(render.GitHook))
+	return fp, true
+}
+
+// gitConfig reads a key from .git/config without running git. It handles
+// the plain `[core]` section only, which is where hooksPath lives.
+func gitConfig(root, key string) string {
+	data, err := os.ReadFile(filepath.Join(root, ".git", "config")) //nolint:gosec // G304: the repository's own config
+	if err != nil {
+		return ""
+	}
+	section, name, _ := strings.Cut(key, ".")
+	in := false
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "[") {
+			in = strings.EqualFold(strings.Trim(line, "[] "), section)
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if in && ok && strings.EqualFold(strings.TrimSpace(k), name) {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+// Conflicts returns "file: block" for every hand-edited block or file that was kept.
 func (p *Plan) Conflicts() []string {
 	var out []string
 	for _, f := range p.Files {
@@ -185,26 +475,57 @@ func (p *Plan) Conflicts() []string {
 }
 
 // Apply writes the files for which approve returns true, then the state
-// file. It returns the paths written.
+// file. It returns the paths written or deleted.
 func (p *Plan) Apply(approve func(FilePlan) bool) ([]string, error) {
 	var written []string
 	for _, f := range p.Files {
 		if !f.Pending() || !approve(f) {
 			continue
 		}
-		if err := fsx.WriteFileAtomic(filepath.Join(p.Root, f.Path), f.After, 0o644); err != nil {
+		if err := f.write(); err != nil {
 			return written, err
 		}
 		written = append(written, f.Path)
-		p.state.Files[f.Path] = state.FileInfo{Blocks: owned(f.Changes)}
+		p.record(f)
 	}
 	if len(written) == 0 {
 		return nil, nil
+	}
+	// Files that needed no write still refresh their state entry, e.g. a
+	// generated file that already matched or one deleted outside SeniorKit.
+	for _, f := range p.Files {
+		if !f.Pending() {
+			p.record(f)
+		}
 	}
 	if err := p.state.Save(p.Root); err != nil {
 		return written, fmt.Errorf("save %s: %w", state.Path, err)
 	}
 	return written, nil
+}
+
+func (p *Plan) record(f FilePlan) {
+	if !f.track || f.keep || f.Status == StatusSkipped {
+		return
+	}
+	if f.next == nil {
+		delete(p.state.Files, f.Path)
+		return
+	}
+	p.state.Files[f.Path] = *f.next
+}
+
+func (f FilePlan) write() error {
+	if f.Status == StatusDelete {
+		if err := os.Remove(f.abs); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(f.abs), 0o750); err != nil {
+		return err
+	}
+	return fsx.WriteFileAtomic(f.abs, f.After, f.mode)
 }
 
 // owned returns the block ids SeniorKit is responsible for after a write:

@@ -18,6 +18,7 @@ import (
 	"github.com/burhon97/senior-kit/cli/internal/diff"
 	"github.com/burhon97/senior-kit/cli/internal/generate"
 	"github.com/burhon97/senior-kit/cli/internal/merge"
+	"github.com/burhon97/senior-kit/cli/internal/render"
 )
 
 // isInteractive reports whether we can prompt: stdin and stdout are terminals.
@@ -29,19 +30,22 @@ var isInteractive = func(in io.Reader, out io.Writer) bool {
 }
 
 type planFlags struct {
-	dir    string
-	dryRun bool
-	yes    bool
-	asJSON bool
-	resets []string
+	dir      string
+	dryRun   bool
+	yes      bool
+	asJSON   bool
+	resets   []string
+	gitHooks bool
 }
 
 func newInitCmd() *cobra.Command {
 	var f planFlags
 	cmd := &cobra.Command{
 		Use:   "init",
-		Short: "Detect the stack and generate CLAUDE.md and AGENTS.md",
-		Long: `Scans the project, detects its stack, and generates a lean CLAUDE.md and AGENTS.md.
+		Short: "Detect the stack and generate CLAUDE.md, AGENTS.md, and .claude/ config",
+		Long: `Scans the project, detects its stack, and generates a lean CLAUDE.md and AGENTS.md, plus
+Claude Code subagents and skills in .claude/ and hooks in .claude/settings.json that block
+secrets, failing checks, and vulnerable dependencies before a commit.
 
 Nothing is written without consent: every change is shown as a diff first. In a terminal
 you confirm each file; elsewhere pass --yes. Content outside the seniorkit markers is
@@ -53,13 +57,20 @@ Exit codes: 0 done (or nothing to change), 1 error, 3 changes pending (not confi
 			return runPlan(cmd, "init", f)
 		},
 	}
+	addPlanFlags(cmd, &f)
+	return cmd
+}
+
+func addPlanFlags(cmd *cobra.Command, f *planFlags) {
 	cmd.Flags().StringVarP(&f.dir, "dir", "C", ".", "project root")
 	cmd.Flags().BoolVar(&f.dryRun, "dry-run", false, "show the changes without writing")
 	cmd.Flags().BoolVarP(&f.yes, "yes", "y", false, "apply all changes without prompting")
 	cmd.Flags().BoolVar(&f.asJSON, "json", false, "print the plan as JSON (schemas/cli-output.v1.json)")
-	cmd.Flags().StringArrayVar(&f.resets, "reset-block", nil, "overwrite hand edits in a managed block, as FILE:BLOCK (repeatable)")
+	cmd.Flags().StringArrayVar(&f.resets, "reset-block", nil,
+		"overwrite hand edits: FILE:BLOCK for CLAUDE.md/AGENTS.md, or a generated FILE such as .claude/agents/code-reviewer.md (repeatable)")
+	cmd.Flags().BoolVar(&f.gitHooks, "git-hooks", false,
+		"also install .git/hooks/pre-commit so commits from any tool (Codex, a terminal) run the checks")
 	cmd.MarkFlagsMutuallyExclusive("dry-run", "yes")
-	return cmd
 }
 
 func runPlan(cmd *cobra.Command, name string, f planFlags) error {
@@ -67,9 +78,12 @@ func runPlan(cmd *cobra.Command, name string, f planFlags) error {
 	if err != nil {
 		return &ExitError{Code: ExitFailure, Err: err}
 	}
-	plan, err := generate.Build(f.dir, generate.Options{Reset: resets, ToolVersion: buildinfo.Version})
+	plan, err := generate.Build(f.dir, generate.Options{Reset: resets, ToolVersion: buildinfo.Version, GitHooks: f.gitHooks})
 	if err != nil {
 		return &ExitError{Code: ExitFailure, Err: err}
+	}
+	if name == "update" && plan.Previous == nil {
+		return &ExitError{Code: ExitFailure, Err: fmt.Errorf("no %s in %s: run `seniorkit init` first", ".seniorkit/state.json", plan.Root)}
 	}
 
 	in, out, errOut := cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr()
@@ -77,7 +91,11 @@ func runPlan(cmd *cobra.Command, name string, f planFlags) error {
 	color := interactive && os.Getenv("NO_COLOR") == ""
 
 	if !f.asJSON {
-		printDetection(out, plan.Detection)
+		if name == "update" {
+			printSince(out, plan)
+		} else {
+			printDetection(out, plan.Detection)
+		}
 		if len(plan.Detection.Packs) == 0 {
 			fmt.Fprintf(out, "No supported stack detected in %s (looked for package.json and go.mod). Nothing to do.\n", plan.Root)
 			return nil
@@ -112,7 +130,7 @@ func runPlan(cmd *cobra.Command, name string, f planFlags) error {
 			}
 		}
 		printConflicts(errOut, plan, name)
-		printSummary(out, plan, applied, f, interactive)
+		printSummary(out, name, plan, applied, f, interactive)
 	}
 
 	if pending && !f.dryRun && !interactive {
@@ -135,8 +153,11 @@ func parseResets(specs []string) (map[string][]string, error) {
 	out := map[string][]string{}
 	for _, s := range specs {
 		file, block, ok := strings.Cut(s, ":")
-		if !ok || file == "" || block == "" {
-			return nil, fmt.Errorf("--reset-block %q: want FILE:BLOCK, e.g. CLAUDE.md:security", s)
+		if !ok {
+			block = generate.WholeFileID // a generated file such as .claude/agents/x.md
+		}
+		if file == "" || block == "" || (!ok && slices.ContainsFunc(render.Targets, func(t render.Target) bool { return t.File == file })) {
+			return nil, fmt.Errorf("--reset-block %q: want FILE:BLOCK (e.g. CLAUDE.md:security) or a generated FILE", s)
 		}
 		out[file] = append(out[file], block)
 	}
@@ -161,12 +182,33 @@ func printDetection(w io.Writer, det *detect.Result) {
 	fmt.Fprintln(w)
 }
 
+// printSince is update's "what changed" summary.
+func printSince(w io.Writer, p *generate.Plan) {
+	added, removed := p.FacetDelta()
+	if len(added)+len(removed) == 0 {
+		fmt.Fprintln(w, "Stack unchanged since the last run.")
+		return
+	}
+	fmt.Fprintln(w, "Stack changes since the last run:")
+	for _, f := range added {
+		fmt.Fprintf(w, "  + %s\n", strings.Replace(f, "=", ": ", 1))
+	}
+	for _, f := range removed {
+		fmt.Fprintf(w, "  - %s\n", strings.Replace(f, "=", ": ", 1))
+	}
+	fmt.Fprintf(w, "  → %d rule(s) added, %d removed\n\n", len(p.RulesAdded), len(p.RulesRemoved))
+}
+
 func describeFile(fp generate.FilePlan, color bool) string {
 	var b strings.Builder
 	switch fp.Status {
 	case generate.StatusSkipped:
 		fmt.Fprintf(&b, "%s: skipped (%s)\n", fp.Path, fp.Reason)
 	case generate.StatusUnchanged:
+		if len(fp.Changes) == 1 && fp.Changes[0].Action == merge.KeptDeleted {
+			fmt.Fprintf(&b, "%s: deleted by you, not re-created\n", fp.Path)
+			break
+		}
 		fmt.Fprintf(&b, "%s: up to date\n", fp.Path)
 	default:
 		fmt.Fprintf(&b, "%s: %s (%s)\n", fp.Path, fp.Status, summarizeBlocks(fp.Changes))
@@ -195,14 +237,21 @@ func summarizeBlocks(changes []merge.Change) string {
 func printConflicts(w io.Writer, p *generate.Plan, name string) {
 	for _, c := range p.Conflicts() {
 		file, block, _ := strings.Cut(c, ": ")
+		if block == generate.WholeFileID {
+			fmt.Fprintf(w, "! %s differs from what SeniorKit generates (edited by hand, or not SeniorKit's), so it was kept.\n", file)
+			fmt.Fprintf(w, "  To replace it with the generated version, run: seniorkit %s --reset-block %s\n", name, file)
+			continue
+		}
 		fmt.Fprintf(w, "! %s: block %q was edited by hand, so your version was kept.\n", file, block)
 		fmt.Fprintf(w, "  Move custom rules outside the markers, then run: seniorkit %s --reset-block %s:%s\n", name, file, block)
 	}
 }
 
-func printSummary(w io.Writer, p *generate.Plan, applied []string, f planFlags, interactive bool) {
+func printSummary(w io.Writer, name string, p *generate.Plan, applied []string, f planFlags, interactive bool) {
 	n := countPending(p)
 	switch {
+	case n == 0 && name == "update":
+		fmt.Fprintln(w, "Up to date.")
 	case n == 0:
 		fmt.Fprintln(w, "No changes.")
 	case len(applied) > 0:
@@ -250,6 +299,14 @@ type jsonOutput struct {
 	Conflicts     []string            `json:"conflicts"`
 	Applied       []string            `json:"applied"`
 	Pending       bool                `json:"pending"`
+	Since         *jsonSince          `json:"since,omitempty"`
+}
+
+type jsonSince struct {
+	FacetsAdded   []string `json:"facetsAdded"`
+	FacetsRemoved []string `json:"facetsRemoved"`
+	RulesAdded    []string `json:"rulesAdded"`
+	RulesRemoved  []string `json:"rulesRemoved"`
 }
 
 func writeJSON(w io.Writer, name string, p *generate.Plan, applied []string, pending bool) error {
@@ -265,6 +322,10 @@ func writeJSON(w io.Writer, name string, p *generate.Plan, applied []string, pen
 		Conflicts:     nonNil(p.Conflicts()),
 		Applied:       nonNil(applied),
 		Pending:       pending,
+	}
+	if p.Previous != nil {
+		added, removed := p.FacetDelta()
+		o.Since = &jsonSince{nonNil(added), nonNil(removed), nonNil(p.RulesAdded), nonNil(p.RulesRemoved)}
 	}
 	for _, f := range p.Files {
 		jf := jsonFile{Path: f.Path, Status: string(f.Status), Reason: f.Reason, Blocks: f.Changes, Diff: diff.Unified(f.Path, f.Before, f.After, false)}

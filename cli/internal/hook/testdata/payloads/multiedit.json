@@ -1,0 +1,16 @@
+{
+  "session_id": "3f2c9a1e-5b7d-4e8f-9a0b-1c2d3e4f5a6b",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-app/3f2c9a1e-5b7d-4e8f-9a0b-1c2d3e4f5a6b.jsonl",
+  "cwd": "{{ROOT}}",
+  "permission_mode": "default",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "MultiEdit",
+  "tool_input": {
+    "file_path": "{{ROOT}}/internal/notify/slack.go",
+    "edits": [
+      { "old_string": "package notify", "new_string": "package notify\n\nimport \"net/http\"", "replace_all": false },
+      { "old_string": "var token string", "new_string": "var token = \"{{SECRET}}\"", "replace_all": false }
+    ]
+  },
+  "tool_use_id": "toolu_01ABCDEH"
+}

@@ -96,6 +96,26 @@ detect:
       value: fly
       any:
         - file_exists: fly.toml
+# Commands the pre-commit hook runs before Claude commits (see verify in the schema).
+verify:
+  - name: vet
+    run: "go vet ./..."
+  - name: lint
+    run: "golangci-lint run"
+    when: "lint == \"golangci-lint\""
+  - name: test
+    run: "go test ./..."
+dep_audit:
+  - run: "govulncheck ./..."
+    format: govulncheck
+    files: [go.mod, go.sum]
+skills:
+  - id: go-http-endpoint
+    template: templates/skills/go-http-endpoint.md
+    when: "router"
+  - id: go-db-migration
+    template: templates/skills/go-db-migration.md
+    when: "migrations"
 rules:
   - id: go.stack.module
     section: stack

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/burhon97/senior-kit/schemas/doctor-output.v1.json",
+  "title": "seniorkit doctor --json output v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "toolVersion", "root", "healthy", "checks"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "toolVersion": { "type": "string" },
+    "root": { "type": "string" },
+    "healthy": { "type": "boolean", "description": "False when any check failed; warnings do not count." },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "status", "message"],
+        "properties": {
+          "id": { "type": "string", "description": "Stable id, e.g. cli-version, on-path, state, hooks, tool:govulncheck." },
+          "status": { "enum": ["ok", "warn", "fail"] },
+          "message": { "type": "string" },
+          "fix": { "type": "string", "description": "What to run or change; present for warn and fail." }
+        }
+      }
+    }
+  }
+}
