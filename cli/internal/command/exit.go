@@ -6,6 +6,7 @@ import "fmt"
 const (
 	ExitOK      = 0
 	ExitFailure = 1
+	ExitBlock   = 2 // a hook blocked the action (the code Claude Code expects)
 	ExitPending = 3 // changes planned but not written (non-interactive without --yes)
 )
 

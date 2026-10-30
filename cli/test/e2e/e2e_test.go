@@ -96,6 +96,25 @@ func read(t *testing.T, dir, name string) string {
 	return string(b)
 }
 
+// goldenFiles lists the golden files of a fixture as slash paths.
+func goldenFiles(t *testing.T, fixture string) []string {
+	t.Helper()
+	root := filepath.Join(golden, fixture)
+	var out []string
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, _ := filepath.Rel(root, p)
+		out = append(out, filepath.ToSlash(rel))
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
 func exists(dir, name string) bool {
 	_, err := os.Stat(filepath.Join(dir, name))
 	return err == nil
@@ -109,7 +128,11 @@ func TestInitWritesGoldenFilesAndIsIdempotent(t *testing.T) {
 			if r.code != 0 {
 				t.Fatalf("exit %d\n%s%s", r.code, r.stdout, r.stderr)
 			}
-			for _, f := range []string{"CLAUDE.md", "AGENTS.md"} {
+			goldens := goldenFiles(t, fx)
+			if len(goldens) < 7 {
+				t.Fatalf("only %d golden files for %s", len(goldens), fx)
+			}
+			for _, f := range goldens {
 				want, err := os.ReadFile(filepath.Join(golden, fx, f))
 				if err != nil {
 					t.Fatal(err)
@@ -123,12 +146,19 @@ func TestInitWritesGoldenFilesAndIsIdempotent(t *testing.T) {
 			}
 
 			// SC6: a second run changes nothing.
-			before := read(t, dir, "CLAUDE.md") + read(t, dir, "AGENTS.md") + read(t, dir, ".seniorkit/state.json")
+			snapshot := func() string {
+				s := read(t, dir, ".seniorkit/state.json")
+				for _, f := range goldens {
+					s += read(t, dir, f)
+				}
+				return s
+			}
+			before := snapshot()
 			r = run(t, dir, "init", "--yes")
 			if r.code != 0 || !strings.Contains(r.stdout, "No changes.") {
 				t.Fatalf("second run: exit %d\n%s", r.code, r.stdout)
 			}
-			after := read(t, dir, "CLAUDE.md") + read(t, dir, "AGENTS.md") + read(t, dir, ".seniorkit/state.json")
+			after := snapshot()
 			if before != after {
 				t.Fatal("second run modified files")
 			}
@@ -148,10 +178,10 @@ func TestNoWritesWithoutConsent(t *testing.T) {
 		t.Fatalf("diff or hint missing:\n%s", r.stdout)
 	}
 	r = run(t, dir, "init", "--dry-run")
-	if r.code != 0 || !strings.Contains(r.stdout, "Dry run: 2 file(s) would change.") {
+	if r.code != 0 || !strings.Contains(r.stdout, "Dry run: 8 file(s) would change.") {
 		t.Fatalf("dry run: exit %d\n%s", r.code, r.stdout)
 	}
-	for _, f := range []string{"CLAUDE.md", "AGENTS.md", ".seniorkit"} {
+	for _, f := range []string{"CLAUDE.md", "AGENTS.md", ".seniorkit", ".claude"} {
 		if exists(dir, f) {
 			t.Fatalf("%s written without consent", f)
 		}
@@ -288,7 +318,7 @@ func TestJSONOutputMatchesSchema(t *testing.T) {
 	}{
 		{[]string{"init", "--json", "--dry-run"}, 0, true, 0, false},
 		{[]string{"init", "--json"}, 3, true, 0, false},
-		{[]string{"init", "--json", "--yes"}, 0, false, 2, true},
+		{[]string{"init", "--json", "--yes"}, 0, false, 8, true},
 	} {
 		r := run(t, dir, tc.args...)
 		if r.code != tc.code {

@@ -17,8 +17,16 @@ const (
 	maxLines = 120
 )
 
-// TestGolden renders every fixture and compares CLAUDE.md and AGENTS.md with
-// the golden files. Run `go test ./internal/generate -update` to refresh them.
+// Budgets (SC5): CLAUDE.md/AGENTS.md at most 150 lines (S1-T8 targets 120
+// for the clean fixtures); at most 3 agents and 4 skills of 80 lines each.
+const (
+	maxAgents     = 3
+	maxSkills     = 4
+	maxAssetLines = 80
+)
+
+// TestGolden renders every fixture and compares each planned file with its
+// golden copy. Run `go test ./internal/generate -update` to refresh them.
 func TestGolden(t *testing.T) {
 	entries, err := os.ReadDir(fixturesDir)
 	if err != nil {
@@ -39,17 +47,24 @@ func TestGolden(t *testing.T) {
 				}
 				return
 			}
-			if len(plan.Files) != 2 {
-				t.Fatalf("planned %d files", len(plan.Files))
-			}
+			agents, skills := 0, 0
 			for _, f := range plan.Files {
 				if f.Status != StatusCreate {
 					t.Errorf("%s: status %s, want create (fixtures have no AI config)", f.Path, f.Status)
 				}
-				if n := LineCount(f.After); n > maxLines {
-					t.Errorf("%s: %d lines exceeds budget %d", f.Path, n, maxLines)
+				budget := maxLines
+				switch {
+				case strings.HasPrefix(f.Path, ".claude/agents/"):
+					agents++
+					budget = maxAssetLines
+				case strings.HasPrefix(f.Path, ".claude/skills/"):
+					skills++
+					budget = maxAssetLines
 				}
-				golden := filepath.Join(goldenDir, e.Name(), f.Path)
+				if n := LineCount(f.After); n > budget {
+					t.Errorf("%s: %d lines exceeds budget %d", f.Path, n, budget)
+				}
+				golden := filepath.Join(goldenDir, e.Name(), filepath.FromSlash(f.Path))
 				if *update {
 					if err := os.MkdirAll(filepath.Dir(golden), 0o755); err != nil {
 						t.Fatal(err)
@@ -66,6 +81,9 @@ func TestGolden(t *testing.T) {
 				if string(want) != string(f.After) {
 					t.Errorf("%s differs from %s (run with -update after reviewing):\n%s", f.Path, golden, f.After)
 				}
+			}
+			if agents > maxAgents || skills > maxSkills {
+				t.Errorf("%d agents and %d skills exceed the budget of %d and %d", agents, skills, maxAgents, maxSkills)
 			}
 		})
 	}

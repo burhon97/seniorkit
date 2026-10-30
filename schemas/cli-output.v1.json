@@ -36,7 +36,7 @@
         "required": ["path", "status", "blocks", "diff"],
         "properties": {
           "path": { "type": "string" },
-          "status": { "enum": ["create", "update", "unchanged", "skipped"] },
+          "status": { "enum": ["create", "update", "delete", "unchanged", "skipped"] },
           "reason": { "type": "string" },
           "blocks": {
             "type": "array",
@@ -55,7 +55,7 @@
       }
     },
     "conflicts": {
-      "description": "Hand-edited managed blocks that were kept, as \"FILE: BLOCK\".",
+      "description": "Hand-edited managed blocks that were kept, as \"FILE: BLOCK\"; BLOCK is \"file\" for generated files.",
       "type": "array",
       "items": { "type": "string" }
     },
@@ -67,6 +67,18 @@
     "pending": {
       "description": "True when changes exist that this run did not write.",
       "type": "boolean"
+    },
+    "since": {
+      "description": "What changed since the last run (from .seniorkit/state.json). Absent on a first run.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["facetsAdded", "facetsRemoved", "rulesAdded", "rulesRemoved"],
+      "properties": {
+        "facetsAdded": { "type": "array", "items": { "type": "string" }, "description": "\"facet=value\" pairs." },
+        "facetsRemoved": { "type": "array", "items": { "type": "string" } },
+        "rulesAdded": { "type": "array", "items": { "type": "string" }, "description": "CLAUDE.md rule ids." },
+        "rulesRemoved": { "type": "array", "items": { "type": "string" } }
+      }
     }
   }
 }

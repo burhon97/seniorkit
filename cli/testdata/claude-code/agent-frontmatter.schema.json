@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Claude Code subagent frontmatter (2.1.314, fields SeniorKit may emit)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "description"],
+  "properties": {
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,63}$" },
+    "description": { "type": "string", "minLength": 20, "maxLength": 1024 },
+    "tools": { "type": "string", "pattern": "^[A-Z][A-Za-z]+(, [A-Z][A-Za-z]+)*$" },
+    "model": { "enum": ["inherit", "sonnet", "opus", "haiku"] },
+    "color": { "type": "string" }
+  }
+}

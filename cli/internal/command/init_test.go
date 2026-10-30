@@ -21,7 +21,7 @@ func TestInitInteractivePromptsPerFile(t *testing.T) {
 
 	var out bytes.Buffer
 	root := NewRoot()
-	root.SetIn(strings.NewReader("y\nn\n")) // accept CLAUDE.md, decline AGENTS.md
+	root.SetIn(strings.NewReader("y\nn\n")) // accept CLAUDE.md, decline AGENTS.md, EOF declines the rest
 	root.SetOut(&out)
 	root.SetErr(&out)
 	root.SetArgs([]string{"init", "--dir", dir})
@@ -36,7 +36,7 @@ func TestInitInteractivePromptsPerFile(t *testing.T) {
 		t.Fatal("declined file written")
 	}
 	s := out.String()
-	if strings.Count(s, "[y/N]") != 2 || !strings.Contains(s, "Wrote CLAUDE.md.") {
+	if strings.Count(s, "[y/N]") != 6 || !strings.Contains(s, "Wrote CLAUDE.md.") {
 		t.Fatalf("unexpected output:\n%s", s)
 	}
 	// The diff for each file is shown before its prompt.

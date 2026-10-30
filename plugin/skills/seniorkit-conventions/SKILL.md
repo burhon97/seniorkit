@@ -1,0 +1,30 @@
+---
+name: seniorkit-conventions
+description: How to edit CLAUDE.md, AGENTS.md, and .claude/ files managed by SeniorKit without losing changes. Use whenever adding or changing a project rule, team convention, subagent, skill, or hook in a project with seniorkit markers or a .seniorkit/ directory.
+---
+
+# Working with SeniorKit-managed files
+
+SeniorKit generates parts of this project's AI configuration and refreshes them with `seniorkit update`. Edit in the right place, or the change is reported as a conflict instead of applied.
+
+## CLAUDE.md and AGENTS.md
+
+- Text between `<!-- seniorkit:begin id=… -->` and `<!-- seniorkit:end id=… -->` is managed. Do not edit inside these markers.
+- Put team rules **outside** the markers, for example under a `## Team rules` heading after the last managed block. SeniorKit never changes text outside the markers.
+- Add a rule to both files when it applies to every agent. Each file is self-contained.
+- If a managed rule is wrong for this project, tell the user: they can delete the whole block (it stays deleted) or edit it, which SeniorKit then keeps and reports. Do not edit it silently.
+
+## .claude/agents and .claude/skills
+
+- Files SeniorKit generated are listed under `files` in `.seniorkit/state.json`. To customize one, edit it in place: SeniorKit keeps hand-edited files and reports them, and only `seniorkit update --reset-block <file>` overwrites them.
+- New agents and skills of your own: use names that SeniorKit does not generate, and they are never touched.
+
+## .claude/settings.json
+
+- Hooks whose command starts with `seniorkit hook` are SeniorKit's. Leave them in place; add other hooks and permissions next to them.
+- If a SeniorKit hook blocks an action, read its message: it names the file and the fix. Fix the cause (move a secret to an environment variable, make the tests pass). Do not work around the hook, and never use `--no-verify`.
+- A false positive in the secret scan is silenced with a `seniorkit:allow-secret` comment on that line, or an entry with a `reason` in `.seniorkit/secrets-allow.yaml`. Ask the user before adding either.
+
+## After changing the stack
+
+When dependencies change the stack (new ORM, framework, auth library, test runner), suggest `/seniorkit:update` so the rules follow.

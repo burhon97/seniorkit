@@ -1,0 +1,218 @@
+// Package settings merges SeniorKit's hook entries into .claude/settings.json.
+// It understands the file as JSON: user keys, hooks, and permissions are
+// never removed or reordered, and SeniorKit's own entries are recognized by
+// their command prefix, so re-running replaces them in place.
+package settings
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/burhon97/senior-kit/cli/internal/merge"
+)
+
+// Path is the settings file relative to the project root.
+const Path = ".claude/settings.json"
+
+// BlockID is the pseudo-block recorded in the state file once SeniorKit has
+// written its hooks, so hooks the user removed are not added back.
+const BlockID = "hooks"
+
+// CommandPrefix marks a hook command as SeniorKit's.
+const CommandPrefix = "seniorkit hook "
+
+// Hook is one command hook.
+type Hook struct {
+	Command string
+	Timeout int // seconds
+}
+
+// Group is a matcher group for one hook event.
+type Group struct {
+	Event   string // e.g. PreToolUse
+	Matcher string
+	Hooks   []Hook
+}
+
+// Desired returns the hook groups SeniorKit manages.
+func Desired() []Group {
+	return []Group{
+		{Event: "PreToolUse", Matcher: "Write|Edit|MultiEdit|NotebookEdit|Bash", Hooks: []Hook{
+			{Command: CommandPrefix + "secret-scan", Timeout: 30},
+		}},
+		{Event: "PreToolUse", Matcher: "Bash", Hooks: []Hook{
+			{Command: CommandPrefix + "pre-commit", Timeout: 600},
+			{Command: CommandPrefix + "dep-audit", Timeout: 300},
+		}},
+	}
+}
+
+// Options tunes a merge.
+type Options struct {
+	// Written reports that SeniorKit wrote its hooks to this file before.
+	Written bool
+}
+
+// Merge adds or refreshes SeniorKit's hook groups in existing (nil when the
+// file does not exist). Invalid JSON is an error: nothing is written then.
+func Merge(existing []byte, groups []Group, opts Options) ([]byte, merge.Action, error) {
+	if existing == nil {
+		root := newObject()
+		apply(root, groups)
+		return encode(root), merge.Create, nil
+	}
+	if strings.TrimSpace(string(existing)) == "" {
+		existing = []byte("{}")
+	}
+	v, err := decode(existing)
+	if err != nil {
+		return nil, "", fmt.Errorf("%s is not valid JSON (%w); fix it and re-run, nothing was written", Path, err)
+	}
+	root, ok := v.(*object)
+	if !ok {
+		return nil, "", fmt.Errorf("%s: the top level must be a JSON object; nothing was written", Path)
+	}
+	if err := checkShape(root); err != nil {
+		return nil, "", fmt.Errorf("%s: %w; nothing was written", Path, err)
+	}
+	before := encode(root)
+	if opts.Written && !hasOurs(root) {
+		// The user removed SeniorKit's hooks on purpose.
+		return existing, merge.KeptDeleted, nil
+	}
+	apply(root, groups)
+	after := encode(root)
+	if string(after) == string(before) {
+		return existing, merge.Unchanged, nil // keep the user's formatting
+	}
+	return after, merge.Update, nil
+}
+
+// checkShape rejects hooks layouts that apply cannot edit safely.
+func checkShape(root *object) error {
+	h, ok := root.get("hooks")
+	if !ok {
+		return nil
+	}
+	hooks, ok := h.(*object)
+	if !ok {
+		return errors.New(`"hooks" must be an object`)
+	}
+	for _, ev := range hooks.keys {
+		if _, ok := hooks.vals[ev].([]any); !ok {
+			return fmt.Errorf(`"hooks.%s" must be an array`, ev)
+		}
+	}
+	return nil
+}
+
+func isOurs(h any) bool {
+	o, ok := h.(*object)
+	if !ok {
+		return false
+	}
+	cmd, _ := o.vals["command"].(string)
+	return strings.HasPrefix(cmd, CommandPrefix)
+}
+
+func hasOurs(root *object) bool {
+	h, ok := root.get("hooks")
+	if !ok {
+		return false
+	}
+	for _, groups := range h.(*object).vals {
+		for _, g := range groups.([]any) {
+			if o, ok := g.(*object); ok {
+				if hs, ok := o.vals["hooks"].([]any); ok && slices.ContainsFunc(hs, isOurs) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// apply strips SeniorKit's hooks from every event and inserts groups where
+// the first of them was (or at the end), leaving user entries in order.
+func apply(root *object, groups []Group) {
+	var hooks *object
+	if h, ok := root.get("hooks"); ok {
+		hooks = h.(*object)
+	} else {
+		hooks = newObject()
+	}
+	byEvent := map[string][]any{}
+	var events []string
+	for _, g := range groups {
+		if _, seen := byEvent[g.Event]; !seen {
+			events = append(events, g.Event)
+		}
+		byEvent[g.Event] = append(byEvent[g.Event], g.json())
+	}
+	for _, ev := range hooks.keys {
+		if _, ok := byEvent[ev]; !ok {
+			events = append(events, ev)
+		}
+	}
+
+	for _, ev := range events {
+		var current []any
+		if v, ok := hooks.get(ev); ok {
+			current = v.([]any)
+		}
+		next := make([]any, 0, len(current)+len(byEvent[ev]))
+		insertAt := -1
+		for _, g := range current {
+			o, _ := g.(*object)
+			var hs []any
+			if o != nil {
+				hs, _ = o.vals["hooks"].([]any)
+			}
+			if !slices.ContainsFunc(hs, isOurs) {
+				next = append(next, g)
+				continue
+			}
+			if insertAt < 0 {
+				insertAt = len(next)
+			}
+			kept := slices.DeleteFunc(slices.Clone(hs), isOurs)
+			if len(kept) == 0 {
+				continue
+			}
+			o.set("hooks", kept)
+			next = append(next, o)
+		}
+		if insertAt < 0 {
+			insertAt = len(next)
+		}
+		next = slices.Insert(next, insertAt, byEvent[ev]...)
+		if len(next) == 0 {
+			hooks.del(ev)
+			continue
+		}
+		hooks.set(ev, next)
+	}
+	if len(hooks.keys) > 0 {
+		root.set("hooks", hooks)
+	}
+}
+
+func (g Group) json() any {
+	o := newObject()
+	o.set("matcher", g.Matcher)
+	hs := make([]any, 0, len(g.Hooks))
+	for _, h := range g.Hooks {
+		ho := newObject()
+		ho.set("type", "command")
+		ho.set("command", h.Command)
+		if h.Timeout > 0 {
+			ho.set("timeout", json.Number(fmt.Sprint(h.Timeout)))
+		}
+		hs = append(hs, ho)
+	}
+	o.set("hooks", hs)
+	return o
+}

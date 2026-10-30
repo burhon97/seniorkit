@@ -173,6 +173,36 @@ detect:
     - facet: script
       any:
         - json_keys: { file: package.json, path: scripts }
+# Commands the pre-commit hook runs before Claude commits (see verify in the schema).
+verify:
+  - name: lint
+    run: "{{run \"lint\"}}"
+    when: "script == \"lint\""
+  - name: typecheck
+    run: "{{run \"typecheck\"}}"
+    when: "script == \"typecheck\""
+  - name: typecheck
+    run: "npx --no-install tsc --noEmit"
+    when: "language == \"typescript\" && script != \"typecheck\""
+  - name: test
+    run: "{{run \"test\"}}"
+    when: "script == \"test\""
+dep_audit:
+  - run: "pnpm audit --audit-level high --json"
+    format: npm-audit
+    files: [package.json, pnpm-lock.yaml]
+    when: "package_manager == \"pnpm\""
+  - run: "npm audit --audit-level=high --json"
+    format: npm-audit
+    files: [package.json, package-lock.json]
+    when: "package_manager == \"npm\" || !package_manager"
+skills:
+  - id: typescript-api-endpoint
+    template: templates/skills/typescript-api-endpoint.md
+    when: "framework in [\"next\", \"express\", \"fastify\"]"
+  - id: typescript-db-migration
+    template: templates/skills/typescript-db-migration.md
+    when: "orm in [\"prisma\", \"drizzle\"]"
 rules:
   - id: typescript.stack.next
     section: stack
@@ -228,7 +258,7 @@ rules:
     section: commands
     level: info
     when: "language == \"typescript\" && script != \"typecheck\""
-    text: "Typecheck: `npx tsc --noEmit`"
+    text: "Typecheck: `npx --no-install tsc --noEmit`"
   - id: typescript.commands.build
     section: commands
     level: info

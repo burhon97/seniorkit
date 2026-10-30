@@ -48,12 +48,7 @@ type Data struct {
 // malformed conditions or templates, and conditions naming facets no pack
 // declares (so a typo cannot silently evaluate to false).
 func New(packs []*pack.Pack) (*Model, error) {
-	known := map[string]bool{}
-	for _, p := range packs {
-		for _, fr := range p.Detect.Facets {
-			known[fr.Facet] = true
-		}
-	}
+	known := knownFacets(packs)
 
 	var errs []error
 	seen := map[string]string{}

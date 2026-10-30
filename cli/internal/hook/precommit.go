@@ -1,0 +1,246 @@
+package hook
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/burhon97/senior-kit/cli/internal/model"
+	"github.com/burhon97/senior-kit/cli/internal/pack"
+	"github.com/burhon97/senior-kit/cli/internal/state"
+)
+
+// DefaultTimeout bounds all verify commands of one pre-commit run together.
+const DefaultTimeout = 5 * time.Minute
+
+// Checks are the commands resolved for a project.
+type Checks struct {
+	Verify []model.Command
+	Audits []model.Audit
+}
+
+// Resolve builds the checks from the state file's packs and facets and the
+// packs embedded in this binary. Commands never come from repository files,
+// so a cloned repo cannot make the hook run arbitrary programs. It returns
+// nil when the project has no state file yet.
+func Resolve(root string) (*Checks, error) {
+	st, err := state.Load(root)
+	if err != nil {
+		return nil, err
+	}
+	if len(st.Packs) == 0 {
+		return nil, nil
+	}
+	packs, err := pack.LoadAll(pack.Embedded())
+	if err != nil {
+		return nil, err
+	}
+	assets, err := model.NewAssets(packs)
+	if err != nil {
+		return nil, err
+	}
+	applied := make([]string, len(st.Packs))
+	for i, p := range st.Packs {
+		applied[i] = p.ID
+	}
+	d := model.Data{Facets: st.Facets}
+	verify, err := assets.Verify(applied, d)
+	if err != nil {
+		return nil, err
+	}
+	audits, err := assets.Audits(applied, d)
+	if err != nil {
+		return nil, err
+	}
+	return &Checks{Verify: verify, Audits: audits}, nil
+}
+
+// Options tunes the command-running hooks.
+type Options struct {
+	Timeout time.Duration
+	// Checks overrides Resolve (tests).
+	Checks *Checks
+}
+
+func (o Options) checks(root string) (*Checks, error) {
+	if o.Checks != nil {
+		return o.Checks, nil
+	}
+	return Resolve(root)
+}
+
+// PreCommit runs the verify commands before a `git commit` and blocks the
+// commit when one fails or times out. Other Bash commands pass through.
+func PreCommit(ctx context.Context, in *Input, opts Options) Result {
+	if in.ToolName != "Bash" {
+		return Result{}
+	}
+	if _, ok := ParseCommit(in.ToolInput.Command); !ok {
+		return Result{}
+	}
+	return verify(ctx, in.Root(), opts)
+}
+
+func verify(ctx context.Context, root string, opts Options) Result {
+	var res Result
+	checks, err := opts.checks(root)
+	if err != nil {
+		res.warn("pre-commit checks skipped: %v", err)
+		return res
+	}
+	if checks == nil {
+		res.warn("pre-commit checks skipped: no %s; run `seniorkit init`", state.Path)
+		return res
+	}
+	timeout := opts.Timeout
+	if timeout <= 0 {
+		timeout = DefaultTimeout
+	}
+	deadline := time.Now().Add(timeout)
+
+	var failed []string
+	for _, c := range checks.Verify {
+		left := time.Until(deadline)
+		if left <= 0 {
+			failed = append(failed, fmt.Sprintf("`%s` did not run: the %s budget for all checks ran out.", c, timeout))
+			continue
+		}
+		r := run(ctx, root, c.Argv, left)
+		switch {
+		case r.NotFound:
+			res.warn("`%s` skipped: %s is not installed", c, c.Argv[0])
+		case r.TimedOut:
+			failed = append(failed, fmt.Sprintf("`%s` timed out after %s. Fix the hang or raise the limit with `seniorkit hook pre-commit --timeout`.\n%s",
+				c, timeout, indent(lastLines(r.Output, 20))))
+		case r.Err != nil:
+			res.warn("`%s` could not run: %v", c, r.Err)
+		case r.ExitCode == exitNotFound:
+			res.warn("`%s` skipped: a tool it calls is not installed (exit 127); install the project's dependencies:\n%s", c, indent(lastLines(r.Output, 5)))
+		case r.ExitCode != 0:
+			failed = append(failed, fmt.Sprintf("`%s` failed (exit %d):\n%s", c, r.ExitCode, indent(lastLines(r.Output, 40))))
+		}
+	}
+	if len(failed) > 0 {
+		res.block("SeniorKit blocked this commit: the project checks failed. Fix the failures, then commit again.\n\n" +
+			strings.Join(failed, "\n\n"))
+	}
+	return res
+}
+
+// DepAudit runs the dependency audits for a commit that changes a manifest
+// or lockfile, and blocks on high or critical vulnerabilities.
+func DepAudit(ctx context.Context, in *Input, opts Options) Result {
+	if in.ToolName != "Bash" {
+		return Result{}
+	}
+	c, ok := ParseCommit(in.ToolInput.Command)
+	if !ok {
+		return Result{}
+	}
+	return depAudit(ctx, in.Root(), c, opts)
+}
+
+func depAudit(ctx context.Context, root string, c Commit, opts Options) Result {
+	var res Result
+	checks, err := opts.checks(root)
+	if err != nil || checks == nil {
+		return res // PreCommit already warns about a missing state file
+	}
+	var due []model.Audit
+	files, err := changedFiles(ctx, root, c)
+	if err != nil {
+		res.warn("dependency audit skipped: %v", err)
+		return res
+	}
+	for _, a := range checks.Audits {
+		if touches(files, a.Files) {
+			due = append(due, a)
+		}
+	}
+	timeout := opts.Timeout
+	if timeout <= 0 {
+		timeout = DefaultTimeout
+	}
+	for _, a := range due {
+		cmd := strings.Join(a.Argv, " ")
+		r := run(ctx, root, a.Argv, timeout)
+		switch {
+		case r.NotFound:
+			res.warn("dependency audit skipped: %s is not installed (`%s`)", a.Argv[0], cmd)
+			continue
+		case r.TimedOut || r.Err != nil:
+			res.warn("dependency audit `%s` did not finish; commit allowed", cmd)
+			continue
+		}
+		vulns, ok := auditFindings(a.Format, r)
+		if !ok {
+			res.warn("dependency audit `%s` failed (exit %d); commit allowed:\n%s", cmd, r.ExitCode, indent(lastLines(r.Output, 10)))
+			continue
+		}
+		if vulns != "" {
+			res.block(fmt.Sprintf("SeniorKit blocked this commit: `%s` found vulnerable dependencies.\n%s\n"+
+				"Upgrade the affected packages to a fixed version, run the audit again, then commit.", cmd, indent(vulns)))
+		}
+	}
+	return res
+}
+
+// auditFindings interprets an audit run. ok is false when the tool failed
+// rather than reported; vulns is empty when nothing high or critical was found.
+func auditFindings(format string, r runResult) (vulns string, ok bool) {
+	switch format {
+	case "govulncheck":
+		switch r.ExitCode {
+		case 0:
+			return "", true
+		case 3: // govulncheck: vulnerabilities found
+			return lastLines(r.Output, 40), true
+		}
+		return "", false
+	case "npm-audit":
+		var doc struct {
+			Metadata struct {
+				Vulnerabilities map[string]int `json:"vulnerabilities"`
+			} `json:"metadata"`
+		}
+		if err := json.Unmarshal([]byte(jsonPart(r.Output)), &doc); err != nil || doc.Metadata.Vulnerabilities == nil {
+			return "", false
+		}
+		v := doc.Metadata.Vulnerabilities
+		if v["high"]+v["critical"] == 0 {
+			return "", true
+		}
+		return fmt.Sprintf("%d critical, %d high (run the audit without --json for details)", v["critical"], v["high"]), true
+	}
+	return "", false
+}
+
+// jsonPart trims anything a package manager printed around its JSON output.
+func jsonPart(s string) string {
+	start, end := strings.IndexByte(s, '{'), strings.LastIndexByte(s, '}')
+	if start < 0 || end < start {
+		return ""
+	}
+	return s[start : end+1]
+}
+
+// GitPreCommit is the git hook: secrets in the staged changes, then the
+// verify commands, then the dependency audits.
+func GitPreCommit(ctx context.Context, root string, opts Options) Result {
+	res := ScanStaged(ctx, root)
+	if res.Blocked {
+		return res // report the secret before spending minutes on tests
+	}
+	res.merge(verify(ctx, root, opts))
+	res.merge(depAudit(ctx, root, Commit{}, opts))
+	return res
+}
+
+func indent(s string) string {
+	if s == "" {
+		return ""
+	}
+	return "    " + strings.ReplaceAll(s, "\n", "\n    ")
+}
