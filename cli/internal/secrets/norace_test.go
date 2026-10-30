@@ -2,4 +2,4 @@
 
 package secrets
 
-const raceFactor = 1
+const raceEnabled = false

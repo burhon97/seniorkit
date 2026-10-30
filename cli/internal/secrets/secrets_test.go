@@ -181,8 +181,8 @@ func TestCleanFixturesHaveNoFindings(t *testing.T) {
 }
 
 func TestScanSpeed(t *testing.T) {
-	if testing.Short() {
-		t.Skip("timing test")
+	if testing.Short() || raceEnabled {
+		t.Skip("timing test: run without -short and -race")
 	}
 	// A typical 150-line source file where one line in ten mentions a
 	// keyword (token, key, password) and so reaches the regexes.
@@ -200,7 +200,7 @@ func TestScanSpeed(t *testing.T) {
 	for i := range 1000 {
 		s.ScanFile(fmt.Sprintf("src/f%d.ts", i), file)
 	}
-	if d := time.Since(start); d > 200*time.Millisecond*raceFactor {
+	if d := time.Since(start); d > 200*time.Millisecond {
 		t.Fatalf("1000 files took %s, want < 200ms", d)
 	}
 }
