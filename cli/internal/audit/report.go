@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/burhon97/senior-kit/cli/internal/detect"
+	"github.com/burhon97/senior-kit/cli/internal/scan"
 )
 
 // ReportSchemaVersion is the audit-report schema (schemas/audit-report.v1.json).
@@ -28,6 +29,14 @@ type Report struct {
 	Suppressed    []Suppressed     `json:"suppressed"`
 	Checks        []CheckInfo      `json:"checks"`
 	Errors        []string         `json:"errors"`
+
+	// Baseline counts findings against an applied baseline (Baseline.Apply).
+	Baseline *BaselineSummary `json:"-"`
+	// Index is the scanned project, for writers that need to know which
+	// files exist (SARIF anchors). Nil for a decoded report.
+	Index *scan.FileIndex `json:"-"`
+	// rules are the checks that ran, by id, for writers that need the fix.
+	rules map[string]Meta
 }
 
 // CheckInfo describes a check that ran.
@@ -53,6 +62,7 @@ func NewReport(toolVersion, generatedAt string, det *detect.Result, res *Result,
 		Suppressed:    nonNilSlice(suppressed),
 		Checks:        []CheckInfo{},
 		Errors:        []string{},
+		rules:         map[string]Meta{},
 	}
 	if r.Facets == nil {
 		r.Facets = detect.Facets{}
@@ -65,6 +75,7 @@ func NewReport(toolVersion, generatedAt string, det *detect.Result, res *Result,
 	}
 	for _, m := range res.Ran {
 		r.Checks = append(r.Checks, CheckInfo{ID: m.ID, Category: m.Category, Severity: m.Severity, Title: m.Title, Experimental: m.Experimental})
+		r.rules[m.ID] = m
 	}
 	for _, e := range res.Errors {
 		r.Errors = append(r.Errors, e.Error())
@@ -131,7 +142,7 @@ func (r *Report) WriteText(w io.Writer) {
 
 	fmt.Fprintln(w, "\nFix these first:")
 	for i, f := range r.Top(5) {
-		fmt.Fprintf(w, "  %d. [%s] %s%s\n     %s\n", i+1, f.Severity, f.Message, location(f), f.Fix)
+		fmt.Fprintf(w, "  %d. [%s] %s%s\n     %s\n", i+1, f.Severity, f.Message, textLocation(f), f.Fix)
 	}
 
 	for _, s := range Severities {
@@ -150,7 +161,10 @@ func (r *Report) WriteText(w io.Writer) {
 			if f.Experimental {
 				exp = " (experimental, not scored)"
 			}
-			fmt.Fprintf(w, "  %-34s %s%s%s\n", f.CheckID, f.Message, location(f), exp)
+			if f.BaselineState == BaselineUnchanged {
+				exp += " (in baseline)"
+			}
+			fmt.Fprintf(w, "  %-34s %s%s%s\n", f.CheckID, f.Message, textLocation(f), exp)
 		}
 	}
 	r.writeFooter(w)
@@ -158,6 +172,9 @@ func (r *Report) WriteText(w io.Writer) {
 
 func (r *Report) writeFooter(w io.Writer) {
 	fmt.Fprintf(w, "\n%d finding(s), %d suppressed, %d check(s) run.\n", len(r.Findings), len(r.Suppressed), len(r.Checks))
+	if b := r.Baseline; b != nil {
+		fmt.Fprintf(w, "Against the baseline: %d new, %d already there, %d fixed.\n", b.New, b.Existing, b.Fixed)
+	}
 	for _, e := range r.Errors {
 		fmt.Fprintf(w, "warning: check failed to run: %s\n", e)
 	}
@@ -168,8 +185,16 @@ func location(f Finding) string {
 	case f.File == "":
 		return ""
 	case f.Line == 0:
-		return " (" + f.File + ")"
+		return f.File
 	default:
-		return fmt.Sprintf(" (%s:%d)", f.File, f.Line)
+		return fmt.Sprintf("%s:%d", f.File, f.Line)
 	}
+}
+
+// textLocation is location in parentheses, or "".
+func textLocation(f Finding) string {
+	if loc := location(f); loc != "" {
+		return " (" + loc + ")"
+	}
+	return ""
 }

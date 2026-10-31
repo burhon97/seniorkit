@@ -11,16 +11,24 @@ Score the project's AI setup, security, and quality, with fixes
 Runs every check that applies to the detected stack and prints a 0-100 score per category
 (security, AI setup, quality), the findings to fix first, and every finding by severity.
 Nothing leaves your machine. The JSON report (schemas/audit-report.v1.json) holds file paths,
-line numbers, and fixed messages only, never source code.
+line numbers, and fixed messages only, never source code. --format sarif writes SARIF 2.1.0
+for code scanning, and --format markdown a short summary for a CI job or pull request.
 
 Suppress a finding with an entry (check, path, reason, optional expires) in
 .seniorkit/audit-ignore.yaml, or a "seniorkit-ignore <check-id>: <reason>" comment on or
 above the line.
 
+To adopt SeniorKit on a codebase that already has findings, record them once with
+--write-baseline FILE and commit the file. Later runs with --baseline FILE --fail-on-new medium
+fail only on findings the baseline does not have. Findings are matched by a fingerprint of the
+check, file, and flagged line, so moving code does not make old findings new. The baseline
+holds check ids and fingerprints only.
+
 Uploading is opt-in: --upload sends the report (never code) to the SeniorKit API after showing
 exactly what it contains and asking you, or with --yes. --print-payload prints the JSON instead.
 
-Exit codes: 0 done, 1 error, 3 upload not confirmed, 4 score below --fail-under.
+Exit codes: 0 done, 1 error, 3 upload not confirmed, 4 a CI gate failed (score below
+--fail-under, or a new finding at or above --fail-on-new).
 
 ```text
 seniorkit audit [flags]
@@ -29,15 +37,21 @@ seniorkit audit [flags]
 Flags:
 
 ```text
-  -C, --dir string            project root (default ".")
-      --fail-under int        exit 4 when the overall score is below this (for CI)
-      --format string         output format: text or json (default "text")
-      --print-payload         print the exact upload payload as JSON and send nothing
-      --project-name string   project name shown in the dashboard (default: the directory name)
-      --redact-paths          replace file paths in the upload with hashes
-      --upload                upload the report (metadata only) after confirmation (run
-                              seniorkit login first)
-  -y, --yes                   with --upload: do not ask for confirmation
+      --baseline string         mark findings recorded in this baseline file as existing
+  -C, --dir string              project root (default ".")
+      --fail-on-new string      exit 4 when a finding at or above this severity (critical,
+                                high, medium, low) is not in the baseline
+      --fail-under int          exit 4 when the overall score is below this (for CI)
+      --format string           output format: text, json, sarif, or markdown (default "text")
+  -o, --output string           write the report to this file instead of stdout
+      --print-payload           print the exact upload payload as JSON and send nothing
+      --project-name string     project name shown in the dashboard (default: the directory name)
+      --redact-paths            replace file paths in the upload with hashes
+      --upload                  upload the report (metadata only) after confirmation (run
+                                seniorkit login first)
+      --write-baseline string   record the current findings in this file, to commit as the
+                                accepted state
+  -y, --yes                     with --upload: do not ask for confirmation
 ```
 
 ## `seniorkit doctor`

@@ -137,6 +137,8 @@ func TestCoreChecks(t *testing.T) {
 		{"cors list", "security.cors-wildcard-credentials", map[string]string{"s.ts": "cors({ origin: allowed, credentials: true })\n"}, 0},
 		{"jwt literal", "security.weak-jwt", map[string]string{"a.ts": "jwt.sign(p, 'x')\n"}, 1},
 		{"jwt env", "security.weak-jwt", map[string]string{"a.ts": "jwt.sign(p, process.env.KEY!, { algorithm: 'HS256' })\n"}, 0},
+		{"cursorrules", "ai.legacy-cursorrules", map[string]string{".cursorrules": "Use TS.\n"}, 1},
+		{"cursor rules dir", "ai.legacy-cursorrules", map[string]string{".cursor/rules/ts.mdc": "Use TS.\n", "AGENTS.md": "x"}, 0},
 		{"no claude.md", "ai.missing-claude-md", map[string]string{"a.ts": ""}, 1},
 		{"bloated", "ai.bloated-config", map[string]string{"CLAUDE.md": string(make([]byte, 0)) + repeat("- rule\n", 201)}, 1},
 		{"no hooks", "ai.no-hooks", map[string]string{".claude/settings.json": `{"permissions": {}}`}, 1},

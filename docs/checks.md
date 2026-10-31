@@ -36,6 +36,7 @@ Confidence below 1 marks a heuristic check; see [scoring.md](scoring.md) for how
 | Check | Severity | Confidence | Pack | Finding | Fix |
 |---|---|---|---|---|---|
 | `ai.bloated-config` | medium | 1.0 | core | AI config file is longer than 200 lines | Keep CLAUDE.md and AGENTS.md short and specific; move reference material into skills or docs the agent can open on demand. |
+| `ai.legacy-cursorrules` | low | 1.0 | core | Deprecated .cursorrules file | Move its rules into AGENTS.md, which Cursor, Codex, and Claude Code users share, or into .cursor/rules/; then delete .cursorrules. |
 | `ai.missing-agents-md` | low | 1.0 | core | No AGENTS.md: Codex and other agents have no project rules | Run `seniorkit init` to generate AGENTS.md from the same rules. |
 | `ai.missing-claude-md` | high | 1.0 | core | No CLAUDE.md: Claude Code has no project rules | Run `seniorkit init` to generate a stack-specific CLAUDE.md. |
 | `ai.no-hooks` | high | 1.0 | core | No Claude Code hooks enforce the rules | Run `seniorkit init` to add hooks that block secrets and failing checks before a commit. |

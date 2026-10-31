@@ -1,0 +1,1029 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "SeniorKit",
+          "version": "test",
+          "informationUri": "https://github.com/burhon97/senior-kit",
+          "rules": [
+            {
+              "id": "ai.bloated-config",
+              "shortDescription": {
+                "text": "AI config file is longer than 200 lines"
+              },
+              "help": {
+                "text": "Keep CLAUDE.md and AGENTS.md short and specific; move reference material into skills or docs the agent can open on demand."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "precision": "high",
+                "tags": [
+                  "ai_setup"
+                ]
+              }
+            },
+            {
+              "id": "ai.legacy-cursorrules",
+              "shortDescription": {
+                "text": "Deprecated .cursorrules file"
+              },
+              "help": {
+                "text": "Move its rules into AGENTS.md, which Cursor, Codex, and Claude Code users share, or into .cursor/rules/; then delete .cursorrules."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "precision": "high",
+                "tags": [
+                  "ai_setup"
+                ]
+              }
+            },
+            {
+              "id": "ai.missing-agents-md",
+              "shortDescription": {
+                "text": "No AGENTS.md: Codex and other agents have no project rules"
+              },
+              "help": {
+                "text": "Run `seniorkit init` to generate AGENTS.md from the same rules."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "precision": "high",
+                "tags": [
+                  "ai_setup"
+                ]
+              }
+            },
+            {
+              "id": "ai.missing-claude-md",
+              "shortDescription": {
+                "text": "No CLAUDE.md: Claude Code has no project rules"
+              },
+              "help": {
+                "text": "Run `seniorkit init` to generate a stack-specific CLAUDE.md."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "precision": "high",
+                "tags": [
+                  "ai_setup"
+                ]
+              }
+            },
+            {
+              "id": "ai.no-hooks",
+              "shortDescription": {
+                "text": "No Claude Code hooks enforce the rules"
+              },
+              "help": {
+                "text": "Run `seniorkit init` to add hooks that block secrets and failing checks before a commit."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "precision": "high",
+                "tags": [
+                  "ai_setup"
+                ]
+              }
+            },
+            {
+              "id": "go.deprecated-jwt",
+              "shortDescription": {
+                "text": "Unmaintained JWT library with known vulnerabilities"
+              },
+              "help": {
+                "text": "Switch to github.com/golang-jwt/jwt/v5 and pin the accepted signing methods when parsing."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "precision": "high",
+                "security-severity": "8.0",
+                "tags": [
+                  "security"
+                ]
+              }
+            },
+            {
+              "id": "go.insecure-skip-verify",
+              "shortDescription": {
+                "text": "TLS certificate verification is disabled"
+              },
+              "help": {
+                "text": "Remove InsecureSkipVerify; for a private CA, add its certificate to tls.Config.RootCAs."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "precision": "high",
+                "security-severity": "8.0",
+                "tags": [
+                  "security"
+                ]
+              }
+            },
+            {
+              "id": "go.no-linter",
+              "shortDescription": {
+                "text": "No golangci-lint configuration"
+              },
+              "help": {
+                "text": "Add a .golangci.yml with gosec, errcheck, and staticcheck enabled, and run it in CI."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "precision": "high",
+                "tags": [
+                  "quality"
+                ]
+              }
+            },
+            {
+              "id": "go.server-no-timeouts",
+              "shortDescription": {
+                "text": "HTTP server without timeouts"
+              },
+              "help": {
+                "text": "Use an http.Server with ReadHeaderTimeout, ReadTimeout, WriteTimeout, and IdleTimeout instead of http.ListenAndServe."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "precision": "high",
+                "security-severity": "5.5",
+                "tags": [
+                  "security"
+                ]
+              }
+            },
+            {
+              "id": "go.shell-exec",
+              "shortDescription": {
+                "text": "Shell command built from a variable"
+              },
+              "help": {
+                "text": "Call the program directly with exec.Command(name, args...) and validate the arguments; never pass input to `sh -c`."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "precision": "high",
+                "security-severity": "8.0",
+                "tags": [
+                  "security"
+                ]
+              }
+            },
+            {
+              "id": "go.sql-string-build",
+              "shortDescription": {
+                "text": "SQL built with fmt.Sprintf or string concatenation"
+              },
+              "help": {
+                "text": "Pass values as query parameters ($1, ?) instead; for identifiers, choose from a fixed allowlist."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "precision": "high",
+                "security-severity": "8.0",
+                "tags": [
+                  "security"
+                ]
+              }
+            },
+            {
+              "id": "go.unchecked-rows-err",
+              "shortDescription": {
+                "text": "rows.Err() not checked after iterating query results"
+              },
+              "help": {
+                "text": "Check rows.Err() after the loop; an iteration error otherwise looks like an empty result."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "precision": "medium",
+                "tags": [
+                  "quality"
+                ]
+              }
+            },
+            {
+              "id": "go.weak-rand-token",
+              "shortDescription": {
+                "text": "math/rand used to generate a token or secret"
+              },
+              "help": {
+                "text": "Use crypto/rand (rand.Read or rand.Text) for tokens, keys, salts, and session ids."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "precision": "medium",
+                "security-severity": "5.5",
+                "tags": [
+                  "security"
+                ]
+              }
+            },
+            {
+              "id": "quality.low-test-ratio",
+              "shortDescription": {
+                "text": "Few test files for the amount of code"
+              },
+              "help": {
+                "text": "Add tests alongside the untested packages or modules; aim for at least one test file per ten source files."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "precision": "high",
+                "tags": [
+                  "quality"
+                ]
+              }
+            },
+            {
+              "id": "quality.no-ci",
+              "shortDescription": {
+                "text": "No CI workflow runs the checks"
+              },
+              "help": {
+                "text": "Add a CI workflow that runs lint, typecheck, tests, and a dependency audit on every pull request."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "precision": "high",
+                "tags": [
+                  "quality"
+                ]
+              }
+            },
+            {
+              "id": "quality.no-tests",
+              "shortDescription": {
+                "text": "No automated tests"
+              },
+              "help": {
+                "text": "Add tests for the main behaviors, starting with input validation and authorization paths."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "precision": "high",
+                "tags": [
+                  "quality"
+                ]
+              }
+            },
+            {
+              "id": "security.cors-wildcard-credentials",
+              "shortDescription": {
+                "text": "CORS allows any origin together with credentials"
+              },
+              "help": {
+                "text": "Allow an explicit list of origins from configuration; never combine `*` (or a reflected origin) with credentials."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "precision": "medium",
+                "security-severity": "8.0",
+                "tags": [
+                  "security"
+                ]
+              }
+            },
+            {
+              "id": "security.env-file-committed",
+              "shortDescription": {
+                "text": "Local env file is not ignored by git"
+              },
+              "help": {
+                "text": "Add `.env*` (with `!.env.example`) to .gitignore, remove the file from git history, and rotate its secrets."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "precision": "high",
+                "security-severity": "8.0",
+                "tags": [
+                  "security"
+                ]
+              }
+            },
+            {
+              "id": "security.hardcoded-secret",
+              "shortDescription": {
+                "text": "Hardcoded secret"
+              },
+              "help": {
+                "text": "Move the value to an environment variable, add the name to .env.example, and rotate the exposed credential."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "precision": "high",
+                "security-severity": "8.0",
+                "tags": [
+                  "security"
+                ]
+              }
+            },
+            {
+              "id": "security.missing-env-example",
+              "shortDescription": {
+                "text": "Code reads environment variables but there is no .env.example"
+              },
+              "help": {
+                "text": "Commit a .env.example that lists every variable with a placeholder value, never a real one."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "precision": "high",
+                "security-severity": "3.0",
+                "tags": [
+                  "security"
+                ]
+              }
+            },
+            {
+              "id": "security.missing-lockfile",
+              "shortDescription": {
+                "text": "Dependencies are not locked"
+              },
+              "help": {
+                "text": "Commit the lockfile (package-lock.json, pnpm-lock.yaml, yarn.lock, or go.sum) so every install gets the audited versions."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "precision": "high",
+                "security-severity": "5.5",
+                "tags": [
+                  "security"
+                ]
+              }
+            },
+            {
+              "id": "security.weak-jwt",
+              "shortDescription": {
+                "text": "JWT signed or verified with a literal secret or the `none` algorithm"
+              },
+              "help": {
+                "text": "Load a long random signing key from the environment and pin the accepted algorithms (e.g. HS256 only)."
+              },
+              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "precision": "high",
+                "security-severity": "8.0",
+                "tags": [
+                  "security"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "ai.missing-claude-md",
+          "ruleIndex": 3,
+          "level": "error",
+          "message": {
+            "text": "No CLAUDE.md: Claude Code has no project rules (applies to the repository)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "go.mod",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "2e5af26e709a9e6c237bb89e2a2d0cd3"
+          },
+          "properties": {
+            "confidence": 1,
+            "projectLevel": true
+          }
+        },
+        {
+          "ruleId": "ai.no-hooks",
+          "ruleIndex": 4,
+          "level": "error",
+          "message": {
+            "text": "No Claude Code hooks enforce the rules (applies to the repository)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "go.mod",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "a204e780a8ed7fbd93e7b3b3f927a28b"
+          },
+          "properties": {
+            "confidence": 1,
+            "projectLevel": true
+          }
+        },
+        {
+          "ruleId": "go.deprecated-jwt",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Unmaintained JWT library with known vulnerabilities: github.com/dgrijalva/jwt-go"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "go.mod",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "1c7eb998c49599cb163cbb04f1747732"
+          },
+          "properties": {
+            "confidence": 1
+          }
+        },
+        {
+          "ruleId": "go.insecure-skip-verify",
+          "ruleIndex": 6,
+          "level": "error",
+          "message": {
+            "text": "TLS certificate verification is disabled"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "internal/admin/admin.go",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 17
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "da3d9f49936968a943d7fff709aea23e"
+          },
+          "properties": {
+            "confidence": 1
+          }
+        },
+        {
+          "ruleId": "go.shell-exec",
+          "ruleIndex": 9,
+          "level": "error",
+          "message": {
+            "text": "Shell command built from a variable"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "internal/admin/admin.go",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 12
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "c040be584aa724b8335282111987e31b"
+          },
+          "properties": {
+            "confidence": 0.9
+          }
+        },
+        {
+          "ruleId": "go.sql-string-build",
+          "ruleIndex": 10,
+          "level": "error",
+          "message": {
+            "text": "SQL built with fmt.Sprintf or string concatenation"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "internal/store/store.go",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 21
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "a07e5c1783ec49d8f51b65fee4355fdc"
+          },
+          "properties": {
+            "confidence": 0.9
+          }
+        },
+        {
+          "ruleId": "go.sql-string-build",
+          "ruleIndex": 10,
+          "level": "error",
+          "message": {
+            "text": "SQL built with fmt.Sprintf or string concatenation"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "internal/store/store.go",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 39
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "a6b8ef8abd7b73e2ae309a7a2d1ea208"
+          },
+          "properties": {
+            "confidence": 0.9
+          }
+        },
+        {
+          "ruleId": "security.cors-wildcard-credentials",
+          "ruleIndex": 16,
+          "level": "error",
+          "message": {
+            "text": "CORS allows any origin together with credentials"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "cmd/api/main.go",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 33
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "04f6ad76bd2c625a756cfb4a66ffa5da"
+          },
+          "properties": {
+            "confidence": 0.8
+          }
+        },
+        {
+          "ruleId": "security.env-file-committed",
+          "ruleIndex": 17,
+          "level": "error",
+          "message": {
+            "text": "Local env file is not ignored by git"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".env",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "70aa1e5f6d6240f057d842002f2af286"
+          },
+          "properties": {
+            "confidence": 1
+          }
+        },
+        {
+          "ruleId": "security.hardcoded-secret",
+          "ruleIndex": 18,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret: connection string with a password"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "cmd/api/main.go",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 19
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "9d01915d36840de4fd4f9095bb77d1c1"
+          },
+          "properties": {
+            "confidence": 0.6
+          }
+        },
+        {
+          "ruleId": "security.hardcoded-secret",
+          "ruleIndex": 18,
+          "level": "error",
+          "message": {
+            "text": "Hardcoded secret: hardcoded secret assigned to a variable"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "internal/auth/auth.go",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 11
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "bfaf36053ca046506cf10d3e966f9086"
+          },
+          "properties": {
+            "confidence": 0.6
+          }
+        },
+        {
+          "ruleId": "security.weak-jwt",
+          "ruleIndex": 21,
+          "level": "error",
+          "message": {
+            "text": "JWT signed or verified with a literal secret or the `none` algorithm"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "internal/auth/auth.go",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 21
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "a00e39f9720c7619d7010bd66846e55d"
+          },
+          "properties": {
+            "confidence": 0.9
+          }
+        },
+        {
+          "ruleId": "go.server-no-timeouts",
+          "ruleIndex": 8,
+          "level": "warning",
+          "message": {
+            "text": "HTTP server without timeouts"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "cmd/api/main.go",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 28
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "0fb254f05963629abfcc9e553dfb5557"
+          },
+          "properties": {
+            "confidence": 1
+          }
+        },
+        {
+          "ruleId": "go.weak-rand-token",
+          "ruleIndex": 12,
+          "level": "warning",
+          "message": {
+            "text": "math/rand used to generate a token or secret"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "internal/auth/auth.go",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 15
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "1f596628ba23afa600222540c8fdca5d"
+          },
+          "properties": {
+            "confidence": 0.7
+          }
+        },
+        {
+          "ruleId": "quality.no-tests",
+          "ruleIndex": 15,
+          "level": "warning",
+          "message": {
+            "text": "No automated tests (applies to the repository)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "go.mod",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "9663fa9f9f747821492b1c1ffecc14dc"
+          },
+          "properties": {
+            "confidence": 1,
+            "projectLevel": true
+          }
+        },
+        {
+          "ruleId": "security.missing-lockfile",
+          "ruleIndex": 20,
+          "level": "warning",
+          "message": {
+            "text": "Dependencies are not locked (applies to the repository)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "go.mod",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "962c2b8708b2dc10d4a64add73fe80aa"
+          },
+          "properties": {
+            "confidence": 1,
+            "projectLevel": true
+          }
+        },
+        {
+          "ruleId": "ai.missing-agents-md",
+          "ruleIndex": 2,
+          "level": "note",
+          "message": {
+            "text": "No AGENTS.md: Codex and other agents have no project rules (applies to the repository)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "go.mod",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "fedbc43921d09d3f0b26390349475e22"
+          },
+          "properties": {
+            "confidence": 1,
+            "projectLevel": true
+          }
+        },
+        {
+          "ruleId": "go.no-linter",
+          "ruleIndex": 7,
+          "level": "note",
+          "message": {
+            "text": "No golangci-lint configuration (applies to the repository)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "go.mod",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "dd69cac25f13856a3cbbab1a3cb1777e"
+          },
+          "properties": {
+            "confidence": 1,
+            "projectLevel": true
+          }
+        },
+        {
+          "ruleId": "go.unchecked-rows-err",
+          "ruleIndex": 11,
+          "level": "note",
+          "message": {
+            "text": "rows.Err() not checked after iterating query results"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "internal/store/store.go",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 28
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "5db86d5f388a3c38f62924199ba4a54a"
+          },
+          "properties": {
+            "confidence": 0.8
+          }
+        },
+        {
+          "ruleId": "quality.no-ci",
+          "ruleIndex": 14,
+          "level": "note",
+          "message": {
+            "text": "No CI workflow runs the checks (applies to the repository)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "go.mod",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "9e8f3e6243abfff0a5733053806acc8f"
+          },
+          "properties": {
+            "confidence": 1,
+            "projectLevel": true
+          }
+        },
+        {
+          "ruleId": "security.missing-env-example",
+          "ruleIndex": 19,
+          "level": "note",
+          "message": {
+            "text": "Code reads environment variables but there is no .env.example (applies to the repository)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "go.mod",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "seniorkit/v1": "93f5141ca70cc5f22dd1df503277b720"
+          },
+          "properties": {
+            "confidence": 1,
+            "projectLevel": true
+          }
+        }
+      ]
+    }
+  ]
+}

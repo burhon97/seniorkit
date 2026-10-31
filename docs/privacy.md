@@ -26,6 +26,9 @@ plus a project id and name:
 - **Secret values**: a hardcoded-secret finding names the kind of secret and its location only, not
   even a redacted prefix.
 - Absolute paths, your username, hostname, git remote, or environment variables.
+- **Finding fingerprints** and baseline states. A fingerprint hashes the flagged line, so it
+  stays in your local reports, SARIF, and baseline files and is removed from uploads
+  ([ci.md](ci.md#baselines-adopt-without-fixing-everything-first)).
 
 These limits are enforced twice: the CLI validates the payload against the schema before sending,
 and the server rejects any field the schema does not list (`422`), any absolute or `..` path, and

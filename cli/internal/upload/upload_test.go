@@ -35,9 +35,14 @@ func sample() *audit.Report {
 
 func TestBuildAndRedact(t *testing.T) {
 	rep := sample()
+	rep.Findings[0].Fingerprint = strings.Repeat("a", 32)
+	rep.Findings[0].BaselineState = audit.BaselineNew
 	p, data, err := Build("6f1c2c4e-8c47-4f3f-9a2e-1d2b3c4d5e6f", "my-api", rep, Options{})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if bytes.Contains(data, []byte("fingerprint")) || bytes.Contains(data, []byte("baselineState")) || rep.Findings[0].Fingerprint == "" {
+		t.Fatalf("fingerprints must stay local (and the caller's report intact): %s", data)
 	}
 	if p.Report.Findings[0].File != "internal/admin/admin.go" || !bytes.Contains(data, []byte(`"projectName":"my-api"`)) {
 		t.Fatalf("payload %s", data)

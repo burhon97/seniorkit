@@ -106,7 +106,10 @@ func Audit(ctx context.Context, root string, opts Options) (*audit.Report, error
 	}
 	t := now()
 	kept, suppressed := sup.Apply(res.Findings, idx, t)
-	return audit.NewReport(opts.ToolVersion, t.UTC().Format(time.RFC3339), det, res, kept, suppressed), nil
+	audit.Fingerprint(kept, idx)
+	rep := audit.NewReport(opts.ToolVersion, t.UTC().Format(time.RFC3339), det, res, kept, suppressed)
+	rep.Index = idx
+	return rep, nil
 }
 
 // ChecksDoc renders docs/checks.md from the registry, so the catalog cannot

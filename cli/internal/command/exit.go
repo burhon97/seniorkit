@@ -9,7 +9,7 @@ const (
 	ExitBlock   = 2 // a hook blocked the action (the code Claude Code expects)
 	ExitPending = 3 // changes planned but not written (non-interactive without --yes)
 
-	ExitBelowThreshold = 4 // audit score below --fail-under
+	ExitBelowThreshold = 4 // an audit CI gate failed (--fail-under, --fail-on-new)
 )
 
 // ExitError carries a process exit code out of a command. Err may be nil

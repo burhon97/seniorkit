@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/santhosh-tekuri/jsonschema/v6"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -36,6 +37,8 @@ const (
 	largeRepoFiles  = 5000            // SC11
 	largeRepoSource = "go-api-clean"  // SC11 base project
 	exitNeedsYes    = 3               // SC8
+	exitGateFailed  = 4               // SC15
+	baselineSource  = "go-api-vuln"   // SC15 base project
 	propertyTest    = "TestPropertyUserTextPreserved"
 )
 
@@ -44,6 +47,7 @@ var (
 	fixtures = flag.String("fixtures", "testdata/fixtures", "fixture directory")
 	cliDir   = flag.String("cli", "cli", "CLI module directory (for the SC7 property test)")
 	timing   = flag.Bool("timing", true, "check SC11 timings (disable on slow shared runners)")
+	sarif    = flag.String("sarif-schema", "internal/audit/testdata/sarif-schema-2.1.0.json", "SARIF 2.1.0 JSON schema (SC14)")
 )
 
 type expected struct {
@@ -107,10 +111,16 @@ func main() {
 		{"SC7", "user content outside managed blocks is preserved"},
 		{"SC8", "no writes without consent"},
 		{"SC11", "speed and binary budgets"},
+		{"SC14", "SARIF output validates against the 2.1.0 schema, without code"},
+		{"SC15", "baselines gate only new findings, and survive moved lines"},
 	} {
 		sc[c[0]] = &result{id: c[0], title: c[1]}
 	}
 
+	sarifSchema, err := compileSARIF(*sarif)
+	if err != nil {
+		fatal(err)
+	}
 	issueTypes := map[string]bool{}
 	for _, name := range names {
 		exp, err := readExpected(name)
@@ -125,6 +135,7 @@ func main() {
 		vuln := strings.HasSuffix(name, "-vuln")
 
 		checkFacets(sc["SC1"], name, dir, exp)
+		checkSARIF(sc["SC14"], sarifSchema, name, dir)
 		if vuln {
 			rep, err := audit(dir)
 			if err != nil {
@@ -181,9 +192,10 @@ func main() {
 	}
 	checkProperty(sc["SC7"])
 	checkPerformance(sc["SC11"], work)
+	checkBaseline(sc["SC15"], work)
 
 	failed := 0
-	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7", "SC8", "SC11"} {
+	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7", "SC8", "SC11", "SC14", "SC15"} {
 		r := sc[id]
 		status := "PASS"
 		if len(r.fails) > 0 {
@@ -199,7 +211,7 @@ func main() {
 			fmt.Printf("        - %s\n", f)
 		}
 	}
-	fmt.Printf("\n%d fixtures; SC9, SC10, SC12, and SC13 are checked elsewhere (manual, API tests, coverage gates).\n", len(names))
+	fmt.Printf("\n%d fixtures; SC9, SC10, SC12, SC13, SC16, and SC14's code-scanning part are checked elsewhere (manual, API tests, coverage gates, the Action's tests).\n", len(names))
 	if failed > 0 {
 		fmt.Printf("%d criteria failed.\n", failed)
 		os.Exit(1)
@@ -312,6 +324,82 @@ func checkPerformance(r *result, work string) {
 	} else if !strings.Contains(string(out), "CGO_ENABLED=0") {
 		r.failf("binary was not built with CGO_ENABLED=0 (%s/%s)", runtime.GOOS, runtime.GOARCH)
 	}
+}
+
+func compileSARIF(path string) (*jsonschema.Schema, error) {
+	data, err := os.ReadFile(path) //nolint:gosec // G304: a flag naming the vendored schema
+	if err != nil {
+		return nil, err
+	}
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	c := jsonschema.NewCompiler()
+	if err := c.AddResource("sarif.json", doc); err != nil {
+		return nil, err
+	}
+	return c.Compile("sarif.json")
+}
+
+// checkSARIF is SC14's automated part.
+func checkSARIF(r *result, schema *jsonschema.Schema, name, dir string) {
+	out := run(dir, "audit", "--format", "sarif")
+	if out.code != 0 {
+		r.failf("%s: audit --format sarif exited %d: %s", name, out.code, out.stderr)
+		return
+	}
+	inst, err := jsonschema.UnmarshalJSON(strings.NewReader(out.stdout))
+	if err != nil {
+		r.failf("%s: SARIF is not JSON: %v", name, err)
+		return
+	}
+	if err := schema.Validate(inst); err != nil {
+		r.failf("%s: SARIF violates the schema: %v", name, err)
+	}
+	for _, banned := range []string{`"snippet"`, `"contextRegion"`} {
+		if strings.Contains(out.stdout, banned) {
+			r.failf("%s: SARIF contains %s", name, banned)
+		}
+	}
+}
+
+// checkBaseline is SC15: a baseline written from a fixture passes on the
+// same code and after lines are inserted above its findings, and a new
+// planted issue fails the gate.
+func checkBaseline(r *result, work string) {
+	dir := filepath.Join(work, "baseline")
+	if err := copyDir(filepath.Join(*fixtures, baselineSource), dir); err != nil {
+		fatal(err)
+	}
+	base := filepath.Join(work, "baseline.json")
+	gate := func(step string, want int) {
+		if out := run(dir, "audit", "--baseline", base, "--fail-on-new", "low"); out.code != want {
+			r.failf("%s: exit %d, want %d: %s", step, out.code, want, strings.TrimSpace(out.stderr))
+		}
+	}
+	if out := run(dir, "audit", "--write-baseline", base); out.code != 0 {
+		r.failf("--write-baseline exited %d: %s", out.code, out.stderr)
+		return
+	}
+	gate("unchanged code", 0)
+
+	store := filepath.Join(dir, "internal", "store", "store.go")
+	src, err := os.ReadFile(store) //nolint:gosec // G304: the fixture copy
+	if err != nil {
+		fatal(err)
+	}
+	moved := strings.Replace(string(src), "\nimport", "\n// Moved down.\n\n// Further down.\n\nimport", 1)
+	if err := os.WriteFile(store, []byte(moved), 0o600); err != nil { //nolint:gosec // G703: the fixture copy under the temp dir
+		fatal(err)
+	}
+	gate("lines inserted above findings", 0)
+
+	planted := moved + "\nfunc (s *Store) Count(table string) {\n\t_, _ = s.db.Query(\"SELECT count(*) FROM \" + table)\n}\n"
+	if err := os.WriteFile(store, []byte(planted), 0o600); err != nil { //nolint:gosec // G703: the fixture copy under the temp dir
+		fatal(err)
+	}
+	gate("a planted issue", exitGateFailed)
 }
 
 type output struct {
