@@ -72,13 +72,16 @@ func compile(packID string, pc pack.Check, known map[string]bool) (*audit.Check,
 	case pc.Regex != nil:
 		c.Run, err = regexRun(c, pc.Regex)
 	case pc.AbsentRegex != nil:
-		c.Run, err = absentRegexRun(c, pc.AbsentRegex)
+		var fn func(audit.Scope) ([]audit.Finding, error)
+		if fn, err = absentRegexRun(c, pc.AbsentRegex); err == nil {
+			c.Run = perScope(packID, when, fn)
+		}
 	case len(pc.AbsentFile) > 0:
-		c.Run = absentFileRun(c, pc.AbsentFile)
+		c.Run = perScope(packID, when, absentFileRun(c, pc.AbsentFile))
 	case pc.JSONPath != nil:
-		c.Run = jsonPathRun(c, *pc.JSONPath)
+		c.Run = perScope(packID, when, jsonPathRun(c, *pc.JSONPath))
 	case pc.ManifestDep != nil:
-		c.Run = manifestDepRun(c, *pc.ManifestDep)
+		c.Run = perScope(packID, when, manifestDepRun(c, *pc.ManifestDep))
 	default:
 		err = errors.New("no detector")
 	}
@@ -86,6 +89,29 @@ func compile(packID string, pc pack.Check, known map[string]bool) (*audit.Check,
 }
 
 type runFunc = func(context.Context, *audit.Input) ([]audit.Finding, error)
+
+// perScope runs a package-level check (manifests, config files) in every
+// package the check applies to, so each workspace of a monorepo is checked
+// against its own files, with paths relative to it.
+func perScope(packID string, when model.Expr, fn func(audit.Scope) ([]audit.Finding, error)) runFunc {
+	return func(_ context.Context, in *audit.Input) ([]audit.Finding, error) {
+		var out []audit.Finding
+		for _, s := range in.Scopes() {
+			if !s.HasPack(packID) || !when.Eval(s.Facets) {
+				continue
+			}
+			fs, err := fn(s)
+			if err != nil {
+				return nil, err
+			}
+			for _, f := range fs {
+				f.File = s.Path(f.File)
+				out = append(out, f)
+			}
+		}
+		return out, nil
+	}
+}
 
 func regexRun(c *audit.Check, r *pack.Regex) (runFunc, error) {
 	re, err := regexp.Compile(r.Pattern)
@@ -115,12 +141,12 @@ func regexRun(c *audit.Check, r *pack.Regex) (runFunc, error) {
 	}, nil
 }
 
-func absentRegexRun(c *audit.Check, r *pack.Regex) (runFunc, error) {
+func absentRegexRun(c *audit.Check, r *pack.Regex) (func(audit.Scope) ([]audit.Finding, error), error) {
 	re, err := regexp.Compile(r.Pattern)
 	if err != nil {
 		return nil, fmt.Errorf("absent_regex.pattern: %w", err)
 	}
-	return func(_ context.Context, in *audit.Input) ([]audit.Finding, error) {
+	return func(in audit.Scope) ([]audit.Finding, error) {
 		for _, f := range audit.Files(in.Index, r.Files, nil, true) {
 			if audit.Contains(in.Index, f, re) {
 				return nil, nil
@@ -130,19 +156,22 @@ func absentRegexRun(c *audit.Check, r *pack.Regex) (runFunc, error) {
 	}, nil
 }
 
-func absentFileRun(c *audit.Check, globs []string) runFunc {
-	return func(_ context.Context, in *audit.Input) ([]audit.Finding, error) {
-		for _, f := range in.Index.Files() {
-			if audit.MatchAny(globs, f.Path) {
-				return nil, nil
-			}
+// absentFileRun reports a package with none of the files, which may also
+// sit at the repository root (shared tool config in a monorepo).
+func absentFileRun(c *audit.Check, globs []string) func(audit.Scope) ([]audit.Finding, error) {
+	has := func(idx *scan.FileIndex) bool {
+		return idx != nil && slices.ContainsFunc(idx.Files(), func(f scan.File) bool { return audit.MatchAny(globs, f.Path) })
+	}
+	return func(s audit.Scope) ([]audit.Finding, error) {
+		if has(s.Index) || has(s.Index.Parent()) {
+			return nil, nil
 		}
 		return []audit.Finding{c.Finding("", 0)}, nil
 	}
 }
 
-func jsonPathRun(c *audit.Check, ref pack.JSONRef) runFunc {
-	return func(_ context.Context, in *audit.Input) ([]audit.Finding, error) {
+func jsonPathRun(c *audit.Check, ref pack.JSONRef) func(audit.Scope) ([]audit.Finding, error) {
+	return func(in audit.Scope) ([]audit.Finding, error) {
 		if !in.Index.Has(ref.File) {
 			return nil, nil // no such file: nothing to check
 		}
@@ -169,8 +198,8 @@ func jsonPathRun(c *audit.Check, ref pack.JSONRef) runFunc {
 	}
 }
 
-func manifestDepRun(c *audit.Check, deps pack.Deps) runFunc {
-	return func(_ context.Context, in *audit.Input) ([]audit.Finding, error) {
+func manifestDepRun(c *audit.Check, deps pack.Deps) func(audit.Scope) ([]audit.Finding, error) {
+	return func(in audit.Scope) ([]audit.Finding, error) {
 		var out []audit.Finding
 		if pj := in.Index.Manifests.PackageJSON; pj != nil {
 			for _, name := range deps.NPM {

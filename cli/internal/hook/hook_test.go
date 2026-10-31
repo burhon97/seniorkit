@@ -349,3 +349,60 @@ func writeFile(t *testing.T, root, rel, content string) {
 		t.Fatal(err)
 	}
 }
+
+func TestResolveRunsEachWorkspaceInItsDirectory(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "web/package.json", "{}")
+	writeFile(t, root, "api/go.mod", "module api\n")
+	writeFile(t, root, ".seniorkit/state.json", `{"schemaVersion": 1,
+  "packs": [{"id": "go", "version": "0.1.0"}, {"id": "typescript", "version": "0.1.0"}],
+  "facets": {"language": ["go", "typescript"], "package_manager": ["pnpm"], "script": ["test"]},
+  "workspaces": [
+    {"dir": "api", "packs": ["go"], "facets": {"language": ["go"]}},
+    {"dir": "web", "packs": ["typescript"], "facets": {"language": ["typescript"], "package_manager": ["pnpm"], "script": ["test"]}}
+  ], "files": {}}`)
+	c, err := Resolve(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, v := range c.Verify {
+		got = append(got, v.String())
+	}
+	want := "cd api && go vet ./...|cd api && go test ./...|cd web && npx --no-install tsc --noEmit|cd web && pnpm test"
+	if strings.Join(got, "|") != want {
+		t.Fatalf("verify = %q\nwant %q", strings.Join(got, "|"), want)
+	}
+	var files []string
+	for _, a := range c.Audits {
+		files = append(files, a.Dir+":"+strings.Join(a.Files, ","))
+	}
+	if want := "api:api/go.mod,api/go.sum|web:web/package.json,web/pnpm-lock.yaml"; strings.Join(files, "|") != want {
+		t.Fatalf("audits = %q, want %q", strings.Join(files, "|"), want)
+	}
+}
+
+func TestResolveRejectsWorkspaceOutsideRoot(t *testing.T) {
+	outside := t.TempDir()
+	root := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(root, "link")); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"../x", "/etc", "link", "missing"} {
+		writeFile(t, root, ".seniorkit/state.json", `{"schemaVersion": 1, "packs": [{"id": "go", "version": "0.1.0"}],
+  "facets": {}, "workspaces": [{"dir": "`+dir+`", "packs": ["go"], "facets": {}}], "files": {}}`)
+		if _, err := Resolve(root); err == nil {
+			t.Errorf("workspace %q: Resolve succeeded, want an error", dir)
+		}
+	}
+}
+
+func TestPreCommitRunsInWorkspaceDirectory(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("CLAUDE_PROJECT_DIR", "")
+	writeFile(t, root, "pkg/marker", "")
+	checks := &Checks{Verify: []model.Command{{Name: "here", Argv: []string{"test", "-f", "marker"}, Dir: "pkg"}}}
+	if res := PreCommit(t.Context(), commitInput(root), Options{Checks: checks}); res.Blocked {
+		t.Fatalf("blocked: %s", res.Reason)
+	}
+}

@@ -147,12 +147,28 @@ func Build(root string, opts Options) (*Plan, error) {
 	if gm := idx.Manifests.GoMod; gm != nil {
 		data.GoVersion = gm.GoVersion
 	}
+	for _, w := range det.Workspaces {
+		if data.GoVersion == "" {
+			data.GoVersion = w.GoVersion
+		}
+	}
+	workspaces := func(target string) []render.Workspace {
+		out := make([]render.Workspace, 0, len(det.Workspaces))
+		for _, w := range det.Workspaces {
+			out = append(out, render.Workspace{
+				Dir:   w.Dir,
+				Rules: m.Select(w.Packs, w.Facets, target),
+				Data:  model.Data{Facets: w.Facets, GoVersion: w.GoVersion},
+			})
+		}
+		return out
+	}
 	if plan.Previous != nil {
 		plan.RulesAdded, plan.RulesRemoved = ruleDelta(m, plan.Previous, applied, det.Facets)
 	}
 
 	for _, t := range render.Targets {
-		fp, err := planMarkdown(abs, t, m.Select(applied, det.Facets, t.Name), data, st, opts)
+		fp, err := planMarkdown(abs, t, m.Select(applied, det.Facets, t.Name), data, workspaces(t.Name), st, opts)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", t.File, err)
 		}
@@ -165,7 +181,8 @@ func Build(root string, opts Options) (*Plan, error) {
 	}
 	plan.Files = append(plan.Files, fp)
 
-	agents, err := render.Agents(strings.Join(names, " and "), m.Select(applied, det.Facets, model.TargetClaude), data)
+	agents, err := render.Agents(strings.Join(names, " and "), m.Select(applied, det.Facets, model.TargetClaude), data,
+		workspaces(model.TargetClaude))
 	if err != nil {
 		return nil, err
 	}
@@ -202,6 +219,7 @@ func Build(root string, opts Options) (*Plan, error) {
 	st.ToolVersion = opts.ToolVersion
 	st.Packs = det.Packs
 	st.Facets = det.Facets
+	st.Workspaces = det.Workspaces
 	return plan, nil
 }
 
@@ -310,14 +328,15 @@ func (fp *FilePlan) setStatus(existing, after []byte) {
 	}
 }
 
-func planMarkdown(root string, t render.Target, rules []*model.Rule, data model.Data, st *state.State, opts Options) (FilePlan, error) {
+func planMarkdown(root string, t render.Target, rules []*model.Rule, data model.Data, workspaces []render.Workspace,
+	st *state.State, opts Options) (FilePlan, error) {
 	fp := newPlan(root, t.File)
 	existing, skip, err := readTarget(fp.abs)
 	if err != nil || skip != "" {
 		fp.Status, fp.Reason = StatusSkipped, skip
 		return fp, err
 	}
-	blocks, err := render.Blocks(t, rules, data)
+	blocks, err := render.Blocks(t, rules, data, workspaces)
 	if err != nil {
 		return fp, err
 	}

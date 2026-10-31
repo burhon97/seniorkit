@@ -11,7 +11,7 @@ Set up SeniorKit in this project. Follow these steps in order. Never edit the ge
    - Non-zero exit: show its message (it says how to upgrade) and stop.
 2. **Preview.** Run `seniorkit init --json --dry-run $ARGUMENTS`. The JSON follows `schemas/cli-output.v1.json`.
 3. **Summarize** for the user, briefly:
-   - the detected stack (`packs` and the main `facets`);
+   - the detected stack (`packs` and the main `facets`), and for a monorepo each entry of `workspaces` (its `dir` and `packs`);
    - each entry of `files` whose `status` is not `unchanged`: its path and status, and for CLAUDE.md and AGENTS.md which sections (`blocks`) change;
    - every entry of `conflicts` (hand edits that will be kept) and every `skipped` file with its `reason`;
    - that the hooks in `.claude/settings.json` will block writes and commits containing secrets, and commits whose lint, typecheck, or tests fail.

@@ -17,6 +17,7 @@ Everything below is the first release.
 - **`seniorkit doctor`** checks the binary, the hooks, the config, and the tools the checks need.
 - **Claude Code plugin** with `/seniorkit:init`, `/seniorkit:update`, `/seniorkit:audit`, and `/seniorkit:doctor`.
 - **Dashboard** to sign up with email or GitHub, manage CLI API keys, and follow project scores and findings, with a copy-ready fix prompt for each finding.
+- **Monorepos:** packages declared in `go.work`, package.json `workspaces`, or `pnpm-workspace.yaml` (or top-level packages when the root has no manifest) are detected one by one. `CLAUDE.md` lists each package's commands, and the hooks and audit checks run per package ([ADR-0009](docs/adr/0009-monorepo-workspaces.md)).
 - **Packs** are declarative: a new stack is a `pack.yaml` and templates ([pack-authoring.md](docs/pack-authoring.md)).
 
 ### Security
@@ -26,5 +27,5 @@ Everything below is the first release.
 
 ### Known limitations
 
-- Stack detection reads the project root only. In a monorepo without a root `package.json` or `go.mod`, run SeniorKit in each package directory.
+- Monorepo support covers one workspace level, and rules outside the commands section apply to the whole repository.
 - TypeScript checks are pattern-based, not type-aware; heuristic checks carry a lower confidence.

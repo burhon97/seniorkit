@@ -45,6 +45,7 @@ Condition types:
 | Type | Matches when |
 |---|---|
 | `file_exists: path` | the file exists |
+| `config_file: path` | the file exists; in a monorepo package, also at the repository root (use it for tool config that is looked up in parent directories, like `.golangci.yml`) |
 | `glob: pattern` | any file matches (`**` spans directories) |
 | `json_path: { file, path }` | the dotted path exists in the JSON file |
 | `json_keys: { file, path }` | used without `value`: emits every key under the path as a value (e.g. `package.json` scripts) |

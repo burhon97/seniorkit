@@ -15,9 +15,11 @@ type Command struct {
 	Pack string
 	Name string
 	Argv []string
+	// Dir is the workspace directory to run in, relative to the root.
+	Dir string
 }
 
-func (c Command) String() string { return strings.Join(c.Argv, " ") }
+func (c Command) String() string { return inDir(c.Dir, strings.Join(c.Argv, " ")) }
 
 // Audit is a resolved dependency audit.
 type Audit struct {
@@ -25,6 +27,16 @@ type Audit struct {
 	Argv   []string
 	Format string
 	Files  []string
+	Dir    string // as for Command
+}
+
+func (a Audit) String() string { return inDir(a.Dir, strings.Join(a.Argv, " ")) }
+
+func inDir(dir, cmd string) string {
+	if dir == "" {
+		return cmd
+	}
+	return "cd " + dir + " && " + cmd
 }
 
 // Skill is a rendered Claude Code skill.

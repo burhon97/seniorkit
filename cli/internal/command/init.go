@@ -179,6 +179,16 @@ func printDetection(w io.Writer, det *detect.Result) {
 		}
 		fmt.Fprintf(w, "  %-16s %s\n", k+":", strings.Join(det.Facets[k], ", "))
 	}
+	if len(det.Workspaces) > 0 {
+		fmt.Fprintln(w, "Workspaces:")
+		for _, ws := range det.Workspaces {
+			dir := ws.Dir
+			if dir == "" {
+				dir = "."
+			}
+			fmt.Fprintf(w, "  %-16s %s\n", dir, strings.Join(ws.Packs, ", "))
+		}
+	}
 	fmt.Fprintln(w)
 }
 
@@ -295,6 +305,7 @@ type jsonOutput struct {
 	Packs         []detect.PackRef    `json:"packs"`
 	Facets        detect.Facets       `json:"facets"`
 	Evidence      map[string][]string `json:"evidence"`
+	Workspaces    []detect.Workspace  `json:"workspaces,omitempty"`
 	Files         []jsonFile          `json:"files"`
 	Conflicts     []string            `json:"conflicts"`
 	Applied       []string            `json:"applied"`
@@ -318,6 +329,7 @@ func writeJSON(w io.Writer, name string, p *generate.Plan, applied []string, pen
 		Packs:         p.Detection.Packs,
 		Facets:        p.Detection.Facets,
 		Evidence:      p.Detection.Evidence,
+		Workspaces:    p.Detection.Workspaces,
 		Files:         []jsonFile{},
 		Conflicts:     nonNil(p.Conflicts()),
 		Applied:       nonNil(applied),

@@ -64,8 +64,14 @@ func run(t *testing.T, dir string, args ...string) result {
 
 func copyFixture(t *testing.T, name string) string {
 	t.Helper()
-	src := filepath.Join(fixtures, name)
 	dst := t.TempDir()
+	copyFixtureTo(t, name, dst)
+	return dst
+}
+
+func copyFixtureTo(t *testing.T, name, dst string) {
+	t.Helper()
+	src := filepath.Join(fixtures, name)
 	err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -84,7 +90,6 @@ func copyFixture(t *testing.T, name string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return dst
 }
 
 func read(t *testing.T, dir, name string) string {
@@ -341,5 +346,58 @@ func TestJSONOutputMatchesSchema(t *testing.T) {
 		if out.Pending != tc.pending || len(out.Applied) != tc.appliedLen || exists(dir, "CLAUDE.md") != tc.wantCreated {
 			t.Fatalf("%v: pending=%v applied=%v created=%v", tc.args, out.Pending, out.Applied, exists(dir, "CLAUDE.md"))
 		}
+	}
+}
+
+// TestMonorepo builds a repository from two clean fixtures, with no root
+// manifest, and checks that each package is detected, documented, enforced
+// in its own directory, and audited clean.
+func TestMonorepo(t *testing.T) {
+	dir := t.TempDir()
+	copyFixtureTo(t, "go-api-clean", filepath.Join(dir, "api"))
+	copyFixtureTo(t, "next-app-clean", filepath.Join(dir, "web"))
+	if err := os.CopyFS(filepath.Join(dir, ".github"), os.DirFS(filepath.Join(dir, "api", ".github"))); err != nil {
+		t.Fatal(err)
+	}
+
+	if r := run(t, dir, "init", "--yes"); r.code != 0 || !strings.Contains(r.stdout, "Workspaces:") {
+		t.Fatalf("init: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	claude := read(t, dir, "CLAUDE.md")
+	for _, want := range []string{"### In `api/`\n\n- Test: `go test -race ./...`", "### In `web/`\n\n- Test: `pnpm test`"} {
+		if !strings.Contains(claude, want) {
+			t.Errorf("CLAUDE.md lacks %q:\n%s", want, claude)
+		}
+	}
+	if n := strings.Count(claude, "\n"); n > 150 {
+		t.Errorf("CLAUDE.md has %d lines, budget 150", n)
+	}
+	var st struct {
+		Workspaces []struct{ Dir string } `json:"workspaces"`
+	}
+	if err := json.Unmarshal([]byte(read(t, dir, ".seniorkit/state.json")), &st); err != nil || len(st.Workspaces) != 2 {
+		t.Fatalf("state workspaces = %+v, %v", st.Workspaces, err)
+	}
+	if r := run(t, dir, "init", "--dry-run"); !strings.Contains(r.stdout, "No changes.") {
+		t.Fatalf("second init changes files:\n%s", r.stdout)
+	}
+
+	r := run(t, dir, "audit", "--format", "json")
+	var rep struct {
+		Score    struct{ Overall int } `json:"score"`
+		Findings []struct {
+			CheckID, Severity, File string
+		} `json:"findings"`
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &rep); err != nil {
+		t.Fatalf("audit: %v\n%s%s", err, r.stdout, r.stderr)
+	}
+	for _, f := range rep.Findings {
+		if f.Severity != "low" && f.Severity != "info" {
+			t.Errorf("finding above low on a clean monorepo: %+v", f)
+		}
+	}
+	if rep.Score.Overall < 90 {
+		t.Errorf("score %d, want >= 90; findings %+v", rep.Score.Overall, rep.Findings)
 	}
 }

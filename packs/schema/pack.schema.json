@@ -96,6 +96,10 @@
       "additionalProperties": false,
       "properties": {
         "file_exists": { "$ref": "#/$defs/nonEmpty" },
+        "config_file": {
+          "description": "Like file_exists, but in a monorepo package also found at the repository root, as tools that search parent directories for their config do.",
+          "$ref": "#/$defs/nonEmpty"
+        },
         "glob": { "$ref": "#/$defs/nonEmpty" },
         "gomod_require": { "$ref": "#/$defs/nonEmpty" },
         "json_path": {

@@ -20,6 +20,8 @@ const (
 	contentMaxFiles = 500
 	// maxEvidence bounds the evidence paths kept per facet value.
 	maxEvidence = 3
+	// rootRelative marks workspace evidence found at the repository root.
+	rootRelative = "/"
 )
 
 // Facets maps a facet name to its sorted, de-duplicated values.
@@ -38,15 +40,97 @@ type PackRef struct {
 
 // Result is the outcome of detection.
 type Result struct {
+	// Packs and Facets cover the whole project; in a monorepo, the union of
+	// its workspaces.
 	Packs  []PackRef `json:"packs"`
 	Facets Facets    `json:"facets"`
 	// Evidence maps "facet=value" to the files that produced it.
 	Evidence map[string][]string `json:"evidence"`
+	// Workspaces is set only for a monorepo: each package (and the root,
+	// when a pack applies there) with its own packs and facets.
+	Workspaces []Workspace `json:"workspaces,omitempty"`
 }
 
-// Detect runs every pack's rules against idx. A pack contributes facets only
-// when one of its applies conditions matches.
+// Workspace is one detected package of a monorepo. Dir is "" for the root.
+type Workspace struct {
+	Dir       string   `json:"dir"`
+	Packs     []string `json:"packs"`
+	Facets    Facets   `json:"facets"`
+	GoVersion string   `json:"goVersion,omitempty"`
+}
+
+// Detect runs every pack's rules against idx and, in a monorepo, against
+// each workspace package with paths relative to it.
 func Detect(idx *scan.FileIndex, packs []*pack.Pack) (*Result, error) {
+	res, err := detectOne(idx, packs)
+	if err != nil || len(idx.Workspaces) == 0 {
+		return res, err
+	}
+	var wss []Workspace
+	if len(res.Packs) > 0 {
+		wss = append(wss, workspaceOf("", res, idx))
+	}
+	for _, dir := range idx.Workspaces {
+		sub, err := idx.Sub(dir)
+		if err != nil {
+			return nil, err
+		}
+		r, err := detectOne(sub, packs)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", dir, err)
+		}
+		if len(r.Packs) == 0 {
+			continue
+		}
+		wss = append(wss, workspaceOf(dir, r, sub))
+		for _, p := range r.Packs {
+			if !slices.Contains(res.Packs, p) {
+				res.Packs = append(res.Packs, p)
+			}
+		}
+		for f, vs := range r.Facets {
+			res.Facets[f] = append(res.Facets[f], vs...)
+		}
+		for k, ev := range r.Evidence {
+			for _, e := range ev {
+				if rest, ok := strings.CutPrefix(e, rootRelative); ok {
+					res.Evidence[k] = append(res.Evidence[k], rest)
+				} else {
+					res.Evidence[k] = append(res.Evidence[k], dir+"/"+e)
+				}
+			}
+		}
+	}
+	// Only the root matched: an ordinary single-package project.
+	if len(wss) == 0 || len(wss) == 1 && wss[0].Dir == "" {
+		return res, nil
+	}
+	res.Workspaces = wss
+	slices.SortStableFunc(res.Packs, func(a, b PackRef) int {
+		return slices.IndexFunc(packs, func(p *pack.Pack) bool { return p.ID == a.ID }) -
+			slices.IndexFunc(packs, func(p *pack.Pack) bool { return p.ID == b.ID })
+	})
+	res.normalize()
+	return res, nil
+}
+
+func workspaceOf(dir string, r *Result, idx *scan.FileIndex) Workspace {
+	w := Workspace{Dir: dir, Facets: Facets{}}
+	for _, p := range r.Packs {
+		w.Packs = append(w.Packs, p.ID)
+	}
+	for f, vs := range r.Facets {
+		w.Facets[f] = slices.Clone(vs)
+	}
+	if gm := idx.Manifests.GoMod; gm != nil {
+		w.GoVersion = gm.GoVersion
+	}
+	return w
+}
+
+// detectOne runs every pack's rules against idx. A pack contributes facets
+// only when one of its applies conditions matches.
+func detectOne(idx *scan.FileIndex, packs []*pack.Pack) (*Result, error) {
 	e := &evaluator{idx: idx, jsonCache: map[string]any{}}
 	res := &Result{Packs: []PackRef{}, Facets: Facets{}, Evidence: map[string][]string{}}
 
@@ -128,6 +212,13 @@ func (e *evaluator) eval(c pack.Condition) (match, error) {
 	case c.FileExists != "":
 		if e.idx.Has(c.FileExists) {
 			return match{ok: true, evidence: []string{c.FileExists}}, nil
+		}
+	case c.ConfigFile != "":
+		if e.idx.Has(c.ConfigFile) {
+			return match{ok: true, evidence: []string{c.ConfigFile}}, nil
+		}
+		if p := e.idx.Parent(); p != nil && p.Has(c.ConfigFile) {
+			return match{ok: true, evidence: []string{rootRelative + c.ConfigFile}}, nil
 		}
 	case c.Glob != "":
 		if hits := e.idx.Glob(c.Glob); len(hits) > 0 {

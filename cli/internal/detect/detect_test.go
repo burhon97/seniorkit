@@ -122,3 +122,70 @@ func TestMalformedJSONIsAnError(t *testing.T) {
 		t.Fatal("expected error for malformed JSON")
 	}
 }
+
+func TestDetectMonorepo(t *testing.T) {
+	goPack := &pack.Pack{ID: "go", Version: "1.0.0", Detect: pack.Detect{
+		Applies: []pack.Condition{{FileExists: "go.mod"}},
+		Facets: []pack.FacetRule{
+			{Facet: "router", Value: "chi", Any: []pack.Condition{{GomodRequire: "github.com/go-chi/chi"}}},
+			{Facet: "lint", Value: "golangci-lint", Any: []pack.Condition{{ConfigFile: ".golangci.yml"}}},
+		},
+	}}
+	tsPack := &pack.Pack{ID: "typescript", Version: "1.0.0", Detect: pack.Detect{
+		Applies: []pack.Condition{{FileExists: "package.json"}},
+		Facets: []pack.FacetRule{
+			{Facet: "script", Any: []pack.Condition{{JSONKeys: &pack.JSONRef{File: "package.json", Path: "scripts"}}}},
+		},
+	}}
+	idx := project(t, map[string]string{
+		"go.work":           "go 1.27\n\nuse ./api\n",
+		".golangci.yml":     "version: 2",
+		"api/go.mod":        "module api\n\ngo 1.27\n\nrequire github.com/go-chi/chi/v5 v5.2.0\n",
+		"web/package.json":  `{"scripts":{"test":"vitest"}}`,
+		"docs/package.json": `{}`,
+	})
+	res, err := Detect(idx, []*pack.Pack{goPack, tsPack})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Workspace{
+		{Dir: "api", Packs: []string{"go"}, Facets: Facets{"router": {"chi"}, "lint": {"golangci-lint"}}, GoVersion: "1.27"},
+		{Dir: "docs", Packs: []string{"typescript"}, Facets: Facets{}},
+		{Dir: "web", Packs: []string{"typescript"}, Facets: Facets{"script": {"test"}}},
+	}
+	if !reflect.DeepEqual(res.Workspaces, want) {
+		t.Fatalf("workspaces = %+v\nwant %+v", res.Workspaces, want)
+	}
+	if !reflect.DeepEqual(res.Packs, []PackRef{{"go", "1.0.0"}, {"typescript", "1.0.0"}}) {
+		t.Fatalf("packs = %+v", res.Packs)
+	}
+	if !reflect.DeepEqual(res.Facets, Facets{"router": {"chi"}, "lint": {"golangci-lint"}, "script": {"test"}}) {
+		t.Fatalf("facets = %+v", res.Facets)
+	}
+	for k, v := range map[string][]string{
+		"router=chi":         {"api/go.mod"},
+		"lint=golangci-lint": {".golangci.yml"}, // found at the root, reported from there
+		"script=test":        {"web/package.json"},
+	} {
+		if !reflect.DeepEqual(res.Evidence[k], v) {
+			t.Errorf("evidence %s = %q, want %q", k, res.Evidence[k], v)
+		}
+	}
+}
+
+func TestDetectRootOnlyIsNotAMonorepo(t *testing.T) {
+	p := &pack.Pack{ID: "go", Version: "1.0.0", Detect: pack.Detect{Applies: []pack.Condition{{FileExists: "go.mod"}}}}
+	idx := project(t, map[string]string{
+		"go.mod":         "module x\n",
+		"go.work":        "go 1.27\n\nuse (\n\t.\n\t./tools\n)\n",
+		"tools/README":   "no manifest, so not a package",
+		"tools/main.txt": "x",
+	})
+	res, err := Detect(idx, []*pack.Pack{p})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Workspaces != nil || len(res.Packs) != 1 {
+		t.Fatalf("got %+v, want a single-package result", res)
+	}
+}

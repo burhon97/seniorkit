@@ -239,14 +239,18 @@ func security() []*audit.Check {
 			"Code reads environment variables but there is no .env.example",
 			"Commit a .env.example that lists every variable with a placeholder value, never a real one."), Applies: anyPack},
 			func(in *audit.Input) bool {
-				for _, f := range envExampleRe {
-					if in.Index.Has(f) {
-						return false
-					}
+				// Each package needs an example, its own or the repository root's.
+				if slices.ContainsFunc(envExampleRe, in.Index.Has) {
+					return false
 				}
-				for _, f := range audit.Files(in.Index, codeFiles, sourceExclude, false) {
-					if audit.Contains(in.Index, f, envReadRe) {
-						return true
+				for _, s := range in.Scopes() {
+					if slices.ContainsFunc(envExampleRe, s.Index.Has) {
+						continue
+					}
+					for _, f := range audit.Files(s.Index, codeFiles, sourceExclude, false) {
+						if audit.Contains(s.Index, f, envReadRe) {
+							return true
+						}
 					}
 				}
 				return false
@@ -256,12 +260,19 @@ func security() []*audit.Check {
 			"Commit the lockfile (package-lock.json, pnpm-lock.yaml, yarn.lock, or go.sum) so every install gets the audited versions."),
 			Applies: anyPack},
 			func(in *audit.Input) bool {
-				m := in.Index.Manifests
-				if m.PackageJSON != nil && len(m.PackageJSON.Dependencies)+len(m.PackageJSON.DevDependencies) > 0 &&
-					!slices.ContainsFunc(lockfiles, in.Index.Has) {
-					return true
+				// A workspace may share the root's lockfile (npm, pnpm, yarn).
+				locked := func(s audit.Scope, f string) bool { return s.Index.Has(f) || in.Index.Has(f) }
+				for _, s := range in.Scopes() {
+					m := s.Index.Manifests
+					if m.PackageJSON != nil && len(m.PackageJSON.Dependencies)+len(m.PackageJSON.DevDependencies) > 0 &&
+						!slices.ContainsFunc(lockfiles, func(f string) bool { return locked(s, f) }) {
+						return true
+					}
+					if m.GoMod != nil && len(m.GoMod.Requires) > 0 && !s.Index.Has("go.sum") {
+						return true
+					}
 				}
-				return m.GoMod != nil && len(m.GoMod.Requires) > 0 && !in.Index.Has("go.sum")
+				return false
 			}),
 		cors,
 		jwt,

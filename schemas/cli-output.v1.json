@@ -28,6 +28,24 @@
       "type": "object",
       "additionalProperties": { "type": "array", "items": { "type": "string" } }
     },
+    "workspaces": {
+      "description": "Only for a monorepo: each package with its own packs and facets. dir is \"\" for the repository root.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["dir", "packs", "facets"],
+        "properties": {
+          "dir": { "type": "string" },
+          "packs": { "type": "array", "items": { "type": "string" } },
+          "facets": {
+            "type": "object",
+            "additionalProperties": { "type": "array", "items": { "type": "string" } }
+          },
+          "goVersion": { "type": "string" }
+        }
+      }
+    },
     "files": {
       "type": "array",
       "items": {

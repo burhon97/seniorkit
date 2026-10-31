@@ -19,7 +19,7 @@ func TestBlocksGroupsBySectionAndSkipsEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	tgt := Targets[0]
-	blocks, err := Blocks(tgt, m.Select([]string{"a"}, nil, tgt.Name), model.Data{})
+	blocks, err := Blocks(tgt, m.Select([]string{"a"}, nil, tgt.Name), model.Data{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,5 +43,39 @@ func TestHashIsStableAndContentSensitive(t *testing.T) {
 	}
 	if Hash("x\n") == Hash("y\n") {
 		t.Fatal("hash ignores content")
+	}
+}
+
+func TestBlocksListCommandsPerWorkspace(t *testing.T) {
+	p := &pack.Pack{ID: "a", Version: "1.0.0", Rules: []pack.Rule{
+		{ID: "a.commands.test", Section: "commands", Level: "info", Text: "Test: `{{facet \"tool\"}} test`"},
+		{ID: "a.commands.verify", Section: "commands", Level: "must", Text: "Run the tests before calling a task done."},
+		{ID: "a.security.x", Section: "security", Level: "never", Text: "Never log secrets."},
+	}}
+	m, err := model.New([]*pack.Pack{p})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tgt := Targets[0]
+	ws := func(dir, tool string) Workspace {
+		f := map[string][]string{"tool": {tool}}
+		return Workspace{Dir: dir, Rules: m.Select([]string{"a"}, f, tgt.Name), Data: model.Data{Facets: f}}
+	}
+	blocks, err := Blocks(tgt, m.Select([]string{"a"}, nil, tgt.Name), model.Data{}, []Workspace{ws("", "make"), ws("web", "pnpm")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, b := range blocks[1:] {
+		got = append(got, b.ID+":\n"+b.Body)
+	}
+	want := []string{
+		"commands:\n## Commands\n\nRun each command from its workspace directory.\n\n" +
+			"### In the repository root\n\n- Test: `make test`\n\n### In `web/`\n\n- Test: `pnpm test`\n\n" +
+			"- Run the tests before calling a task done.\n",
+		"security:\n## Security\n\n- Never log secrets.\n",
+	}
+	if strings.Join(got, "") != strings.Join(want, "") {
+		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, ""), strings.Join(want, ""))
 	}
 }
