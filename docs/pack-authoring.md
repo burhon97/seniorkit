@@ -50,6 +50,7 @@ Condition types:
 | `json_path: { file, path }` | the dotted path exists in the JSON file |
 | `json_keys: { file, path }` | used without `value`: emits every key under the path as a value (e.g. `package.json` scripts) |
 | `gomod_require: module` | `go.mod` directly requires a module with this path prefix |
+| `py_require: name` | the Python package depends on the distribution, in any spelling (PEP 503): `pyproject.toml` (`[project]`, dependency groups, Poetry, uv), `Pipfile`, or `requirements*.txt` |
 | `content_regex: { files, pattern }` | an RE2 pattern matches; at most 64 KB per file and 500 files are read |
 
 Detection never runs code from the project and never follows symlinks out of it.
@@ -69,12 +70,12 @@ rules:
 - At most 40 rules per pack, each at most 240 characters and 2 lines. These limits keep the generated files under the 150-line budget, because a long `CLAUDE.md` makes the model worse.
 - Every rule must be concrete and checkable. "Write clean code" is rejected in review; "Wrap errors with `%w` and context" is accepted.
 - Rules render in declaration order within a section. Put the most important rule first.
-- `text` is a Go template with three helpers: `facet "name"` (the joined values), `has "name" "value"`, and `run "script"` (the project's command for a package script, using the detected package manager).
+- `text` is a Go template with three helpers: `facet "name"` (the joined values), `has "name" "value"`, `run "script"` (the project's command for a package script, using the detected JavaScript package manager), and `py "tool args"` (a Python tool run in the project environment: `uv run`, `poetry run`, `pdm run`, `pipenv run`, or `python -m`).
 - `when` is a facet expression: `orm`, `!orm`, `framework == "next"`, `framework != "next"`, `orm in ["prisma", "drizzle"]`, combined with `&&`, `||`, and parentheses. Referencing a facet that no pack declares is a load error, so a typo cannot silently disable a rule.
 
 ### `verify` and `dep_audit`: what the hooks run
 
-`verify` lists the commands the `pre-commit` hook runs before a commit (at most 8). `run` is split on spaces and executed without a shell. `dep_audit` lists the dependency audits the `dep-audit` hook runs when a commit touches one of `files`; `format` is `govulncheck` or `npm-audit`.
+`verify` lists the commands the `pre-commit` hook runs before a commit (at most 8). `run` is split on spaces and executed without a shell. `dep_audit` lists the dependency audits the `dep-audit` hook runs when a commit touches one of `files`; `format` is `govulncheck`, `npm-audit`, or `pip-audit` (its `--format json` output; any reported vulnerability blocks, since pip-audit gives no severity).
 
 ```yaml
 verify:
@@ -111,11 +112,11 @@ checks:
 
 | Detector | One finding when |
 |---|---|
-| `regex: { files, pattern, exclude?, unless?, tests? }` | per match; `unless` skips files that also match it, `tests: true` includes test files |
+| `regex: { files, pattern, exclude?, unless?, tests?, ignore_comments? }` | per match; `unless` skips files that also match it, `tests: true` includes test files, `ignore_comments: true` skips lines that hold only a comment (`#`, `//`, `/*`, `*`). The pattern runs over the whole file, so use `(?m)` for `^` and `$` per line |
 | `absent_regex: { files, pattern }` | no matching file contains the pattern |
 | `absent_file: [paths]` | none of the files exist |
 | `json_path_missing: { file, path }` | the dotted path is missing from the JSON file |
-| `manifest_dep: { npm?: [...], go?: [...] }` | the project depends on a listed package |
+| `manifest_dep: { npm?: [...], go?: [...], python?: [...] }` | the project depends on a listed package |
 
 Mark a new check `experimental: true` until it has run on real projects: it is reported but does not affect the score. Checks that need real parsing (like the Go AST checks) are built into the CLI and documented in [checks.md](checks.md).
 

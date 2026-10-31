@@ -48,6 +48,7 @@ func TestConditionTypes(t *testing.T) {
 		"deploy/fly.toml":      "app='x'",
 		"pnpm-lock.yaml":       "lockfileVersion: 9",
 		"internal/api/main.go": "mux := http.NewServeMux()",
+		"pyproject.toml":       "[project]\nname = \"x\"\ndependencies = [\"Django>=5\"]\n",
 	})
 	tests := []struct {
 		name string
@@ -60,6 +61,8 @@ func TestConditionTypes(t *testing.T) {
 		{"glob miss", pack.Condition{Glob: "**/*.py"}, nil},
 		{"gomod_require prefix", pack.Condition{GomodRequire: "github.com/jackc/pgx"}, []string{"v"}},
 		{"gomod_require no partial segment", pack.Condition{GomodRequire: "github.com/jackc/pg"}, nil},
+		{"py_require any spelling", pack.Condition{PyRequire: "django"}, []string{"v"}},
+		{"py_require miss", pack.Condition{PyRequire: "flask"}, nil},
 		{"json_path hit", pack.Condition{JSONPath: &pack.JSONRef{File: "package.json", Path: "dependencies.next"}}, []string{"v"}},
 		{"json_path miss", pack.Condition{JSONPath: &pack.JSONRef{File: "package.json", Path: "dependencies.react"}}, nil},
 		{"json_path through scalar", pack.Condition{JSONPath: &pack.JSONRef{File: "package.json", Path: "dependencies.next.x"}}, nil},

@@ -15,11 +15,26 @@ Confidence below 1 marks a heuristic check; see [scoring.md](scoring.md) for how
 | `go.shell-exec` | high | 0.9 | go | Shell command built from a variable | Call the program directly with exec.Command(name, args...) and validate the arguments; never pass input to `sh -c`. |
 | `go.sql-string-build` | high | 0.9 | go | SQL built with fmt.Sprintf or string concatenation | Pass values as query parameters ($1, ?) instead; for identifiers, choose from a fixed allowlist. |
 | `go.weak-rand-token` | medium | 0.7 | go | math/rand used to generate a token or secret | Use crypto/rand (rand.Read or rand.Text) for tokens, keys, salts, and session ids. |
+| `python.deprecated-crypto` | high | 1.0 | python | Unmaintained crypto or JWT library with known vulnerabilities | Replace pycrypto with `cryptography` (or pycryptodome), and python-jose with PyJWT; pin the accepted algorithms when decoding tokens. |
+| `python.django-allowed-hosts` | medium | 0.9 | python | Django ALLOWED_HOSTS accepts any host | List the real host names in `ALLOWED_HOSTS`, read from the environment. |
+| `python.django-debug` | high | 0.9 | python | Django DEBUG is on in settings | Set `DEBUG = os.environ.get("DJANGO_DEBUG") == "1"` (off by default) so production never shows tracebacks. |
+| `python.django-secret-key` | high | 0.9 | python | Django SECRET_KEY is hardcoded in settings | Read `SECRET_KEY` from the environment (`os.environ["DJANGO_SECRET_KEY"]`), add the name to .env.example, and rotate the committed key. |
+| `python.eval` | high | 0.8 | python | Code run at runtime with eval or exec | Remove eval and exec; parse data with `json.loads` or `ast.literal_eval` and dispatch on known values. |
+| `python.flask-debug` | high | 0.9 | python | Flask runs with the debugger enabled | Remove `debug=True`; use `flask run --debug` locally and a WSGI server (gunicorn) in production. |
+| `python.insecure-random` | medium | 0.7 | python | Token or secret generated with the random module | Use the `secrets` module (`secrets.token_urlsafe(32)`) for tokens, keys, and one-time codes. |
+| `python.shell-injection` | high | 0.9 | python | Command run through a shell | Call `subprocess.run([program, *args], check=True)` with an argument list and no `shell=True`; validate every argument that comes from input. |
+| `python.sql-injection` | high | 0.8 | python | SQL built with an f-string, % or + instead of parameters | Pass values as parameters: `cursor.execute(sql, params)`, SQLAlchemy `text("... :id")` with bind values, or the ORM; never format a query string. |
+| `python.tempfile-mktemp` | low | 1.0 | python | Temporary file name created with tempfile.mktemp | Use `tempfile.NamedTemporaryFile` or `tempfile.mkstemp`, which create the file atomically. |
+| `python.tls-verify-disabled` | high | 1.0 | python | TLS certificate verification is disabled | Remove `verify=False` and `CERT_NONE`; for a private CA, pass its bundle with `verify="/path/ca.pem"`. |
+| `python.unescaped-html` | medium | 0.6 | python | HTML marked safe, which turns off escaping | Let the template escape the value; if markup is required, build it with `format_html` or sanitize it (nh3) before marking it safe. |
+| `python.unsafe-deserialization` | high | 0.9 | python | Data deserialized with pickle, marshal, or dill | Deserialize untrusted data as JSON (or with a schema such as Pydantic); keep pickle for data this process wrote itself. |
+| `python.unsafe-yaml` | high | 0.9 | python | YAML loaded with a loader that can run code | Use `yaml.safe_load` (or `Loader=yaml.SafeLoader`). |
+| `python.weak-password-hash` | high | 0.7 | python | Password hashed with MD5 or SHA-1 | Hash passwords with argon2 (argon2-cffi), bcrypt, or Django's `make_password`; never with a plain digest. |
 | `security.cors-wildcard-credentials` | high | 0.8 | core | CORS allows any origin together with credentials | Allow an explicit list of origins from configuration; never combine `*` (or a reflected origin) with credentials. |
 | `security.env-file-committed` | high | 1.0 | core | Local env file is not ignored by git | Add `.env*` (with `!.env.example`) to .gitignore, remove the file from git history, and rotate its secrets. |
 | `security.hardcoded-secret` | high | 0.9 | core | Hardcoded secret | Move the value to an environment variable, add the name to .env.example, and rotate the exposed credential. |
 | `security.missing-env-example` | low | 1.0 | core | Code reads environment variables but there is no .env.example | Commit a .env.example that lists every variable with a placeholder value, never a real one. |
-| `security.missing-lockfile` | medium | 1.0 | core | Dependencies are not locked | Commit the lockfile (package-lock.json, pnpm-lock.yaml, yarn.lock, or go.sum) so every install gets the audited versions. |
+| `security.missing-lockfile` | medium | 1.0 | core | Dependencies are not locked | Commit the lockfile (package-lock.json, pnpm-lock.yaml, yarn.lock, go.sum, uv.lock, or poetry.lock, or pinned requirements) so every install gets the audited versions. |
 | `security.weak-jwt` | high | 0.9 | core | JWT signed or verified with a literal secret or the `none` algorithm | Load a long random signing key from the environment and pin the accepted algorithms (e.g. HS256 only). |
 | `typescript.dangerous-html` | medium | 0.8 | typescript | HTML injected with dangerouslySetInnerHTML without sanitizing | Render the content as text, or sanitize it with DOMPurify before passing it to dangerouslySetInnerHTML. |
 | `typescript.eval` | high | 0.9 | typescript | Code built at runtime with eval or new Function | Remove eval and new Function; parse data with JSON.parse and dispatch on known values instead. |
@@ -50,6 +65,7 @@ Confidence below 1 marks a heuristic check; see [scoring.md](scoring.md) for how
 |---|---|---|---|---|---|
 | `go.no-linter` | low | 1.0 | go | No golangci-lint configuration | Add a .golangci.yml with gosec, errcheck, and staticcheck enabled, and run it in CI. |
 | `go.unchecked-rows-err` | low | 0.8 | go | rows.Err() not checked after iterating query results | Check rows.Err() after the loop; an iteration error otherwise looks like an empty result. |
+| `python.no-linter` | low | 1.0 | python | No Python linter configured | Add Ruff (`[tool.ruff]` in pyproject.toml) with the `S` (bandit) rules enabled, and run it in CI. |
 | `quality.low-test-ratio` | low | 1.0 | core | Few test files for the amount of code | Add tests alongside the untested packages or modules; aim for at least one test file per ten source files. |
 | `quality.no-ci` | low | 1.0 | core | No CI workflow runs the checks | Add a CI workflow that runs lint, typecheck, tests, and a dependency audit on every pull request. |
 | `quality.no-tests` | medium | 1.0 | core | No automated tests | Add tests for the main behaviors, starting with input validation and authorization paths. |

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/url"
 	"path"
 	"slices"
@@ -168,9 +169,9 @@ func (r *Report) WriteSARIF(w io.Writer) error {
 // sarifRules lists every check that ran, plus any check a finding names
 // that did not (the expired-suppression finding), sorted by id.
 func (r *Report) sarifRules() []sarifRule {
-	metas := map[string]Meta{}
-	for id, m := range r.rules {
-		metas[id] = m
+	metas := maps.Clone(r.rules)
+	if metas == nil {
+		metas = map[string]Meta{}
 	}
 	for _, f := range r.Findings {
 		if _, ok := metas[f.CheckID]; !ok {

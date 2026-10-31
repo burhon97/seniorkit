@@ -1,0 +1,58 @@
+<!-- seniorkit:begin id=intro hash=82ab49b35507 -->
+# CLAUDE.md
+
+Project guidance for Claude Code. Blocks between `seniorkit` markers are managed by
+SeniorKit (`seniorkit update`); add your own rules outside them and they are kept.
+<!-- seniorkit:end id=intro -->
+
+<!-- seniorkit:begin id=stack hash=2099abd014dc -->
+## Stack
+
+- Django project: one app per domain area, settings in a settings module, schema changes through `manage.py makemigrations`.
+- Dependencies: Poetry. Add them with `poetry add` and commit `poetry.lock`.
+<!-- seniorkit:end id=stack -->
+
+<!-- seniorkit:begin id=commands hash=4f702dbd2a3d -->
+## Commands
+
+- Test: `poetry run pytest`
+- Lint: `poetry run ruff check .`; format: `poetry run ruff format .`
+- Django checks: `poetry run python manage.py check`; migrations: `poetry run python manage.py makemigrations --check`
+- Vulnerabilities: `pip-audit`
+- Before calling a task done, run the lint, typecheck, and test commands above and fix every failure.
+<!-- seniorkit:end id=commands -->
+
+<!-- seniorkit:begin id=architecture hash=dec535178113 -->
+## Architecture
+
+- Type-hint every function signature; model structured data with dataclasses or Pydantic, not untyped dicts or `Any`.
+- Keep views and route handlers thin: validate input, call a service function, return a response. Database code goes in models or a repository module.
+- Never use a bare `except:` or `except Exception: pass`; catch specific exceptions, add context, and re-raise or return a clear error.
+- Read configuration from environment variables in one settings module; add every new variable to `.env.example`.
+- Log with the `logging` module, never `print`; never log secrets, tokens, passwords, or full request bodies.
+- Prefer the standard library; ask before adding a dependency, and add it through the package manager so the lockfile changes with it.
+<!-- seniorkit:end id=architecture -->
+
+<!-- seniorkit:begin id=security hash=b185ed6e2789 -->
+## Security
+
+- Never build SQL with f-strings, `%`, `+`, or `.format()`; pass parameters (`cursor.execute(sql, params)`, SQLAlchemy bind values) or use the ORM.
+- Never use `shell=True` or `os.system`; call `subprocess.run` with an argument list and validate every argument from input.
+- Never unpickle or `yaml.load` untrusted data, and never `eval` or `exec` it; use JSON or `yaml.safe_load`.
+- Set a timeout on every outbound HTTP call, and never pass `verify=False`.
+- Validate every request body, query, and path parameter with Pydantic models, Django forms, or serializers before use.
+- Production settings: `DEBUG = False`, `SECRET_KEY` from the environment, explicit `ALLOWED_HOSTS`, and `SECURE_*` and secure-cookie settings on.
+- Never hardcode secrets or credentials; read them from the environment.
+- Never use `random` for tokens or keys (use `secrets`), and never hash passwords with MD5 or SHA-1 (use argon2 or bcrypt).
+- Return generic error messages to clients; keep tracebacks and internal details in logs.
+- Resolve user-supplied file paths against a base directory and reject any path that ends up outside it.
+<!-- seniorkit:end id=security -->
+
+<!-- seniorkit:begin id=testing hash=958b964fd5da -->
+## Testing
+
+- Write pytest tests for every behavior change, including invalid-input and unauthorized cases.
+- Use pytest fixtures for setup and `tmp_path` for files; tests share no mutable state.
+- Test views through Django's test client (`pytest-django` or `TestCase`), including permission checks.
+- Test database code against a real database (the test database or testcontainers), not mocks.
+<!-- seniorkit:end id=testing -->

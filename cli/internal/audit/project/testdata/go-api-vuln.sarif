@@ -405,7 +405,7 @@
                 "text": "Dependencies are not locked"
               },
               "help": {
-                "text": "Commit the lockfile (package-lock.json, pnpm-lock.yaml, yarn.lock, or go.sum) so every install gets the audited versions."
+                "text": "Commit the lockfile (package-lock.json, pnpm-lock.yaml, yarn.lock, go.sum, uv.lock, or poetry.lock, or pinned requirements) so every install gets the audited versions."
               },
               "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
               "defaultConfiguration": {

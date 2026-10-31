@@ -76,3 +76,40 @@ func TestRealPacksCompile(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPythonHookCommands(t *testing.T) {
+	packs, err := pack.LoadAll(pack.Embedded())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := NewAssets(packs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := map[string][]string{"lint": {"mypy", "ruff"}, "test": {"pytest"}}
+	for pm, want := range map[string]struct{ verify, audit string }{
+		"uv":     {"uv run ruff check .|uv run mypy .|uv run pytest", "uv run pip-audit --format json --progress-spinner off"},
+		"poetry": {"poetry run ruff check .|poetry run mypy .|poetry run pytest", "poetry run pip-audit --format json --progress-spinner off"},
+		"pip":    {"python -m ruff check .|python -m mypy .|python -m pytest", "pip-audit -r requirements.txt --format json --progress-spinner off"},
+	} {
+		facets := map[string][]string{"package_manager": {pm}}
+		for k, v := range all {
+			facets[k] = v
+		}
+		cmds, err := a.Verify([]string{"python"}, Data{Facets: facets})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, c := range cmds {
+			got = append(got, strings.Join(c.Argv, " "))
+		}
+		audits, err := a.Audits([]string{"python"}, Data{Facets: facets})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Join(got, "|") != want.verify || len(audits) != 1 || strings.Join(audits[0].Argv, " ") != want.audit || audits[0].Format != "pip-audit" {
+			t.Errorf("%s: verify %q, audits %+v", pm, got, audits)
+		}
+	}
+}

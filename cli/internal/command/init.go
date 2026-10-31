@@ -97,7 +97,7 @@ func runPlan(cmd *cobra.Command, name string, f planFlags) error {
 			printDetection(out, plan.Detection)
 		}
 		if len(plan.Detection.Packs) == 0 {
-			fmt.Fprintf(out, "No supported stack detected in %s (looked for package.json and go.mod). Nothing to do.\n", plan.Root)
+			fmt.Fprintf(out, "No supported stack detected in %s (looked for package.json, go.mod, and pyproject.toml or requirements.txt). Nothing to do.\n", plan.Root)
 			return nil
 		}
 	}

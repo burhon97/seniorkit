@@ -126,6 +126,9 @@ func funcs(facets map[string][]string) template.FuncMap {
 		// run turns a package.json script name into the command for the
 		// detected package manager.
 		"run": func(script string) string { return runScript(facets["package_manager"], script) },
+		// py runs a Python tool inside the project's environment, e.g.
+		// "uv run pytest" or "python -m pytest".
+		"py": func(cmd string) string { return pyRun(facets["package_manager"], cmd) },
 		// facet joins a facet's values for display, e.g. "chi" or "jest, vitest".
 		"facet": func(name string) string { return strings.Join(facets[name], ", ") },
 		// has reports whether a facet holds a value.
@@ -133,10 +136,14 @@ func funcs(facets map[string][]string) template.FuncMap {
 	}
 }
 
+// jsManagers are the package_manager values runScript knows; a monorepo
+// can also hold Python ones.
+var jsManagers = []string{"bun", "npm", "pnpm", "yarn"}
+
 func runScript(pms []string, script string) string {
 	pm := "npm"
-	if len(pms) > 0 {
-		pm = pms[0]
+	if i := slices.IndexFunc(pms, func(p string) bool { return slices.Contains(jsManagers, p) }); i >= 0 {
+		pm = pms[i]
 	}
 	switch pm {
 	case "pnpm", "yarn":
@@ -149,4 +156,20 @@ func runScript(pms []string, script string) string {
 		}
 		return "npm run " + script
 	}
+}
+
+// pyRunners are the Python package managers that run tools in the project
+// environment, in order of preference when a project shows several.
+var pyRunners = []string{"uv", "poetry", "pdm", "pipenv"}
+
+func pyRun(pms []string, cmd string) string {
+	for _, r := range pyRunners {
+		if slices.Contains(pms, r) {
+			return r + " run " + cmd
+		}
+	}
+	if strings.HasPrefix(cmd, "python ") {
+		return cmd // already a Python invocation, e.g. "python manage.py check"
+	}
+	return "python -m " + cmd
 }

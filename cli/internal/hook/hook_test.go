@@ -406,3 +406,18 @@ func TestPreCommitRunsInWorkspaceDirectory(t *testing.T) {
 		t.Fatalf("blocked: %s", res.Reason)
 	}
 }
+
+func TestAuditFindingsPipAudit(t *testing.T) {
+	vuln := `Found 1 known vulnerability in 1 package
+{"dependencies": [{"name": "flask", "version": "0.12", "vulns": [{"id": "PYSEC-2019-179", "fix_versions": ["1.0"]}]},
+ {"name": "click", "version": "8.1.7", "vulns": []}], "fixes": []}`
+	if v, ok := auditFindings("pip-audit", runResult{ExitCode: 1, Output: vuln}); !ok || !strings.Contains(v, "flask 0.12: PYSEC-2019-179 (fixed in 1.0)") {
+		t.Fatalf("vulnerable: %q %v", v, ok)
+	}
+	if v, ok := auditFindings("pip-audit", runResult{Output: `{"dependencies": [{"name": "click", "version": "8.1.7", "vulns": []}]}`}); !ok || v != "" {
+		t.Fatalf("clean: %q %v", v, ok)
+	}
+	if _, ok := auditFindings("pip-audit", runResult{ExitCode: 1, Output: "ERROR: no such file requirements.txt"}); ok {
+		t.Fatal("an error without JSON is a tool failure")
+	}
+}
