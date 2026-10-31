@@ -12,13 +12,16 @@ import (
 	"golang.org/x/mod/modfile"
 )
 
+// packageManifests mark a directory as a package.
+var packageManifests = []string{"package.json", "go.mod", "pyproject.toml"}
+
 // MaxWorkspaces bounds how many workspace packages one project may have.
 const MaxWorkspaces = 64
 
 // discoverWorkspaces lists the directories of a monorepo's packages: those
-// named by go.work, package.json "workspaces", or pnpm-workspace.yaml, plus,
-// when the root has no manifest of its own, each top-level directory with a
-// package.json or go.mod. Only one level is followed: a package's own
+// named by go.work, package.json "workspaces", pnpm-workspace.yaml, or uv's
+// [tool.uv.workspace], plus, when the root has no manifest of its own, each
+// top-level directory with a package.json, go.mod, or pyproject.toml. Only one level is followed: a package's own
 // workspace declarations are ignored (SPRINT_PLAN OQ9).
 func discoverWorkspaces(idx *FileIndex) ([]string, error) {
 	var dirs []string
@@ -27,7 +30,7 @@ func discoverWorkspaces(idx *FileIndex) ([]string, error) {
 		if !fs.ValidPath(dir) || dir == "." || slices.Contains(dirs, dir) {
 			return
 		}
-		if idx.Has(dir+"/package.json") || idx.Has(dir+"/go.mod") {
+		if slices.ContainsFunc(packageManifests, func(m string) bool { return idx.Has(dir + "/" + m) }) {
 			dirs = append(dirs, dir)
 		}
 	}
@@ -68,10 +71,16 @@ func discoverWorkspaces(idx *FileIndex) ([]string, error) {
 		}
 	}
 
-	if idx.Manifests.PackageJSON == nil && idx.Manifests.GoMod == nil {
+	if py := idx.Manifests.Python; py != nil {
+		for _, dir := range pyWorkspaceDirs(idx, py.WorkspaceMembers, py.WorkspaceExclude) {
+			add(dir)
+		}
+	}
+
+	if idx.Manifests.PackageJSON == nil && idx.Manifests.GoMod == nil && idx.Manifests.Python == nil {
 		for _, f := range idx.files {
 			dir, name := path.Split(f.Path)
-			if (name == "package.json" || name == "go.mod") && strings.Count(dir, "/") == 1 {
+			if slices.Contains(packageManifests, name) && strings.Count(dir, "/") == 1 {
 				add(dir)
 			}
 		}

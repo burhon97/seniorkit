@@ -57,7 +57,7 @@
         "required": ["run", "format", "files"],
         "properties": {
           "run": { "$ref": "#/$defs/nonEmpty" },
-          "format": { "enum": ["govulncheck", "npm-audit"] },
+          "format": { "enum": ["govulncheck", "npm-audit", "pip-audit"] },
           "files": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/nonEmpty" } },
           "when": { "type": "string" }
         }
@@ -102,6 +102,10 @@
         },
         "glob": { "$ref": "#/$defs/nonEmpty" },
         "gomod_require": { "$ref": "#/$defs/nonEmpty" },
+        "py_require": {
+          "description": "A Python distribution the package depends on (pyproject.toml, Pipfile, or requirements files), any spelling (PEP 503).",
+          "$ref": "#/$defs/nonEmpty"
+        },
         "json_path": {
           "type": "object",
           "additionalProperties": false,
@@ -166,7 +170,8 @@
             "exclude": { "$ref": "#/$defs/globs" },
             "pattern": { "$ref": "#/$defs/nonEmpty" },
             "unless": { "$ref": "#/$defs/nonEmpty" },
-            "tests": { "type": "boolean" }
+            "tests": { "type": "boolean" },
+            "ignore_comments": { "description": "Skip matches on lines that hold only a comment (#, //, /*, *).", "type": "boolean" }
           }
         },
         "absent_regex": {
@@ -199,7 +204,8 @@
           "additionalProperties": false,
           "properties": {
             "npm": { "$ref": "#/$defs/globs" },
-            "go": { "$ref": "#/$defs/globs" }
+            "go": { "$ref": "#/$defs/globs" },
+            "python": { "$ref": "#/$defs/globs" }
           }
         }
       }

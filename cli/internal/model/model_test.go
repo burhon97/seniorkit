@@ -126,3 +126,26 @@ func TestRenderRunHelper(t *testing.T) {
 		}
 	}
 }
+
+func TestRenderPyHelper(t *testing.T) {
+	m, err := New([]*pack.Pack{testPack("a", []string{"package_manager"},
+		pack.Rule{ID: "a.commands.test", Section: "commands", Text: "Test: `{{py \"pytest\"}}`; JS: `{{run \"test\"}}`"},
+	)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := m.Select([]string{"a"}, nil, TargetClaude)[0]
+	for pms, want := range map[string]string{
+		"uv":       "Test: `uv run pytest`; JS: `npm test`",
+		"pip":      "Test: `python -m pytest`; JS: `npm test`",
+		"pip,uv":   "Test: `uv run pytest`; JS: `npm test`",
+		"pip,pnpm": "Test: `python -m pytest`; JS: `pnpm test`", // a monorepo: each helper picks its own manager
+		"poetry":   "Test: `poetry run pytest`; JS: `npm test`",
+		"":         "Test: `python -m pytest`; JS: `npm test`",
+	} {
+		got, err := r.Render(Data{Facets: map[string][]string{"package_manager": strings.Split(pms, ",")}})
+		if err != nil || got != want {
+			t.Errorf("%s: got %q, want %q (%v)", pms, got, want, err)
+		}
+	}
+}

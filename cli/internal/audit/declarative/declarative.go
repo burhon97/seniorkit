@@ -133,12 +133,27 @@ func regexRun(c *audit.Check, r *pack.Regex) (runFunc, error) {
 		if err != nil {
 			return nil, err
 		}
+		if r.IgnoreComments {
+			ms = slices.DeleteFunc(ms, func(m audit.Match) bool { return commentLine(in.Index, m) })
+		}
 		out := make([]audit.Finding, 0, len(ms))
 		for _, m := range ms {
 			out = append(out, c.Finding(m.File, m.Line))
 		}
 		return out, nil
 	}, nil
+}
+
+var commentRe = regexp.MustCompile(`^\s*(?:#|//|/\*|\*)`)
+
+// commentLine reports whether the matched line holds only a comment.
+func commentLine(idx *scan.FileIndex, m audit.Match) bool {
+	data, err := idx.Read(m.File, 0)
+	if err != nil {
+		return false
+	}
+	lines := strings.Split(string(data), "\n")
+	return m.Line >= 1 && m.Line <= len(lines) && commentRe.MatchString(lines[m.Line-1])
 }
 
 func absentRegexRun(c *audit.Check, r *pack.Regex) (func(audit.Scope) ([]audit.Finding, error), error) {
@@ -216,6 +231,14 @@ func manifestDepRun(c *audit.Check, deps pack.Deps) func(audit.Scope) ([]audit.F
 					if req == mod || strings.HasPrefix(req, mod+"/") {
 						out = append(out, c.FindingMsg("go.mod", lineOf(in.Index, "go.mod", req+" "), c.Title+": "+req))
 					}
+				}
+			}
+		}
+		if py := in.Index.Manifests.Python; py != nil {
+			for _, name := range deps.Python {
+				if py.HasDep(name) {
+					file, line := py.DepLine(in.Index, name)
+					out = append(out, c.FindingMsg(file, line, c.Title+": "+scan.NormalizePyName(name)))
 				}
 			}
 		}

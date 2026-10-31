@@ -266,8 +266,38 @@ func auditFindings(format string, r runResult) (vulns string, ok bool) {
 			return "", true
 		}
 		return fmt.Sprintf("%d critical, %d high (run the audit without --json for details)", v["critical"], v["high"]), true
+	case "pip-audit":
+		// pip-audit reports known vulnerabilities without a severity, so any
+		// is a block. It exits 1 when it found some, and also on errors, so
+		// the JSON decides.
+		var doc struct {
+			Dependencies []pipAuditDep `json:"dependencies"`
+		}
+		if err := json.Unmarshal([]byte(jsonPart(r.Output)), &doc); err != nil || doc.Dependencies == nil {
+			return "", false
+		}
+		var lines []string
+		for _, d := range doc.Dependencies {
+			for _, v := range d.Vulns {
+				fix := "no fixed version yet"
+				if len(v.FixVersions) > 0 {
+					fix = "fixed in " + strings.Join(v.FixVersions, ", ")
+				}
+				lines = append(lines, fmt.Sprintf("%s %s: %s (%s)", d.Name, d.Version, v.ID, fix))
+			}
+		}
+		return strings.Join(lines, "\n"), true
 	}
 	return "", false
+}
+
+type pipAuditDep struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	Vulns   []struct {
+		ID          string   `json:"id"`
+		FixVersions []string `json:"fix_versions"`
+	} `json:"vulns"`
 }
 
 // jsonPart trims anything a package manager printed around its JSON output.

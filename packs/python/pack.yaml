@@ -1,0 +1,487 @@
+# Python pack: Django, FastAPI, and Flask services managed with uv, Poetry, or pip.
+schema: 1
+id: python
+version: 0.1.0
+name: Python (Django, FastAPI, Flask)
+detect:
+  applies:
+    - file_exists: pyproject.toml
+    - file_exists: requirements.txt
+    - file_exists: Pipfile
+  facets:
+    - facet: language
+      value: python
+      any:
+        - file_exists: pyproject.toml
+        - file_exists: requirements.txt
+        - file_exists: Pipfile
+    - facet: framework
+      value: django
+      any:
+        - py_require: django
+    - facet: framework
+      value: fastapi
+      any:
+        - py_require: fastapi
+    - facet: framework
+      value: flask
+      any:
+        - py_require: flask
+    - facet: package_manager
+      value: uv
+      any:
+        - file_exists: uv.lock
+        - content_regex: { files: pyproject.toml, pattern: "(?m)^\\[tool\\.uv[.\\]]" }
+    - facet: package_manager
+      value: poetry
+      any:
+        - file_exists: poetry.lock
+        - content_regex: { files: pyproject.toml, pattern: "(?m)^\\[tool\\.poetry[.\\]]" }
+    - facet: package_manager
+      value: pdm
+      any:
+        - file_exists: pdm.lock
+    - facet: package_manager
+      value: pipenv
+      any:
+        - file_exists: Pipfile
+    - facet: package_manager
+      value: pip
+      any:
+        - file_exists: requirements.txt
+    - facet: orm
+      value: sqlalchemy
+      any:
+        - py_require: sqlalchemy
+        - py_require: flask-sqlalchemy
+    - facet: orm
+      value: sqlmodel
+      any:
+        - py_require: sqlmodel
+    - facet: orm
+      value: django
+      any:
+        - py_require: django
+    - facet: migrations
+      value: alembic
+      any:
+        - py_require: alembic
+        - py_require: flask-migrate
+    - facet: migrations
+      value: django
+      any:
+        - py_require: django
+    - facet: database
+      value: postgres
+      any:
+        - py_require: psycopg
+        - py_require: psycopg2
+        - py_require: psycopg2-binary
+        - py_require: asyncpg
+    - facet: database
+      value: mysql
+      any:
+        - py_require: mysqlclient
+        - py_require: pymysql
+    - facet: auth
+      value: jwt
+      any:
+        - py_require: pyjwt
+        - py_require: python-jose
+        - py_require: djangorestframework-simplejwt
+    - facet: validation
+      value: pydantic
+      any:
+        - py_require: pydantic
+        - py_require: fastapi
+    - facet: test
+      value: pytest
+      any:
+        - py_require: pytest
+    - facet: lint
+      value: ruff
+      any:
+        - py_require: ruff
+        - config_file: ruff.toml
+        - config_file: .ruff.toml
+        - content_regex: { files: pyproject.toml, pattern: "(?m)^\\[tool\\.ruff[.\\]]" }
+    - facet: lint
+      value: mypy
+      any:
+        - py_require: mypy
+        - config_file: mypy.ini
+        - content_regex: { files: pyproject.toml, pattern: "(?m)^\\[tool\\.mypy[.\\]]" }
+    - facet: deploy
+      value: docker
+      any:
+        - file_exists: Dockerfile
+    - facet: deploy
+      value: fly
+      any:
+        - file_exists: fly.toml
+# Commands the pre-commit hook runs before Claude commits (see verify in the schema).
+verify:
+  - name: lint
+    run: "{{py \"ruff check .\"}}"
+    when: "lint == \"ruff\""
+  - name: typecheck
+    run: "{{py \"mypy .\"}}"
+    when: "lint == \"mypy\""
+  - name: test
+    run: "{{py \"pytest\"}}"
+    when: "test == \"pytest\""
+dep_audit:
+  - run: "uv run pip-audit --format json --progress-spinner off"
+    format: pip-audit
+    files: [pyproject.toml, uv.lock]
+    when: "package_manager == \"uv\""
+  - run: "poetry run pip-audit --format json --progress-spinner off"
+    format: pip-audit
+    files: [pyproject.toml, poetry.lock]
+    when: "package_manager == \"poetry\" && package_manager != \"uv\""
+  - run: "pip-audit -r requirements.txt --format json --progress-spinner off"
+    format: pip-audit
+    files: [requirements.txt]
+    when: "package_manager == \"pip\" && !(package_manager in [\"uv\", \"poetry\"])"
+skills:
+  - id: python-api-endpoint
+    template: templates/skills/python-api-endpoint.md
+    when: "framework"
+  - id: python-db-migration
+    template: templates/skills/python-db-migration.md
+    when: "migrations"
+# Audit checks (see checks in the schema). Patterns are RE2 over the whole file, so anchors need (?m).
+checks:
+  - id: python.sql-injection
+    category: security
+    severity: high
+    confidence: 0.8
+    title: SQL built with an f-string, % or + instead of parameters
+    fix: "Pass values as parameters: `cursor.execute(sql, params)`, SQLAlchemy `text(\"... :id\")` with bind values, or the ORM; never format a query string."
+    regex:
+      files: ["**/*.py"]
+      ignore_comments: true
+      pattern: '\.(?:execute|executemany|executescript|raw|extra)\(\s*(?:f"|f''|"[^"\n]*"\s*(?:%|\+|\.format\()|''[^''\n]*''\s*(?:%|\+|\.format\())|\btext\(\s*(?:f"|f'')'
+  - id: python.shell-injection
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Command run through a shell
+    fix: "Call `subprocess.run([program, *args], check=True)` with an argument list and no `shell=True`; validate every argument that comes from input."
+    regex:
+      files: ["**/*.py"]
+      ignore_comments: true
+      pattern: '\bsubprocess\.(?:run|call|check_call|check_output|Popen)\([^)]*\bshell\s*=\s*True|\bos\.(?:system|popen)\('
+  - id: python.unsafe-deserialization
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Data deserialized with pickle, marshal, or dill
+    fix: "Deserialize untrusted data as JSON (or with a schema such as Pydantic); keep pickle for data this process wrote itself."
+    regex:
+      files: ["**/*.py"]
+      ignore_comments: true
+      pattern: '\b(?:pickle|cPickle|_pickle|dill|marshal)\.loads?\('
+  - id: python.unsafe-yaml
+    category: security
+    severity: high
+    confidence: 0.9
+    title: YAML loaded with a loader that can run code
+    fix: "Use `yaml.safe_load` (or `Loader=yaml.SafeLoader`)."
+    regex:
+      files: ["**/*.py"]
+      ignore_comments: true
+      pattern: '\byaml\.unsafe_load(?:_all)?\(|\byaml\.load(?:_all)?\([^)]*\bLoader\s*=\s*(?:yaml\.)?(?:Unsafe|Full)?Loader\b|\byaml\.load\((?:[^,()]|\([^()]*\))+\)'
+  - id: python.eval
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Code run at runtime with eval or exec
+    fix: "Remove eval and exec; parse data with `json.loads` or `ast.literal_eval` and dispatch on known values."
+    regex:
+      files: ["**/*.py"]
+      ignore_comments: true
+      pattern: '(?:^|[^.\w])(?:eval|exec)\('
+  - id: python.tls-verify-disabled
+    category: security
+    severity: high
+    confidence: 1
+    title: TLS certificate verification is disabled
+    fix: "Remove `verify=False` and `CERT_NONE`; for a private CA, pass its bundle with `verify=\"/path/ca.pem\"`."
+    regex:
+      files: ["**/*.py"]
+      ignore_comments: true
+      pattern: '\bverify\s*=\s*False\b|\bssl\._create_unverified_context\(|\bcert_reqs\s*=\s*(?:ssl\.)?["'']?CERT_NONE'
+  - id: python.django-debug
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Django DEBUG is on in settings
+    fix: "Set `DEBUG = os.environ.get(\"DJANGO_DEBUG\") == \"1\"` (off by default) so production never shows tracebacks."
+    when: "framework == \"django\""
+    regex:
+      files: ["**/settings.py", "**/settings/*.py"]
+      pattern: '(?m)^DEBUG\s*=\s*True\b'
+  - id: python.django-allowed-hosts
+    category: security
+    severity: medium
+    confidence: 0.9
+    title: Django ALLOWED_HOSTS accepts any host
+    fix: "List the real host names in `ALLOWED_HOSTS`, read from the environment."
+    when: "framework == \"django\""
+    regex:
+      files: ["**/settings.py", "**/settings/*.py"]
+      pattern: '(?m)^ALLOWED_HOSTS\s*=\s*\[\s*["'']\*["'']'
+  - id: python.django-secret-key
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Django SECRET_KEY is hardcoded in settings
+    fix: "Read `SECRET_KEY` from the environment (`os.environ[\"DJANGO_SECRET_KEY\"]`), add the name to .env.example, and rotate the committed key."
+    when: "framework == \"django\""
+    regex:
+      files: ["**/settings.py", "**/settings/*.py"]
+      pattern: '(?m)^SECRET_KEY\s*=\s*["''][^"''\n]{8,}["'']'
+  - id: python.flask-debug
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Flask runs with the debugger enabled
+    fix: "Remove `debug=True`; use `flask run --debug` locally and a WSGI server (gunicorn) in production."
+    when: "framework == \"flask\""
+    regex:
+      files: ["**/*.py"]
+      ignore_comments: true
+      pattern: '\.run\([^)]*\bdebug\s*=\s*True'
+  - id: python.weak-password-hash
+    category: security
+    severity: high
+    confidence: 0.7
+    title: Password hashed with MD5 or SHA-1
+    fix: "Hash passwords with argon2 (argon2-cffi), bcrypt, or Django's `make_password`; never with a plain digest."
+    regex:
+      files: ["**/*.py"]
+      ignore_comments: true
+      pattern: '(?i)\bhashlib\.(?:md5|sha1)\([^)\n]*(?:password|passwd|pwd)'
+  - id: python.insecure-random
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Token or secret generated with the random module
+    fix: "Use the `secrets` module (`secrets.token_urlsafe(32)`) for tokens, keys, and one-time codes."
+    regex:
+      files: ["**/*.py"]
+      ignore_comments: true
+      pattern: '(?i)\b\w*(?:token|secret|password|api_key|nonce|otp|salt)\w*\s*=[^=\n]*\brandom\.(?:random|randint|choice|choices|randrange|getrandbits|sample)\('
+  - id: python.unescaped-html
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: HTML marked safe, which turns off escaping
+    fix: "Let the template escape the value; if markup is required, build it with `format_html` or sanitize it (nh3) before marking it safe."
+    regex:
+      files: ["**/*.py", "**/*.html", "**/*.jinja", "**/*.jinja2", "**/*.j2"]
+      ignore_comments: true
+      pattern: '\bmark_safe\(|\bMarkup\(|\|\s*safe\s*\}\}|\bautoescape\s*=\s*False'
+  - id: python.tempfile-mktemp
+    category: security
+    severity: low
+    confidence: 1
+    title: Temporary file name created with tempfile.mktemp
+    fix: "Use `tempfile.NamedTemporaryFile` or `tempfile.mkstemp`, which create the file atomically."
+    regex:
+      files: ["**/*.py"]
+      ignore_comments: true
+      pattern: '\btempfile\.mktemp\('
+  - id: python.deprecated-crypto
+    category: security
+    severity: high
+    confidence: 1
+    title: Unmaintained crypto or JWT library with known vulnerabilities
+    fix: "Replace pycrypto with `cryptography` (or pycryptodome), and python-jose with PyJWT; pin the accepted algorithms when decoding tokens."
+    manifest_dep:
+      python: [pycrypto, python-jose]
+  - id: python.no-linter
+    category: quality
+    severity: low
+    title: No Python linter configured
+    fix: "Add Ruff (`[tool.ruff]` in pyproject.toml) with the `S` (bandit) rules enabled, and run it in CI."
+    when: "!lint"
+    absent_file: ["ruff.toml", ".ruff.toml", ".flake8", ".pylintrc"]
+rules:
+  - id: python.stack.django
+    section: stack
+    level: info
+    when: "framework == \"django\""
+    text: "Django project: one app per domain area, settings in a settings module, schema changes through `manage.py makemigrations`."
+  - id: python.stack.fastapi
+    section: stack
+    level: info
+    when: "framework == \"fastapi\""
+    text: "FastAPI service with Pydantic models for every request and response body."
+  - id: python.stack.flask
+    section: stack
+    level: info
+    when: "framework == \"flask\""
+    text: "Flask application organized in blueprints."
+  - id: python.stack.orm
+    section: stack
+    level: info
+    when: "orm && framework != \"django\""
+    text: "Database access: {{facet \"orm\"}}{{if has \"database\" \"postgres\"}} on PostgreSQL{{end}}{{if has \"migrations\" \"alembic\"}}; migrations with Alembic{{end}}."
+  - id: python.stack.uv
+    section: stack
+    level: info
+    when: "package_manager == \"uv\""
+    text: "Dependencies: uv. Add them with `uv add` and commit `uv.lock`."
+  - id: python.stack.poetry
+    section: stack
+    level: info
+    when: "package_manager == \"poetry\" && package_manager != \"uv\""
+    text: "Dependencies: Poetry. Add them with `poetry add` and commit `poetry.lock`."
+  - id: python.stack.pip
+    section: stack
+    level: info
+    when: "!(package_manager in [\"uv\", \"poetry\"])"
+    text: "Dependencies: pinned in requirements files; never install a package without adding it there."
+  - id: python.commands.test
+    section: commands
+    level: info
+    when: "test == \"pytest\""
+    text: "Test: `{{py \"pytest\"}}`"
+  - id: python.commands.lint
+    section: commands
+    level: info
+    when: "lint == \"ruff\""
+    text: "Lint: `{{py \"ruff check .\"}}`; format: `{{py \"ruff format .\"}}`"
+  - id: python.commands.typecheck
+    section: commands
+    level: info
+    when: "lint == \"mypy\""
+    text: "Typecheck: `{{py \"mypy .\"}}`"
+  - id: python.commands.django
+    section: commands
+    level: info
+    when: "framework == \"django\""
+    text: "Django checks: `{{py \"python manage.py check\"}}`; migrations: `{{py \"python manage.py makemigrations --check\"}}`"
+  - id: python.commands.vuln
+    section: commands
+    level: info
+    text: "Vulnerabilities: `pip-audit`"
+  - id: python.commands.verify
+    section: commands
+    level: must
+    text: "Before calling a task done, run the lint, typecheck, and test commands above and fix every failure."
+  - id: python.architecture.types
+    section: architecture
+    level: must
+    text: "Type-hint every function signature; model structured data with dataclasses or Pydantic, not untyped dicts or `Any`."
+  - id: python.architecture.layers
+    section: architecture
+    level: must
+    when: "framework"
+    text: "Keep views and route handlers thin: validate input, call a service function, return a response. Database code goes in models or a repository module."
+  - id: python.architecture.fastapi-deps
+    section: architecture
+    level: must
+    when: "framework == \"fastapi\""
+    text: "Get the database session and the current user through `Depends`; never open sessions or read globals inside a route."
+  - id: python.architecture.async
+    section: architecture
+    level: never
+    when: "framework == \"fastapi\""
+    text: "Never call blocking I/O (requests, `time.sleep`, a sync database driver) inside an `async def` route; use an async client or a plain `def` route."
+  - id: python.architecture.errors
+    section: architecture
+    level: never
+    text: "Never use a bare `except:` or `except Exception: pass`; catch specific exceptions, add context, and re-raise or return a clear error."
+  - id: python.architecture.config
+    section: architecture
+    level: must
+    text: "Read configuration from environment variables in one settings module; add every new variable to `.env.example`."
+  - id: python.architecture.logging
+    section: architecture
+    level: should
+    text: "Log with the `logging` module, never `print`; never log secrets, tokens, passwords, or full request bodies."
+  - id: python.architecture.dependencies
+    section: architecture
+    level: should
+    text: "Prefer the standard library; ask before adding a dependency, and add it through the package manager so the lockfile changes with it."
+  - id: python.security.sql
+    section: security
+    level: never
+    text: "Never build SQL with f-strings, `%`, `+`, or `.format()`; pass parameters (`cursor.execute(sql, params)`, SQLAlchemy bind values) or use the ORM."
+  - id: python.security.shell
+    section: security
+    level: never
+    text: "Never use `shell=True` or `os.system`; call `subprocess.run` with an argument list and validate every argument from input."
+  - id: python.security.deserialize
+    section: security
+    level: never
+    text: "Never unpickle or `yaml.load` untrusted data, and never `eval` or `exec` it; use JSON or `yaml.safe_load`."
+  - id: python.security.http
+    section: security
+    level: must
+    text: "Set a timeout on every outbound HTTP call, and never pass `verify=False`."
+  - id: python.security.input
+    section: security
+    level: must
+    when: "framework"
+    text: "Validate every request body, query, and path parameter with Pydantic models, Django forms, or serializers before use."
+  - id: python.security.django
+    section: security
+    level: must
+    when: "framework == \"django\""
+    text: "Production settings: `DEBUG = False`, `SECRET_KEY` from the environment, explicit `ALLOWED_HOSTS`, and `SECURE_*` and secure-cookie settings on."
+  - id: python.security.flask
+    section: security
+    level: never
+    when: "framework == \"flask\""
+    text: "Never run Flask with `debug=True` outside local development, and never hardcode `SECRET_KEY`."
+  - id: python.security.secrets
+    section: security
+    level: never
+    text: "Never hardcode secrets or credentials; read them from the environment."
+  - id: python.security.crypto
+    section: security
+    level: never
+    text: "Never use `random` for tokens or keys (use `secrets`), and never hash passwords with MD5 or SHA-1 (use argon2 or bcrypt)."
+  - id: python.security.errors
+    section: security
+    level: must
+    when: "framework"
+    text: "Return generic error messages to clients; keep tracebacks and internal details in logs."
+  - id: python.security.jwt
+    section: security
+    level: must
+    when: "auth == \"jwt\""
+    text: "Decode JWTs with an explicit `algorithms=[...]` and validate expiry, issuer, and audience."
+  - id: python.security.paths
+    section: security
+    level: must
+    text: "Resolve user-supplied file paths against a base directory and reject any path that ends up outside it."
+  - id: python.testing.pytest
+    section: testing
+    level: must
+    when: "test == \"pytest\""
+    text: "Write pytest tests for every behavior change, including invalid-input and unauthorized cases."
+  - id: python.testing.fixtures
+    section: testing
+    level: should
+    when: "test == \"pytest\""
+    text: "Use pytest fixtures for setup and `tmp_path` for files; tests share no mutable state."
+  - id: python.testing.fastapi
+    section: testing
+    level: should
+    when: "framework == \"fastapi\""
+    text: "Test routes with `TestClient` and `app.dependency_overrides` instead of patching globals."
+  - id: python.testing.django
+    section: testing
+    level: should
+    when: "framework == \"django\""
+    text: "Test views through Django's test client (`pytest-django` or `TestCase`), including permission checks."
+  - id: python.testing.database
+    section: testing
+    level: should
+    when: "orm"
+    text: "Test database code against a real database (the test database or testcontainers), not mocks."

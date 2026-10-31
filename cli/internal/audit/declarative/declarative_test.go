@@ -2,6 +2,7 @@ package declarative
 
 import (
 	"context"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -203,6 +204,54 @@ func TestManifestChecksRunPerWorkspace(t *testing.T) {
 	// The root README satisfies absent_file in every package, absent_regex looks only
 	// inside each package, and findings name the workspace's files.
 	want := "demo.left-pad a/package.json:1|demo.no-version a/config.json:0|demo.no-version b/config.json:0|demo.no-license-header b:0"
+	if s := strings.Join(got, "|"); s != want {
+		t.Fatalf("findings:\n%s\nwant:\n%s", s, want)
+	}
+}
+
+const pyPack = `schema: 1
+id: demo
+version: 0.0.1
+name: Demo
+detect:
+  applies:
+    - file_exists: pyproject.toml
+  facets: []
+rules: []
+checks:
+  - id: demo.eval
+    category: security
+    severity: high
+    title: eval
+    fix: Remove it.
+    regex: { files: ["**/*.py"], pattern: 'eval\(', ignore_comments: true }
+  - id: demo.bad-dep
+    category: security
+    severity: high
+    title: Banned dependency
+    fix: Remove it.
+    manifest_dep: { python: [PyCrypto] }
+`
+
+func TestPythonChecks(t *testing.T) {
+	checks, err := FromPacks(packs(t, pyPack))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := project(t, map[string]string{
+		"a.py":             "# eval(x) was here\n    # eval(y)\nresult = eval(z)\n",
+		"pyproject.toml":   "[project]\nname = \"x\"\n",
+		"requirements.txt": "flask==3.0\npycrypto==2.6.1\n",
+	}, detect.Facets{})
+	res, err := audit.Run(context.Background(), in, checks, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, f := range res.Findings {
+		got = append(got, fmt.Sprintf("%s %s:%d %s", f.CheckID, f.File, f.Line, f.Message))
+	}
+	want := "demo.bad-dep requirements.txt:2 Banned dependency: pycrypto|demo.eval a.py:3 eval"
 	if s := strings.Join(got, "|"); s != want {
 		t.Fatalf("findings:\n%s\nwant:\n%s", s, want)
 	}

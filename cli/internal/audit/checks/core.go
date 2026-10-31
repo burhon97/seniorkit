@@ -20,7 +20,7 @@ import (
 const MaxConfigLines = 200
 
 // codeFiles are the source files the cross-stack checks read.
-var codeFiles = []string{"**/*.go", "**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs"}
+var codeFiles = []string{"**/*.go", "**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.py"}
 
 // Builtin returns every built-in check.
 func Builtin() []*audit.Check {
@@ -162,13 +162,14 @@ func mergeKeys(a, b map[string][]string) map[string][]string {
 }
 
 var (
-	envReadRe   = regexp.MustCompile(`process\.env\.|import\.meta\.env\.|os\.Getenv\(|os\.LookupEnv\(`)
-	corsAnyRe   = regexp.MustCompile(`(?i)origin["']?\s*:\s*["']\*["']|Access-Control-Allow-Origin["']?\s*,\s*["']\*["']|Allow(?:ed)?Origins:\s*\[\]string\{\s*"\*"`)
-	corsCredsRe = regexp.MustCompile(`(?i)credentials["']?\s*:\s*true|Allow-Credentials["']?\s*,\s*["']true|AllowCredentials:\s*true`)
+	envReadRe   = regexp.MustCompile(`process\.env\.|import\.meta\.env\.|os\.Getenv\(|os\.LookupEnv\(|os\.environ\b|os\.getenv\(`)
+	corsAnyRe   = regexp.MustCompile(`(?i)origin["']?\s*:\s*["']\*["']|Access-Control-Allow-Origin["']?\s*,\s*["']\*["']|Allow(?:ed)?Origins:\s*\[\]string\{\s*"\*"|allow_origins\s*=\s*\[\s*["']\*["']|CORS_(?:ORIGIN|ALLOW)_ALL(?:_ORIGINS)?\s*=\s*True`)
+	corsCredsRe = regexp.MustCompile(`(?i)credentials["']?\s*:\s*true|Allow-Credentials["']?\s*,\s*["']true|AllowCredentials:\s*true|allow_credentials\s*=\s*True|CORS_ALLOW_CREDENTIALS\s*=\s*True`)
 	// seniorkit-ignore security.weak-jwt: this is the check's own pattern, not a JWT call.
-	weakJWTRe     = regexp.MustCompile("jwt\\.(?:sign|verify)\\([^,()]+,\\s*[\"'`][^\"'`]{0,64}[\"'`]|algorithms\\s*:\\s*\\[[^\\]]*[\"']none[\"']|SigningMethodNone|UnsafeAllowNoneSignatureType|SignedString\\(\\[\\]byte\\(\"")
+	weakJWTRe     = regexp.MustCompile("jwt\\.(?:sign|verify)\\([^,()]+,\\s*[\"'`][^\"'`]{0,64}[\"'`]|algorithms\\s*:\\s*\\[[^\\]]*[\"']none[\"']|SigningMethodNone|UnsafeAllowNoneSignatureType|SignedString\\(\\[\\]byte\\(\"|jwt\\.encode\\([^,()]+,\\s*[\"'][^\"']{0,64}[\"']|algorithms\\s*=\\s*\\[[^\\]]*[\"']none[\"']|[\"']verify_signature[\"']\\s*:\\s*False")
 	envExampleRe  = []string{".env.example", ".env.sample", ".env.template"}
 	lockfiles     = []string{"package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "npm-shrinkwrap.json"}
+	pyLockfiles   = []string{"uv.lock", "poetry.lock", "pdm.lock", "Pipfile.lock"}
 	ciFiles       = []string{".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", ".circleci/config.yml", "azure-pipelines.yml", "bitbucket-pipelines.yml", "Jenkinsfile"}
 	sourceExclude = []string{"**/*.d.ts", "**/*.config.*", "**/*.min.js"}
 )
@@ -268,7 +269,7 @@ func security() []*audit.Check {
 			}),
 		once(&audit.Check{Meta: meta("security.missing-lockfile", audit.Medium, 1,
 			"Dependencies are not locked",
-			"Commit the lockfile (package-lock.json, pnpm-lock.yaml, yarn.lock, or go.sum) so every install gets the audited versions."),
+			"Commit the lockfile (package-lock.json, pnpm-lock.yaml, yarn.lock, go.sum, uv.lock, or poetry.lock, or pinned requirements) so every install gets the audited versions."),
 			Applies: anyPack},
 			func(in *audit.Input) bool {
 				// A workspace may share the root's lockfile (npm, pnpm, yarn).
@@ -280,6 +281,10 @@ func security() []*audit.Check {
 						return true
 					}
 					if m.GoMod != nil && len(m.GoMod.Requires) > 0 && !s.Index.Has("go.sum") {
+						return true
+					}
+					if py := m.Python; py != nil && len(py.Deps)+len(py.DevDeps) > 0 && (!py.Requirements || !py.Pinned) &&
+						!slices.ContainsFunc(pyLockfiles, func(f string) bool { return locked(s, f) }) {
 						return true
 					}
 				}

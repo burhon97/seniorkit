@@ -14,7 +14,8 @@ import (
 // findings matter less.
 func IsTestFile(p string) bool {
 	base := path.Base(p)
-	if strings.HasSuffix(base, "_test.go") || strings.Contains(base, ".test.") || strings.Contains(base, ".spec.") {
+	if strings.HasSuffix(base, "_test.go") || strings.Contains(base, ".test.") || strings.Contains(base, ".spec.") ||
+		strings.HasSuffix(base, ".py") && (strings.HasPrefix(base, "test_") || strings.HasSuffix(base, "_test.py") || base == "conftest.py") {
 		return true
 	}
 	for _, dir := range []string{"__tests__", "testdata", "fixtures", "e2e", "tests", "test"} {

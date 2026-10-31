@@ -30,9 +30,9 @@ From your project root:
 seniorkit init
 ```
 
-SeniorKit detects your stack (TypeScript or Go), shows a diff of `CLAUDE.md`, `AGENTS.md`, and `.claude/`, and writes only what you approve. Your own text outside the SeniorKit blocks is never changed. Run `seniorkit update` after your stack changes.
+SeniorKit detects your stack (TypeScript with React, Next.js, or Node; Go; or Python with Django, FastAPI, or Flask, managed by uv, Poetry, or pip), shows a diff of `CLAUDE.md`, `AGENTS.md`, and `.claude/`, and writes only what you approve. Your own text outside the SeniorKit blocks is never changed. Run `seniorkit update` after your stack changes.
 
-In a monorepo, run it once at the repository root. Packages declared in `go.work`, package.json `workspaces`, or `pnpm-workspace.yaml` are detected one by one, and `CLAUDE.md` lists each package's commands.
+In a monorepo, run it once at the repository root. Packages declared in `go.work`, package.json `workspaces`, `pnpm-workspace.yaml`, or uv's `[tool.uv.workspace]` are detected one by one, and `CLAUDE.md` lists each package's commands.
 
 ## 4. Audit your project
 

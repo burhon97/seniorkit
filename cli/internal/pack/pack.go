@@ -56,12 +56,15 @@ type Regex struct {
 	Pattern string   `yaml:"pattern"`
 	Unless  string   `yaml:"unless"`
 	Tests   bool     `yaml:"tests"`
+	// IgnoreComments skips matches on lines that are only a comment.
+	IgnoreComments bool `yaml:"ignore_comments"`
 }
 
 // Deps lists dependencies by ecosystem.
 type Deps struct {
-	NPM []string `yaml:"npm"`
-	Go  []string `yaml:"go"`
+	NPM    []string `yaml:"npm"`
+	Go     []string `yaml:"go"`
+	Python []string `yaml:"python"`
 }
 
 // Detectors counts the detectors set on c; a valid check has exactly one.
@@ -120,6 +123,7 @@ type Condition struct {
 	ConfigFile   string        `yaml:"config_file,omitempty" json:"config_file,omitempty"`
 	Glob         string        `yaml:"glob,omitempty" json:"glob,omitempty"`
 	GomodRequire string        `yaml:"gomod_require,omitempty" json:"gomod_require,omitempty"`
+	PyRequire    string        `yaml:"py_require,omitempty" json:"py_require,omitempty"`
 	JSONPath     *JSONRef      `yaml:"json_path,omitempty" json:"json_path,omitempty"`
 	JSONKeys     *JSONRef      `yaml:"json_keys,omitempty" json:"json_keys,omitempty"`
 	ContentRegex *ContentRegex `yaml:"content_regex,omitempty" json:"content_regex,omitempty"`

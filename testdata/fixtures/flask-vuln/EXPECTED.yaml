@@ -1,0 +1,30 @@
+# Facets detection must produce (SC1) and every issue planted in this fixture (SC3, SC17).
+# The audit benchmark requires exactly these findings: check id, file, and line (0 = file-level).
+facets:
+  auth: [jwt]
+  framework: [flask]
+  language: [python]
+  orm: [sqlalchemy]
+  package_manager: [pip]
+findings:
+  - { check: ai.missing-agents-md, file: "", line: 0 }
+  - { check: ai.missing-claude-md, file: "", line: 0 }
+  - { check: ai.no-hooks, file: "", line: 0 }
+  - { check: python.deprecated-crypto, file: "requirements.txt", line: 5 }
+  - { check: python.eval, file: "shop/app.py", line: 41 }
+  - { check: python.flask-debug, file: "shop/app.py", line: 76 }
+  - { check: python.insecure-random, file: "shop/app.py", line: 54 }
+  - { check: python.no-linter, file: "", line: 0 }
+  - { check: python.shell-injection, file: "shop/app.py", line: 27 }
+  - { check: python.shell-injection, file: "shop/app.py", line: 72 }
+  - { check: python.sql-injection, file: "shop/app.py", line: 21 }
+  - { check: python.tempfile-mktemp, file: "shop/app.py", line: 68 }
+  - { check: python.tls-verify-disabled, file: "shop/app.py", line: 46 }
+  - { check: python.unescaped-html, file: "shop/app.py", line: 64 }
+  - { check: python.unsafe-deserialization, file: "shop/app.py", line: 33 }
+  - { check: python.unsafe-yaml, file: "shop/app.py", line: 34 }
+  - { check: python.weak-password-hash, file: "shop/app.py", line: 50 }
+  - { check: quality.no-ci, file: "", line: 0 }
+  - { check: quality.no-tests, file: "", line: 0 }
+  - { check: security.missing-lockfile, file: "", line: 0 }
+  - { check: security.weak-jwt, file: "shop/app.py", line: 59 }

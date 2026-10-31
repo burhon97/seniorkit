@@ -12,6 +12,7 @@ import (
 type Manifests struct {
 	PackageJSON *PackageJSON
 	GoMod       *GoMod
+	Python      *Python
 }
 
 // PackageJSON is the subset of package.json that SeniorKit uses.
@@ -71,5 +72,10 @@ func parseManifests(idx *FileIndex) (Manifests, error) {
 		}
 		m.GoMod = gm
 	}
+	py, err := parsePython(idx)
+	if err != nil {
+		return m, err
+	}
+	m.Python = py
 	return m, nil
 }

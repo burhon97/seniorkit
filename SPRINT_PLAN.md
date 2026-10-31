@@ -469,6 +469,51 @@ Planned capacity assumes 1–2 developers working with AI assistants (see OQ1). 
 17. **Gating default.** Should the Action fail on new findings of `medium` and above by default (the plan's choice), or report only until a team opts in?
 18. **Release timing.** Is v0.1.0 released at the start of Sprint 7 (the plan assumes so), or should T4–T7 wait for the next sprint?
 
+### Sprint 8 — Python pack (v0.3)
+
+> Added and approved 2026-10-31 with the defaults for OQ19–OQ21. Needs no release, public repository, or host.
+>
+> **Status:** T1–T11 are done. `make verify-mvp` passes SC17 with 4 Python fixtures and 16 Python issue types. Still manual: run the generated hooks in a real Claude Code session on a Python project (as SC9 for TypeScript and Go).
+
+**Goal:** `init`, `update`, `audit`, and the hooks work on a Python project (Django, FastAPI, or Flask, managed with uv, Poetry, or pip) as well as they do on TypeScript and Go.
+
+**Why this sprint:** Python is the largest stack SeniorKit does not cover, and adding it tests the claim that a new stack is a pack, not a core change. The only core changes allowed are parsers and generic extension points that any later pack can reuse.
+
+**New success criteria**
+
+| # | Success criterion |
+|---|---|
+| SC17 | The Python fixtures meet SC1–SC4 and SC14: exact facets, clean fixtures ≥ 90 after `init`, 100% recall on planted issues, no medium-or-above false positive, valid SARIF. The vulnerable fixtures exercise ≥ 12 Python issue types. |
+
+**User stories**
+- As a FastAPI or Django developer, I want `seniorkit init` to know my framework, package manager, and test runner, so the rules and commands fit my project.
+- As a vibecoder writing Python with an AI assistant, I want the audit to catch SQL built with f-strings, `shell=True`, unsafe deserialization, and debug mode in production.
+
+| ID | Area | Size | Deps | Task | Acceptance criteria |
+|---|---|---|---|---|---|
+| S8-T1 | cli | M | – | Python manifests in the scanner: `pyproject.toml` (PEP 621 dependencies and optional dependencies, PEP 735 dependency groups, Poetry and uv sections, `requires-python`) and `requirements*.txt`. Names are normalized (PEP 503). A malformed file is an error naming the file. | Table tests per format. Comments, extras, markers, `-r` includes, and URLs don't break parsing. |
+| S8-T2 | cli | M | T1 | Generic extension points: the condition `py_require`, `manifest_dep.python`, `pyproject.toml` as a workspace manifest, and uv workspace `members`. | Unit tests. The pack schema documents both. No Python-specific code outside scan and these two switches. |
+| S8-T3 | infra | L | – | Fixtures `fastapi-clean`, `django-clean`, `flask-vuln`, and `django-vuln`, with `EXPECTED.yaml`. | The benchmark and verify-mvp pick them up with no list to edit. |
+| S8-T4 | packs | M | T2 | Python pack detection: framework, package manager (uv, Poetry, PDM, Pipenv, pip), ORM (SQLAlchemy, SQLModel, Django ORM), migrations (Alembic, Django), database, auth (JWT), validation (Pydantic), test (pytest), lint (Ruff, mypy), deploy (Docker, Fly). | Facets equal `EXPECTED.yaml` on every Python fixture (SC1). |
+| S8-T5 | packs | L | T4 | Python rules (≤ 40) and two skills (API endpoint, DB migration). Commands use the package manager (`uv run pytest`, `poetry run pytest`, `python -m pytest`). | Generated `CLAUDE.md` ≤ 120 lines on the clean fixtures (SC5). Golden files. |
+| S8-T6 | cli | M | T5 | Hooks: pre-commit runs Ruff, mypy (when configured), and pytest. Dependency audits run `pip-audit` when a manifest or lockfile changes, with a warning when it is missing. | Hook tests for the commands and the `pip-audit` output format. |
+| S8-T7 | packs | L | T2 | About 15 Python security checks: SQL built with f-strings, `%`, or `+` passed to `execute`, `raw`, or `text`; `shell=True` and `os.system`; `pickle`/`marshal` loads; `yaml.load` without a safe loader; `eval`/`exec`; `verify=False`; Django `DEBUG = True`, `ALLOWED_HOSTS = ['*']`, a hardcoded `SECRET_KEY`; Flask `debug=True`; JWT decode without signature checks; MD5 or SHA-1 for passwords; `random` for tokens; `mark_safe` on input; `tempfile.mktemp`. | Each check fires on a vulnerable fixture and not on the clean ones (SC3, SC4). |
+| S8-T8 | cli | S | T1 | Core checks learn Python: source and test files (`test_*.py`, `conftest.py`), env reads (`os.environ`, `os.getenv`), Python lockfiles (`uv.lock`, `poetry.lock`, `pdm.lock`, `Pipfile.lock`, fully pinned requirements), CORS and JWT patterns. | Firing and non-firing tests per check. |
+| S8-T9 | cli | S | – | `ignore_comments` for regex checks: matches on comment-only lines (`#`, `//`, `/*`, `*`) are skipped. The Python checks use it. | A commented-out `eval(` is not reported (test). |
+| S8-T10 | infra | S | T3–T8 | SC17 in `make verify-mvp`. | Green in CI. |
+| S8-T11 | docs | S | all | Pack-authoring docs for `py_require` and `ignore_comments`, the quick start for Python, the checks catalog, ADR-0011, and the CHANGELOG. | The generated docs diff check passes. |
+
+**Definition of Done:** SC1–SC8, SC11, SC14, SC15, and SC17 are green. `docs/checks.md` lists the Python checks. The core gained no Python branches outside the scanner and the two generic switches.
+**Demo:** run `init` on `fastapi-clean` and show the uv commands in `CLAUDE.md` → run `audit` on `flask-vuln` and fix the f-string SQL → re-audit and watch the score rise.
+
+**Out of scope:** Jupyter notebooks, conda, type-aware or AST analysis of Python (the checks are patterns, with confidence below 1 where heuristic), and Python versions below 3.10.
+
+**Open questions for Sprint 8** (answered with the defaults)
+
+19. **Frameworks:** Django, FastAPI, and Flask. Yes.
+20. **Package managers:** uv, Poetry, and pip get commands; PDM and Pipenv are detected and get the commands through `pdm run` or `pipenv run`.
+21. **Minimum Python:** 3.10.
+
 ## 6. Risks and mitigations
 
 | Risk | Likelihood / impact | Mitigation |

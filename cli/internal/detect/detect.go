@@ -234,6 +234,10 @@ func (e *evaluator) eval(c pack.Condition) (match, error) {
 				return match{ok: true, evidence: []string{"go.mod"}}, nil
 			}
 		}
+	case c.PyRequire != "":
+		if py := e.idx.Manifests.Python; py != nil && py.HasDep(c.PyRequire) {
+			return match{ok: true, evidence: py.Sources[:1]}, nil
+		}
 	case c.JSONPath != nil:
 		v, err := e.jsonAt(*c.JSONPath)
 		if err != nil {

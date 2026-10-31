@@ -1,0 +1,61 @@
+<!-- seniorkit:begin id=intro hash=82ab49b35507 -->
+# CLAUDE.md
+
+Project guidance for Claude Code. Blocks between `seniorkit` markers are managed by
+SeniorKit (`seniorkit update`); add your own rules outside them and they are kept.
+<!-- seniorkit:end id=intro -->
+
+<!-- seniorkit:begin id=stack hash=7986502dbc3a -->
+## Stack
+
+- FastAPI service with Pydantic models for every request and response body.
+- Database access: sqlalchemy on PostgreSQL; migrations with Alembic.
+- Dependencies: uv. Add them with `uv add` and commit `uv.lock`.
+<!-- seniorkit:end id=stack -->
+
+<!-- seniorkit:begin id=commands hash=fe41607ea276 -->
+## Commands
+
+- Test: `uv run pytest`
+- Lint: `uv run ruff check .`; format: `uv run ruff format .`
+- Typecheck: `uv run mypy .`
+- Vulnerabilities: `pip-audit`
+- Before calling a task done, run the lint, typecheck, and test commands above and fix every failure.
+<!-- seniorkit:end id=commands -->
+
+<!-- seniorkit:begin id=architecture hash=4dafd6b675d6 -->
+## Architecture
+
+- Type-hint every function signature; model structured data with dataclasses or Pydantic, not untyped dicts or `Any`.
+- Keep views and route handlers thin: validate input, call a service function, return a response. Database code goes in models or a repository module.
+- Get the database session and the current user through `Depends`; never open sessions or read globals inside a route.
+- Never call blocking I/O (requests, `time.sleep`, a sync database driver) inside an `async def` route; use an async client or a plain `def` route.
+- Never use a bare `except:` or `except Exception: pass`; catch specific exceptions, add context, and re-raise or return a clear error.
+- Read configuration from environment variables in one settings module; add every new variable to `.env.example`.
+- Log with the `logging` module, never `print`; never log secrets, tokens, passwords, or full request bodies.
+- Prefer the standard library; ask before adding a dependency, and add it through the package manager so the lockfile changes with it.
+<!-- seniorkit:end id=architecture -->
+
+<!-- seniorkit:begin id=security hash=8c977f4848a4 -->
+## Security
+
+- Never build SQL with f-strings, `%`, `+`, or `.format()`; pass parameters (`cursor.execute(sql, params)`, SQLAlchemy bind values) or use the ORM.
+- Never use `shell=True` or `os.system`; call `subprocess.run` with an argument list and validate every argument from input.
+- Never unpickle or `yaml.load` untrusted data, and never `eval` or `exec` it; use JSON or `yaml.safe_load`.
+- Set a timeout on every outbound HTTP call, and never pass `verify=False`.
+- Validate every request body, query, and path parameter with Pydantic models, Django forms, or serializers before use.
+- Never hardcode secrets or credentials; read them from the environment.
+- Never use `random` for tokens or keys (use `secrets`), and never hash passwords with MD5 or SHA-1 (use argon2 or bcrypt).
+- Return generic error messages to clients; keep tracebacks and internal details in logs.
+- Decode JWTs with an explicit `algorithms=[...]` and validate expiry, issuer, and audience.
+- Resolve user-supplied file paths against a base directory and reject any path that ends up outside it.
+<!-- seniorkit:end id=security -->
+
+<!-- seniorkit:begin id=testing hash=bd272c5e2fc8 -->
+## Testing
+
+- Write pytest tests for every behavior change, including invalid-input and unauthorized cases.
+- Use pytest fixtures for setup and `tmp_path` for files; tests share no mutable state.
+- Test routes with `TestClient` and `app.dependency_overrides` instead of patching globals.
+- Test database code against a real database (the test database or testcontainers), not mocks.
+<!-- seniorkit:end id=testing -->
