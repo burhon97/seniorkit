@@ -3,10 +3,15 @@ package hook
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"path"
+	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/burhon97/senior-kit/cli/internal/detect"
 	"github.com/burhon97/senior-kit/cli/internal/model"
 	"github.com/burhon97/senior-kit/cli/internal/pack"
 	"github.com/burhon97/senior-kit/cli/internal/state"
@@ -41,20 +46,68 @@ func Resolve(root string) (*Checks, error) {
 	if err != nil {
 		return nil, err
 	}
-	applied := make([]string, len(st.Packs))
-	for i, p := range st.Packs {
-		applied[i] = p.ID
+	scopes := st.Workspaces
+	if len(scopes) == 0 {
+		root := detect.Workspace{Facets: st.Facets}
+		for _, p := range st.Packs {
+			root.Packs = append(root.Packs, p.ID)
+		}
+		scopes = []detect.Workspace{root}
 	}
-	d := model.Data{Facets: st.Facets}
-	verify, err := assets.Verify(applied, d)
+	checks := &Checks{}
+	for _, w := range scopes {
+		// The directory comes from a repository file, so it must stay inside root.
+		if err := insideRoot(root, w.Dir); err != nil {
+			return nil, fmt.Errorf("%s: workspace %q: %w", state.Path, w.Dir, err)
+		}
+		d := model.Data{Facets: w.Facets}
+		verify, err := assets.Verify(w.Packs, d)
+		if err != nil {
+			return nil, err
+		}
+		audits, err := assets.Audits(w.Packs, d)
+		if err != nil {
+			return nil, err
+		}
+		for _, c := range verify {
+			c.Dir = w.Dir
+			checks.Verify = append(checks.Verify, c)
+		}
+		for _, a := range audits {
+			a.Dir = w.Dir
+			if w.Dir != "" {
+				a.Files = slices.Clone(a.Files)
+				for i, f := range a.Files {
+					a.Files[i] = path.Join(w.Dir, f)
+				}
+			}
+			checks.Audits = append(checks.Audits, a)
+		}
+	}
+	return checks, nil
+}
+
+// insideRoot checks that dir names a directory within root, through any
+// symlinks.
+func insideRoot(root, dir string) error {
+	if dir == "" {
+		return nil
+	}
+	if !filepath.IsLocal(filepath.FromSlash(dir)) {
+		return errors.New("not a relative path inside the project")
+	}
+	base, err := filepath.EvalSymlinks(root)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	audits, err := assets.Audits(applied, d)
+	full, err := filepath.EvalSymlinks(filepath.Join(base, filepath.FromSlash(dir)))
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return &Checks{Verify: verify, Audits: audits}, nil
+	if rel, err := filepath.Rel(base, full); err != nil || !filepath.IsLocal(rel) {
+		return errors.New("resolves outside the project")
+	}
+	return nil
 }
 
 // Options tunes the command-running hooks.
@@ -107,7 +160,7 @@ func verify(ctx context.Context, root string, opts Options) Result {
 			failed = append(failed, fmt.Sprintf("`%s` did not run: the %s budget for all checks ran out.", c, timeout))
 			continue
 		}
-		r := run(ctx, root, c.Argv, left)
+		r := run(ctx, filepath.Join(root, filepath.FromSlash(c.Dir)), c.Argv, left)
 		switch {
 		case r.NotFound:
 			res.warn("`%s` skipped: %s is not installed", c, c.Argv[0])
@@ -164,8 +217,8 @@ func depAudit(ctx context.Context, root string, c Commit, opts Options) Result {
 		timeout = DefaultTimeout
 	}
 	for _, a := range due {
-		cmd := strings.Join(a.Argv, " ")
-		r := run(ctx, root, a.Argv, timeout)
+		cmd := a.String()
+		r := run(ctx, filepath.Join(root, filepath.FromSlash(a.Dir)), a.Argv, timeout)
 		switch {
 		case r.NotFound:
 			res.warn("dependency audit skipped: %s is not installed (`%s`)", a.Argv[0], cmd)

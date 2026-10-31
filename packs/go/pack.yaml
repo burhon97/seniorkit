@@ -86,8 +86,8 @@ detect:
     - facet: lint
       value: golangci-lint
       any:
-        - file_exists: .golangci.yml
-        - file_exists: .golangci.yaml
+        - config_file: .golangci.yml
+        - config_file: .golangci.yaml
     - facet: deploy
       value: docker
       any:

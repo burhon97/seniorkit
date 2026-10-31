@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -171,5 +172,38 @@ func TestEmbeddedPackChecksCompile(t *testing.T) {
 	cs, err := FromPacks(ps)
 	if err != nil || len(cs) < 10 {
 		t.Fatalf("%d checks, %v", len(cs), err)
+	}
+}
+
+func TestManifestChecksRunPerWorkspace(t *testing.T) {
+	checks, err := FromPacks(packs(t, demoPack))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := project(t, map[string]string{
+		"README.md":      "shared by every package",
+		"a/config.json":  `{"meta": {}}`,
+		"a/package.json": `{"dependencies": {"left-pad": "1.3.0"}}`,
+		"b/config.json":  `{"meta": {}}`,
+		"b/go.mod":       "module b\n\nrequire example.com/bad v1.0.0\n", // b is not spicy: left-pad's when gates it out
+		"a/x.src":        "// SPDX-License-Identifier: MIT\n",
+	}, detect.Facets{"flavor": {"spicy"}})
+	in.Workspaces = []detect.Workspace{
+		{Dir: "a", Packs: []string{"demo"}, Facets: detect.Facets{"flavor": {"spicy"}}},
+		{Dir: "b", Packs: []string{"demo"}, Facets: detect.Facets{}},
+	}
+	res, err := audit.Run(context.Background(), in, checks, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, f := range res.Findings {
+		got = append(got, f.CheckID+" "+f.File+":"+strconv.Itoa(f.Line))
+	}
+	// The root README satisfies absent_file in every package, absent_regex looks only
+	// inside each package, and findings name the workspace's files.
+	want := "demo.left-pad a/package.json:1|demo.no-version a/config.json:0|demo.no-version b/config.json:0|demo.no-license-header b:0"
+	if s := strings.Join(got, "|"); s != want {
+		t.Fatalf("findings:\n%s\nwant:\n%s", s, want)
 	}
 }

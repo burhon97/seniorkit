@@ -1,0 +1,142 @@
+package scan
+
+import (
+	"fmt"
+	"io/fs"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+	"golang.org/x/mod/modfile"
+)
+
+// MaxWorkspaces bounds how many workspace packages one project may have.
+const MaxWorkspaces = 64
+
+// discoverWorkspaces lists the directories of a monorepo's packages: those
+// named by go.work, package.json "workspaces", or pnpm-workspace.yaml, plus,
+// when the root has no manifest of its own, each top-level directory with a
+// package.json or go.mod. Only one level is followed: a package's own
+// workspace declarations are ignored (SPRINT_PLAN OQ9).
+func discoverWorkspaces(idx *FileIndex) ([]string, error) {
+	var dirs []string
+	add := func(dir string) {
+		dir = path.Clean(dir)
+		if !fs.ValidPath(dir) || dir == "." || slices.Contains(dirs, dir) {
+			return
+		}
+		if idx.Has(dir+"/package.json") || idx.Has(dir+"/go.mod") {
+			dirs = append(dirs, dir)
+		}
+	}
+
+	if idx.Has("go.work") {
+		data, err := idx.Read("go.work", 0)
+		if err != nil {
+			return nil, fmt.Errorf("read go.work: %w", err)
+		}
+		f, err := modfile.ParseWork("go.work", data, nil)
+		if err != nil {
+			return nil, fmt.Errorf("parse go.work: %w", err)
+		}
+		for _, u := range f.Use {
+			add(filepath.ToSlash(u.Path))
+		}
+	}
+
+	patterns, err := jsWorkspacePatterns(idx)
+	if err != nil {
+		return nil, err
+	}
+	var include, exclude []string
+	for _, p := range patterns {
+		if neg, ok := strings.CutPrefix(p, "!"); ok {
+			exclude = append(exclude, path.Clean(neg))
+		} else {
+			include = append(include, path.Clean(p))
+		}
+	}
+	for _, p := range include {
+		for _, f := range idx.files {
+			dir, name := path.Split(f.Path)
+			dir = strings.TrimSuffix(dir, "/")
+			if name == "package.json" && dir != "" && MatchGlob(p, dir) && !slices.ContainsFunc(exclude, func(e string) bool { return MatchGlob(e, dir) }) {
+				add(dir)
+			}
+		}
+	}
+
+	if idx.Manifests.PackageJSON == nil && idx.Manifests.GoMod == nil {
+		for _, f := range idx.files {
+			dir, name := path.Split(f.Path)
+			if (name == "package.json" || name == "go.mod") && strings.Count(dir, "/") == 1 {
+				add(dir)
+			}
+		}
+	}
+
+	slices.Sort(dirs)
+	if len(dirs) > MaxWorkspaces {
+		return nil, fmt.Errorf("more than %d workspace packages; run seniorkit in a smaller part of the repository", MaxWorkspaces)
+	}
+	return dirs, nil
+}
+
+// jsWorkspacePatterns returns the package globs of package.json
+// "workspaces" (array or {packages: [...]}) and pnpm-workspace.yaml.
+func jsWorkspacePatterns(idx *FileIndex) ([]string, error) {
+	var out []string
+	if pj := idx.Manifests.PackageJSON; pj != nil {
+		ws := pj.Raw["workspaces"]
+		if obj, ok := ws.(map[string]any); ok {
+			ws = obj["packages"]
+		}
+		if list, ok := ws.([]any); ok {
+			for _, v := range list {
+				if s, ok := v.(string); ok {
+					out = append(out, s)
+				}
+			}
+		}
+	}
+	if idx.Has("pnpm-workspace.yaml") {
+		data, err := idx.Read("pnpm-workspace.yaml", 0)
+		if err != nil {
+			return nil, fmt.Errorf("read pnpm-workspace.yaml: %w", err)
+		}
+		var doc struct {
+			Packages []string `yaml:"packages"`
+		}
+		if err := yaml.Unmarshal(data, &doc); err != nil {
+			return nil, fmt.Errorf("parse pnpm-workspace.yaml: %w", err)
+		}
+		out = append(out, doc.Packages...)
+	}
+	return out, nil
+}
+
+// Sub returns the index of one workspace package: its files with paths
+// relative to dir, and its own manifests. It has no workspaces of its own.
+func (x *FileIndex) Sub(dir string) (*FileIndex, error) {
+	fsys, err := fs.Sub(x.fsys, dir)
+	if err != nil {
+		return nil, err
+	}
+	s := &FileIndex{root: filepath.Join(x.root, filepath.FromSlash(dir)), fsys: fsys, byPath: map[string]int{}, parent: x}
+	prefix := dir + "/"
+	for _, f := range x.files {
+		if rest, ok := strings.CutPrefix(f.Path, prefix); ok {
+			s.byPath[rest] = len(s.files)
+			s.files = append(s.files, File{Path: rest, Size: f.Size})
+		}
+	}
+	if s.Manifests, err = parseManifests(s); err != nil {
+		return nil, fmt.Errorf("%s: %w", dir, err)
+	}
+	return s, nil
+}
+
+// Parent returns the repository index a Sub index came from, or nil.
+func (x *FileIndex) Parent() *FileIndex { return x.parent }

@@ -7,8 +7,8 @@ import (
 	"golang.org/x/mod/modfile"
 )
 
-// Manifests holds the parsed root-level package manifests. Nested workspace
-// packages are out of scope for the MVP (SPRINT_PLAN OQ9).
+// Manifests holds the parsed manifests at the index root. Each workspace
+// package has its own, through FileIndex.Sub.
 type Manifests struct {
 	PackageJSON *PackageJSON
 	GoMod       *GoMod

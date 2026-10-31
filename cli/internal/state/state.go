@@ -23,11 +23,14 @@ const SchemaVersion = 1
 
 // State is the persisted state.
 type State struct {
-	SchemaVersion int                 `json:"schemaVersion"`
-	ToolVersion   string              `json:"toolVersion"`
-	Packs         []detect.PackRef    `json:"packs"`
-	Facets        detect.Facets       `json:"facets"`
-	Files         map[string]FileInfo `json:"files"`
+	SchemaVersion int              `json:"schemaVersion"`
+	ToolVersion   string           `json:"toolVersion"`
+	Packs         []detect.PackRef `json:"packs"`
+	Facets        detect.Facets    `json:"facets"`
+	// Workspaces are a monorepo's packages; the hooks run each package's
+	// checks in its directory.
+	Workspaces []detect.Workspace  `json:"workspaces,omitempty"`
+	Files      map[string]FileInfo `json:"files"`
 	// ProjectID identifies the project in uploaded reports. It is generated
 	// on the first `audit --upload`, so every clone uploads to one history.
 	ProjectID string `json:"projectId,omitempty"`

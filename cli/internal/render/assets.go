@@ -4,6 +4,7 @@ import (
 	"embed"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 	"text/template"
 
@@ -32,9 +33,28 @@ type agentData struct {
 // Agents renders the core subagents. They are stack-neutral prompts filled
 // with the rules selected for the project, so a project with several packs
 // still gets one set of agents.
-func Agents(stack string, rules []*model.Rule, d model.Data) ([]File, error) {
+func Agents(stack string, rules []*model.Rule, d model.Data, workspaces []Workspace) ([]File, error) {
 	data := agentData{Stack: stack, Rules: map[string][]string{}}
+	var guidance []string
+	for _, w := range workspaces {
+		cmds, guide, err := commands(w)
+		if err != nil {
+			return nil, err
+		}
+		for _, c := range cmds {
+			data.Rules[commandSection] = append(data.Rules[commandSection], "In "+w.Title()+": "+c)
+		}
+		for _, g := range guide {
+			if !slices.Contains(guidance, g) {
+				guidance = append(guidance, g)
+			}
+		}
+	}
+	data.Rules[commandSection] = append(data.Rules[commandSection], guidance...)
 	for _, r := range rules {
+		if len(workspaces) > 0 && r.Section == commandSection {
+			continue
+		}
 		text, err := r.Render(d)
 		if err != nil {
 			return nil, err

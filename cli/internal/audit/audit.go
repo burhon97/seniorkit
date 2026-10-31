@@ -106,6 +106,8 @@ type Input struct {
 	Packs []string
 	// State is the last init/update run, nil when SeniorKit was never run.
 	State *state.State
+	// Workspaces are a monorepo's packages (see detect.Result).
+	Workspaces []detect.Workspace
 
 	memo sync.Map // key -> *memoEntry
 }
@@ -126,6 +128,52 @@ func (in *Input) Memo(key string, fn func() any) any {
 
 // HasPack reports whether pack id applies to the project.
 func (in *Input) HasPack(id string) bool { return slices.Contains(in.Packs, id) }
+
+// Scope is one package of the project: the whole project, or one workspace
+// of a monorepo with an index relative to its directory.
+type Scope struct {
+	Dir    string // "" for the root
+	Index  *scan.FileIndex
+	Packs  []string
+	Facets detect.Facets
+}
+
+// Path turns a path relative to the scope into one relative to the root.
+// An empty path (a finding about the whole package) becomes the directory.
+func (s Scope) Path(p string) string {
+	switch {
+	case s.Dir == "":
+		return p
+	case p == "":
+		return s.Dir
+	}
+	return s.Dir + "/" + p
+}
+
+// HasPack reports whether pack id applies to the scope.
+func (s Scope) HasPack(id string) bool { return slices.Contains(s.Packs, id) }
+
+// Scopes lists the packages that manifest checks inspect one by one.
+func (in *Input) Scopes() []Scope {
+	return in.Memo("scopes", func() any {
+		if len(in.Workspaces) == 0 {
+			return []Scope{{Index: in.Index, Packs: in.Packs, Facets: in.Facets}}
+		}
+		out := make([]Scope, 0, len(in.Workspaces))
+		for _, w := range in.Workspaces {
+			idx := in.Index
+			if w.Dir != "" {
+				sub, err := in.Index.Sub(w.Dir)
+				if err != nil {
+					continue // detection already read it; it cannot fail now
+				}
+				idx = sub
+			}
+			out = append(out, Scope{Dir: w.Dir, Index: idx, Packs: w.Packs, Facets: w.Facets})
+		}
+		return out
+	}).([]Scope)
+}
 
 // Check is one audit check.
 type Check struct {

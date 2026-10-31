@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/burhon97/senior-kit/cli/internal/model"
@@ -59,11 +60,35 @@ var sectionTitles = map[string]string{
 	"testing":      "Testing",
 }
 
+// Workspace is one package of a monorepo: its commands are rendered from
+// its own rules and data, so each runs with the right tools.
+type Workspace struct {
+	Dir   string // "" for the repository root
+	Rules []*model.Rule
+	Data  model.Data
+}
+
+// Title names the workspace in generated files.
+func (w Workspace) Title() string {
+	if w.Dir == "" {
+		return "the repository root"
+	}
+	return "`" + w.Dir + "/`"
+}
+
+// commandSection is the section whose rules are per workspace in a monorepo.
+const commandSection = "commands"
+
 // Blocks renders the intro plus one block per non-empty section, in
-// model.Sections order. rules must already be selected for t.
-func Blocks(t Target, rules []*model.Rule, d model.Data) ([]Block, error) {
+// model.Sections order. rules must already be selected for t, and so must
+// each workspace's rules. With workspaces, the commands section lists each
+// workspace's commands under its own heading.
+func Blocks(t Target, rules []*model.Rule, d model.Data, workspaces []Workspace) ([]Block, error) {
 	bySection := map[string][]string{}
 	for _, r := range rules {
+		if len(workspaces) > 0 && r.Section == commandSection {
+			continue
+		}
 		text, err := r.Render(d)
 		if err != nil {
 			return nil, err
@@ -72,6 +97,13 @@ func Blocks(t Target, rules []*model.Rule, d model.Data) ([]Block, error) {
 			continue
 		}
 		bySection[r.Section] = append(bySection[r.Section], "- "+text)
+	}
+	if len(workspaces) > 0 {
+		lines, err := workspaceCommands(workspaces)
+		if err != nil {
+			return nil, err
+		}
+		bySection[commandSection] = lines
 	}
 
 	blocks := []Block{{ID: "intro", Body: t.Intro}}
@@ -90,4 +122,62 @@ func Blocks(t Target, rules []*model.Rule, d model.Data) ([]Block, error) {
 		})
 	}
 	return blocks, nil
+}
+
+// workspaceCommands renders the commands section of a monorepo: shared
+// guidance (must/should/never rules) once, then each workspace's commands
+// (info rules) under its own heading.
+func workspaceCommands(workspaces []Workspace) ([]string, error) {
+	lines := []string{"Run each command from its workspace directory."}
+	var guidance []string
+	for _, w := range workspaces {
+		cmds, guide, err := commands(w)
+		if err != nil {
+			return nil, err
+		}
+		for _, g := range guide {
+			if !slices.Contains(guidance, g) {
+				guidance = append(guidance, g)
+			}
+		}
+		if len(cmds) == 0 {
+			continue
+		}
+		lines = append(lines, "", "### In "+w.Title(), "")
+		for _, c := range cmds {
+			lines = append(lines, "- "+c)
+		}
+	}
+	if len(guidance) > 0 {
+		lines = append(lines, "")
+		for _, g := range guidance {
+			lines = append(lines, "- "+g)
+		}
+	}
+	if len(lines) == 1 {
+		return nil, nil
+	}
+	return lines, nil
+}
+
+// commands renders a workspace's commands-section rules, split into the
+// commands themselves (info) and guidance about running them.
+func commands(w Workspace) (cmds, guidance []string, err error) {
+	for _, r := range w.Rules {
+		if r.Section != commandSection {
+			continue
+		}
+		text, err := r.Render(w.Data)
+		if err != nil {
+			return nil, nil, err
+		}
+		switch {
+		case text == "":
+		case r.Level == "info":
+			cmds = append(cmds, text)
+		default:
+			guidance = append(guidance, text)
+		}
+	}
+	return cmds, guidance, nil
 }

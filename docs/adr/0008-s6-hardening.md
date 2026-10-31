@@ -37,7 +37,7 @@ Fuzzing found two merge cases:
 - **Fixed: a false positive in `typescript.dangerous-html`.** The check fired on an ESLint rule that bans `dangerouslySetInnerHTML`. It now matches only the JSX attribute or a props key, and the clean Next.js fixture carries that ESLint rule so the zero-false-positive gate covers it.
 - **Fixed: a misleading score.** With no stack detected, only the cross-stack checks run, yet the report showed AI setup 100. The text report now says that only those checks ran.
 - **Suppressed, with reasons in `.seniorkit/audit-ignore.yaml`:** the planted fixture secrets and the counter-examples in the vendored skills.
-- **Open: monorepos (OQ9).** This repository has `go.work` and `frontend/package.json` but no root manifest, so `init` detects nothing at the root. Run per module, `.env.example` and `.golangci.yml` are reported missing because they live at the root. Detection is root-only today.
+- **Fixed later: monorepos (OQ9).** This repository has `go.work` and `frontend/package.json` but no root manifest, so `init` detected nothing at the root, and per-module runs reported the root-level `.env.example` and `.golangci.yml` as missing. Workspace detection ([ADR-0009](0009-monorepo-workspaces.md)) fixes both: `init` at the root detects four packages and the audit scores 100.
 
 ## Consequences
 

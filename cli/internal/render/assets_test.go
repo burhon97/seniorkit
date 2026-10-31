@@ -19,7 +19,7 @@ func TestAgentsCarryTheSelectedRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, err := Agents("Go", m.Select([]string{"go"}, nil, model.TargetClaude), model.Data{})
+	files, err := Agents("Go", m.Select([]string{"go"}, nil, model.TargetClaude), model.Data{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,5 +59,31 @@ func TestGitHookDegradesWithoutBinary(t *testing.T) {
 		if !strings.Contains(GitHook, s) {
 			t.Errorf("git hook missing %q", s)
 		}
+	}
+}
+
+func TestAgentsListCommandsPerWorkspace(t *testing.T) {
+	p := &pack.Pack{ID: "go", Version: "1.0.0", Rules: []pack.Rule{
+		{ID: "go.commands.test", Section: "commands", Level: "info", Text: "Test: `go test ./...`"},
+		{ID: "go.commands.verify", Section: "commands", Level: "must", Text: "Run the tests before calling a task done."},
+	}}
+	m, err := model.New([]*pack.Pack{p})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := m.Select([]string{"go"}, nil, model.TargetClaude)
+	ws := []Workspace{{Dir: "api", Rules: rules}, {Dir: "cli", Rules: rules}}
+	files, err := Agents("Go", rules, model.Data{}, ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(files[0].Content)
+	for _, want := range []string{"In `api/`: Test: `go test ./...`", "In `cli/`: Test: `go test ./...`"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%s lacks %q:\n%s", files[0].Path, want, body)
+		}
+	}
+	if n := strings.Count(body, "Run the tests before calling a task done."); n != 1 {
+		t.Errorf("guidance appears %d times, want once:\n%s", n, body)
 	}
 }

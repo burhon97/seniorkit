@@ -95,7 +95,7 @@ func Audit(ctx context.Context, root string, opts Options) (*audit.Report, error
 	if len(st.Packs) == 0 {
 		st = nil
 	}
-	in := &audit.Input{Root: abs, Index: idx, Facets: det.Facets, State: st}
+	in := &audit.Input{Root: abs, Index: idx, Facets: det.Facets, State: st, Workspaces: det.Workspaces}
 	for _, p := range det.Packs {
 		in.Packs = append(in.Packs, p.ID)
 	}

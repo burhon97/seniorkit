@@ -46,6 +46,10 @@ type FileIndex struct {
 	files     []File
 	byPath    map[string]int
 	Manifests Manifests
+	// Workspaces are the monorepo package directories (slash-separated,
+	// sorted), empty for a single-package project.
+	Workspaces []string
+	parent     *FileIndex
 }
 
 // Scan indexes the project at root.
@@ -114,6 +118,9 @@ func scanFS(root string, fsys fs.FS) (*FileIndex, error) {
 
 	idx.Manifests, err = parseManifests(idx)
 	if err != nil {
+		return nil, err
+	}
+	if idx.Workspaces, err = discoverWorkspaces(idx); err != nil {
 		return nil, err
 	}
 	return idx, nil

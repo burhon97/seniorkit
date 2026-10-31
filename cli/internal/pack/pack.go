@@ -117,6 +117,7 @@ type FacetRule struct {
 // Condition is exactly one detection rule type.
 type Condition struct {
 	FileExists   string        `yaml:"file_exists,omitempty" json:"file_exists,omitempty"`
+	ConfigFile   string        `yaml:"config_file,omitempty" json:"config_file,omitempty"`
 	Glob         string        `yaml:"glob,omitempty" json:"glob,omitempty"`
 	GomodRequire string        `yaml:"gomod_require,omitempty" json:"gomod_require,omitempty"`
 	JSONPath     *JSONRef      `yaml:"json_path,omitempty" json:"json_path,omitempty"`
