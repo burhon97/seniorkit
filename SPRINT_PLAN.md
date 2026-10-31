@@ -407,6 +407,68 @@ Planned capacity assumes 1–2 developers working with AI assistants (see OQ1). 
 **Definition of Done:** `make verify-mvp` is green. SC12 has been run manually on a fresh machine. The release artifacts are signed and published. The plugin is installable from the marketplace. The docs are published.
 **Demo:** on a fresh machine: `brew install` → install the plugin in Claude Code → `/seniorkit:init` → `/seniorkit:audit` → `seniorkit audit --upload` → the report shows up in the hosted dashboard.
 
+---
+
+### Sprint 7 — SeniorKit in CI (v0.2)
+
+> Added 2026-10-31, after S0–S6. Approved 2026-10-31 with the defaults for OQ15–OQ17: the Action in its own repository, SARIF upload as an input that can be turned off, and failing on new `medium`+ findings. v0.1.0 is not released yet (OQ18), so T4, T6, and T7 wait for it; T9 waits for OQ5.
+>
+> **Status:** T1, T2, T3, T5, T8, T10, and T11 are done. T4, T6, and T7 are blocked on the release, T9 on OQ5. The manual checks still open are T8's "Cursor reads AGENTS.md" (record the Cursor version) and SC14's code-scanning check.
+
+**Goal:** a team adds one step to its GitHub workflow and gets SeniorKit findings in code scanning and the job summary. On an existing codebase it gates only *new* findings, so adoption doesn't start with fixing every old issue.
+
+**Why this sprint:** `audit --fail-under` already works in CI, but a single score is a blunt gate. Adoption needs three things: findings shown where reviewers look (SARIF), a way to adopt on a repository that already has findings (a baseline), and a one-line setup (a GitHub Action). All three reuse the audit engine, and none needs the hosted backend.
+
+**Precondition:** v0.1.0 is released (S6-T11) before T4 starts, because the Action installs a signed release. T1–T3, T7, and T8 do not depend on it.
+
+**New success criteria** (checked by `make verify-mvp` unless marked *manual*)
+
+| # | Success criterion |
+|---|---|
+| SC14 | `audit --format sarif` validates against the SARIF 2.1.0 schema on every fixture. GitHub code scanning accepts it and shows the alerts on the right lines (*manual*, once). |
+| SC15 | With a baseline written from a fixture, re-auditing unchanged code exits 0. Adding one planted issue exits 4. Inserting lines above an existing finding creates no new finding. |
+| SC16 | The Action verifies the binary's cosign signature before running it. It finishes in under 60 s on a fixture, not counting runner setup. |
+
+**User stories**
+- As a reviewer, I want SeniorKit findings as code-scanning alerts on the changed lines, so I see them in the pull request.
+- As a team lead with a large existing codebase, I want CI to fail only on findings the pull request introduces, so we can adopt SeniorKit today and pay down the rest later.
+- As a maintainer, I want one `uses:` line in my workflow, so setup takes a minute and the binary is verified.
+
+| ID | Area | Size | Deps | Task | Acceptance criteria |
+|---|---|---|---|---|---|
+| S7-T1 | cli | M | – | `audit --format sarif` (SARIF 2.1.0). One `rule` per check: id, title, fix as help, severity mapped to `level` plus a `security-severity` score for security checks. A `result` per finding with file and line, and **no code snippets**. Suppressed findings are emitted with `suppressions` (kind `external`, justification = the reason). Findings without a file are anchored to a fixed file per check (e.g. `CLAUDE.md`). | Validates against the official SARIF 2.1.0 schema in tests, on every fixture. A golden test covers `go-api-vuln`. No `snippet` or `contextRegion` anywhere (test). |
+| S7-T2 | cli | M | T1 | Stable finding fingerprints: check id + file + a hash of the trimmed line text, so a finding keeps its identity when lines move. The fingerprint goes into the JSON report (`fingerprint`, optional, so `audit-report.v1` stays compatible) and SARIF `partialFingerprints`. | Inserting lines above a finding keeps its fingerprint. Editing the flagged line changes it. The backend accepts reports with the new optional field (contract test). |
+| S7-T3 | cli | M | T2 | Baselines: `audit --write-baseline FILE` records the current fingerprints. `audit --baseline FILE --fail-on-new SEVERITY` exits 4 when a finding at or above that severity is not in the baseline. Text and SARIF output mark baseline findings as existing. The file holds fingerprints and check ids only, never code. | SC15 tests. A baseline file with unknown fields or a different schema version is rejected with a clear message. Documented in `docs/ci.md`. |
+| S7-T4 | infra | M | S6-T11, T1 | GitHub Action (composite, in its own repository; see OQ15). It installs a pinned SeniorKit version from the release and verifies `checksums.txt` with cosign and then the archive checksum. It runs `audit` with the inputs `path`, `fail-under`, `baseline`, `fail-on-new`, and `sarif`, and uploads the SARIF with `github/codeql-action/upload-sarif` (pinned by SHA). Third-party actions are pinned by SHA. | A tampered archive or signature fails the step before the binary runs (test). The inputs are documented in its README. |
+| S7-T5 | cli | S | – | `audit --format markdown`: score per category, the top 5 fixes, and counts by severity, sized for `$GITHUB_STEP_SUMMARY` or a PR comment. No snippets. The Action writes it to the job summary. | Golden test. Stays under GitHub's 1 MiB summary limit with 2000 findings (only the counts and top fixes are listed). |
+| S7-T6 | infra | S | T4 | Action test workflow: a matrix over the clean and vulnerable fixtures that asserts exit codes, a valid SARIF file, and the job summary. | Green on the Action repository. The vulnerable fixture fails and the clean one passes. |
+| S7-T7 | infra | S | T4 | Dogfood: this repository's CI runs the Action with a committed baseline and uploads SARIF to code scanning (needs the repository public, or GitHub Advanced Security; see OQ16). | A planted issue on a test branch shows as an alert on the PR and fails the job. Suppressions in `.seniorkit/audit-ignore.yaml` still apply. |
+| S7-T8 | cli | S | – | Cursor: confirm that current Cursor reads `AGENTS.md` (manual, with the version recorded) and document it. Add the check `ai.legacy-cursorrules` (low): a `.cursorrules` file is deprecated, so move its rules to `AGENTS.md` or `.cursor/rules/`. A spike notes whether Cursor's hooks could run `seniorkit hook` (the decision goes to v0.3). | The check has a firing and a non-firing fixture test. The docs state what Cursor gets today. |
+| S7-T9 | infra | M | OQ5 | Carried over from S6-T9: deploy the backend and frontend to the chosen host. *(stretch: only if OQ5 is decided before the sprint starts)* | As S6-T9. |
+| S7-T10 | infra | S | T1–T3 | Extend `make verify-mvp` with SC14 (schema validation per fixture) and SC15 (baseline round trip and line-shift stability). | Green in CI. Breaking either criterion produces a readable FAIL line. |
+| S7-T11 | docs | S | all | `docs/ci.md` (the Action, baselines, SARIF, and gating strategies), the regenerated `docs/commands.md`, ADR-0010 (SARIF mapping, fingerprint design, anchors for findings without a file), and a `CHANGELOG.md` section for v0.2.0. | The generated docs diff check passes. The ADR is accepted. |
+
+**Definition of Done:** SC14–SC16 are green, with SC14's code-scanning part checked once by hand. The Action is tagged `v1` and used by this repository's CI. `docs/ci.md` is published. No new medium-or-above finding appears on the clean fixtures (SC4 still holds).
+**Demo:** add the Action to a fork of a fixture repository → open a PR that adds a `fmt.Sprintf` SQL query → the alert appears on that line in the PR and the job fails → the same PR without the new query passes, although the old findings are still in the baseline.
+
+**Sprint 7 risks**
+
+| Risk | Likelihood / impact | Mitigation |
+|---|---|---|
+| v0.1.0 isn't released when T4 starts | Medium / High | T1–T3, T5, T8, and T10 come first and need no release. T4–T7 move to the next sprint if the release slips. |
+| Code scanning isn't available on a private repository without GitHub Advanced Security | High / Medium | The job summary (T5) and exit codes work everywhere. SARIF upload is an input that can be turned off. |
+| Fingerprints change when the flagged line is reformatted, so old findings show up as new | Medium / Medium | Hash the line text with whitespace normalized. Document `--write-baseline` as the reset. SC15 covers line moves. |
+| SARIF findings without a file location are dropped or misplaced by GitHub | Medium / Low | Anchor them to a fixed file per check (T1), validated against code scanning once by hand (SC14). |
+
+**Left for later (v0.3 backlog):** a Python pack; remote pack updates with pack signing (OQ6); type-aware TypeScript checks; per-package rules in monorepos (ADR-0009); Cursor hooks (after the T8 spike); the GitLab and other CI integrations.
+
+**Open questions for Sprint 7**
+
+15. **Where the Action lives.** In its own repository (`burhon97/seniorkit-action`, the plan's choice: it can be versioned and listed on the Marketplace on its own) or as `action.yml` in this repository?
+16. **Repository visibility for dogfooding.** SARIF upload to code scanning needs the repository public or GitHub Advanced Security. Is this repository public by T7, or does T7 stop at the job summary?
+17. **Gating default.** Should the Action fail on new findings of `medium` and above by default (the plan's choice), or report only until a team opts in?
+18. **Release timing.** Is v0.1.0 released at the start of Sprint 7 (the plan assumes so), or should T4–T7 wait for the next sprint?
+
 ## 6. Risks and mitigations
 
 | Risk | Likelihood / impact | Mitigation |

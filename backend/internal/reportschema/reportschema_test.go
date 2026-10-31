@@ -46,7 +46,16 @@ func TestValidate(t *testing.T) {
 	if err := Validate([]byte(valid)); err != nil {
 		t.Fatal(err)
 	}
+	// v0.2 CLIs may send the optional fields added after v0.1.
+	newer := mutate(t, func(m map[string]any) {
+		finding(m)["fingerprint"] = "0123456789abcdef0123456789abcdef"
+		finding(m)["baselineState"] = "new"
+	})
+	if err := Validate(newer); err != nil {
+		t.Fatalf("optional fingerprint fields rejected: %v", err)
+	}
 	for name, f := range map[string]func(map[string]any){
+		"bad fingerprint": func(m map[string]any) { finding(m)["fingerprint"] = "if err != nil {" },
 		"snippet field":   func(m map[string]any) { finding(m)["snippet"] = "exec.Command(\"sh\", \"-c\", cmd)" },
 		"source field":    func(m map[string]any) { m["source"] = "package main" },
 		"absolute path":   func(m map[string]any) { finding(m)["file"] = "/home/me/app/main.go" },

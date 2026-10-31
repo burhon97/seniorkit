@@ -62,3 +62,61 @@ func writeTestFile(t *testing.T, path, content string) {
 		t.Fatal(err)
 	}
 }
+
+func TestAuditCIOutputs(t *testing.T) {
+	tmp := t.TempDir()
+	sarif := filepath.Join(tmp, "out.sarif")
+	if out, err := execute(t, "", "audit", "--dir", vulnFixture, "--format", "sarif", "--output", sarif); err != nil || out != "" {
+		t.Fatalf("sarif to file: %v, stdout %q", err, out)
+	}
+	data, err := os.ReadFile(sarif) //nolint:gosec // test temp file
+	if err != nil || !strings.Contains(string(data), `"version": "2.1.0"`) {
+		t.Fatalf("sarif file: %v", err)
+	}
+	out, err := execute(t, "", "audit", "--dir", vulnFixture, "--format", "markdown")
+	if err != nil || !strings.HasPrefix(out, "## SeniorKit audit:") {
+		t.Fatalf("markdown: %v\n%s", err, out)
+	}
+	if _, err := execute(t, "", "audit", "--dir", vulnFixture, "--output", filepath.Join(tmp, "missing", "x")); exitCode(err) != ExitFailure {
+		t.Fatalf("unwritable --output: exit %d", exitCode(err))
+	}
+}
+
+func TestAuditBaselineGate(t *testing.T) {
+	base := filepath.Join(t.TempDir(), "baseline.json")
+	out, err := execute(t, "", "audit", "--dir", vulnFixture, "--write-baseline", base, "--format", "json")
+	if err != nil || !strings.Contains(out, "Wrote a baseline of") {
+		t.Fatalf("write: %v\n%s", err, out)
+	}
+
+	// Without a baseline every finding is new.
+	out, err = execute(t, "", "audit", "--dir", vulnFixture, "--fail-on-new", "high")
+	if exitCode(err) != ExitBelowThreshold || !strings.Contains(out, "at high or above (--fail-on-new high)") {
+		t.Fatalf("no baseline: exit %d\n%s", exitCode(err), out)
+	}
+	out, err = execute(t, "", "audit", "--dir", vulnFixture, "--baseline", base, "--fail-on-new", "low")
+	if err != nil || !strings.Contains(out, "0 new,") || !strings.Contains(out, "(in baseline)") {
+		t.Fatalf("with baseline: %v\n%s", err, out)
+	}
+	out, err = execute(t, "", "audit", "--dir", vulnFixture, "--baseline", base, "--format", "sarif")
+	if err != nil || !strings.Contains(out, `"baselineState": "unchanged"`) {
+		t.Fatalf("sarif baseline state: %v", err)
+	}
+
+	empty := filepath.Join(t.TempDir(), "empty.json")
+	writeTestFile(t, empty, `{"schemaVersion":1,"findings":[]}`)
+	if _, err := execute(t, "", "audit", "--dir", vulnFixture, "--baseline", empty, "--fail-on-new", "medium"); exitCode(err) != ExitBelowThreshold {
+		t.Fatalf("empty baseline: exit %d", exitCode(err))
+	}
+
+	for name, args := range map[string][]string{
+		"bad severity":   {"--fail-on-new", "severe"},
+		"bad baseline":   {"--baseline", vulnFixture + "/go.mod"},
+		"both baselines": {"--baseline", base, "--write-baseline", base},
+		"bad format":     {"--format", "html"},
+	} {
+		if _, err := execute(t, "", append([]string{"audit", "--dir", vulnFixture}, args...)...); exitCode(err) != ExitFailure {
+			t.Errorf("%s: exit %d", name, exitCode(err))
+		}
+	}
+}

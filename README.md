@@ -25,6 +25,7 @@ Release archives for macOS, Linux, and Windows are signed; see [how to verify th
 | [Quick start](docs/quick-start.md) | Install, generate your AI setup, audit, and track scores |
 | [Command reference](docs/commands.md) | Every command, flag, and exit code (generated) |
 | [Audit checks](docs/checks.md) and [scoring](docs/scoring.md) | What `audit` looks for and how the score is computed |
+| [CI](docs/ci.md) | SARIF for code scanning, job summaries, and baselines that gate only new findings |
 | [Privacy](docs/privacy.md) | Exactly what `audit --upload` sends, and what it never sends |
 | [Writing a pack](docs/pack-authoring.md) | Add a stack without touching the core |
 | [Plugin](plugin/README.md) | The Claude Code plugin |

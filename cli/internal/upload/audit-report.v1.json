@@ -75,7 +75,16 @@
           "line": { "type": "integer", "minimum": 1 },
           "message": { "type": "string", "maxLength": 300 },
           "fix": { "type": "string", "maxLength": 400 },
-          "experimental": { "type": "boolean" }
+          "experimental": { "type": "boolean" },
+          "fingerprint": {
+            "description": "Identity across runs: a hash of the check, file, and flagged line, never the line itself. Optional; the CLI leaves it out of uploads.",
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "baselineState": {
+            "description": "Set when a baseline was applied: whether the finding was already in it.",
+            "enum": ["new", "unchanged"]
+          }
         }
       }
     },

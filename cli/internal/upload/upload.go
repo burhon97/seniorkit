@@ -58,8 +58,15 @@ type Options struct {
 // Build returns the payload, validated against the report schema.
 func Build(projectID, projectName string, rep *audit.Report, opts Options) (*Payload, []byte, error) {
 	r := *rep
+	// Fingerprints hash the flagged line, so a guessable line (a weak
+	// password) could be confirmed from one: they stay on the machine, with
+	// the baseline state that comes from them.
+	r.Findings = slices.Clone(r.Findings)
+	for i := range r.Findings {
+		r.Findings[i].Fingerprint = ""
+		r.Findings[i].BaselineState = ""
+	}
 	if opts.RedactPaths {
-		r.Findings = slices.Clone(r.Findings)
 		for i := range r.Findings {
 			r.Findings[i].File = redact(r.Findings[i].File)
 		}

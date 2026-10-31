@@ -115,7 +115,18 @@ func aiSetup() []*audit.Check {
 		return []audit.Finding{stale.FindingMsg(".seniorkit/state.json", 0, stale.Title+": "+strings.Join(changed, ", ")+" changed")}, nil
 	}
 
+	cursorrules := &audit.Check{Meta: meta("ai.legacy-cursorrules", audit.Low,
+		"Deprecated .cursorrules file",
+		"Move its rules into AGENTS.md, which Cursor, Codex, and Claude Code users share, or into .cursor/rules/; then delete .cursorrules.")}
+	cursorrules.Run = func(_ context.Context, in *audit.Input) ([]audit.Finding, error) {
+		if in.Index.Has(".cursorrules") {
+			return []audit.Finding{cursorrules.Finding(".cursorrules", 0)}, nil
+		}
+		return nil, nil
+	}
+
 	return []*audit.Check{
+		cursorrules,
 		once(&audit.Check{Meta: meta("ai.missing-claude-md", audit.High, "No CLAUDE.md: Claude Code has no project rules",
 			"Run `seniorkit init` to generate a stack-specific CLAUDE.md."), Applies: anyPack},
 			func(in *audit.Input) bool { return !in.Index.Has("CLAUDE.md") }),

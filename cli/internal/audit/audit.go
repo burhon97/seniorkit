@@ -95,6 +95,10 @@ type Finding struct {
 	Message      string   `json:"message"`
 	Fix          string   `json:"fix"`
 	Experimental bool     `json:"experimental,omitempty"`
+	// Fingerprint identifies the finding across runs (see Fingerprint).
+	Fingerprint string `json:"fingerprint,omitempty"`
+	// BaselineState is set when a baseline was applied: "new" or "unchanged".
+	BaselineState BaselineState `json:"baselineState,omitempty"`
 }
 
 // Input is what checks read. Everything is read-only.

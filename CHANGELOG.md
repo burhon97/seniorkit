@@ -12,12 +12,15 @@ Everything below is the first release.
 - **`seniorkit init`** detects a TypeScript (Next.js, React + Vite, Express, Fastify) or Go project and generates a lean `CLAUDE.md` and `AGENTS.md`, up to 3 subagents and 4 skills in `.claude/`, and Claude Code hooks. Every change is shown as a diff first; nothing is written without confirmation or `--yes`. Text outside the managed blocks is never modified.
 - **`seniorkit update`** shows what changed in the stack and refreshes the generated config, keeping your own rules and any block you edited by hand.
 - **Enforcement hooks** block writes and commits that contain secrets, commits whose lint or tests fail, and dependency changes with known vulnerabilities. `--git-hooks` installs the same checks as a git pre-commit hook for Codex and other tools.
-- **`seniorkit audit`** scores security, AI setup, and quality from 0 to 100 with 35 checks (pattern, manifest, and Go AST checks), lists what to fix first, and supports `--fail-under` for CI and suppressions with a required reason. Nothing leaves your machine.
+- **`seniorkit audit`** scores security, AI setup, and quality from 0 to 100 with 36 checks (pattern, manifest, and Go AST checks), lists what to fix first, and supports `--fail-under` for CI and suppressions with a required reason. Nothing leaves your machine.
 - **`seniorkit audit --upload`** (opt-in) sends the report's metadata, never source code, to the dashboard after showing exactly what will be sent. `--redact-paths` hashes file paths.
 - **`seniorkit doctor`** checks the binary, the hooks, the config, and the tools the checks need.
 - **Claude Code plugin** with `/seniorkit:init`, `/seniorkit:update`, `/seniorkit:audit`, and `/seniorkit:doctor`.
 - **Dashboard** to sign up with email or GitHub, manage CLI API keys, and follow project scores and findings, with a copy-ready fix prompt for each finding.
 - **Monorepos:** packages declared in `go.work`, package.json `workspaces`, or `pnpm-workspace.yaml` (or top-level packages when the root has no manifest) are detected one by one. `CLAUDE.md` lists each package's commands, and the hooks and audit checks run per package ([ADR-0009](docs/adr/0009-monorepo-workspaces.md)).
+- **CI outputs:** `seniorkit audit --format sarif` for GitHub code scanning, `--format markdown` for a job summary, and `-o FILE`. Neither copies code ([ci.md](docs/ci.md)).
+- **Baselines:** `--write-baseline FILE` records the current findings, and `--baseline FILE --fail-on-new medium` fails CI only on findings a change introduces. Findings are matched by a fingerprint of the check, file, and flagged line, so moving code doesn't make old findings new ([ADR-0010](docs/adr/0010-ci-outputs-and-baselines.md)).
+- **Cursor:** the `ai.legacy-cursorrules` check reports a deprecated `.cursorrules` file; Cursor reads the generated `AGENTS.md`.
 - **Packs** are declarative: a new stack is a `pack.yaml` and templates ([pack-authoring.md](docs/pack-authoring.md)).
 
 ### Security

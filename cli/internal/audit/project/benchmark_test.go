@@ -29,7 +29,7 @@ const (
 	minIssueTypes = 15
 )
 
-var updateDocs = flag.Bool("update", false, "rewrite docs/checks.md")
+var update = flag.Bool("update", false, "rewrite docs/checks.md and the golden files")
 
 func TestChecksDocIsCurrent(t *testing.T) {
 	all, err := Registry()
@@ -38,7 +38,7 @@ func TestChecksDocIsCurrent(t *testing.T) {
 	}
 	const path = "../../../../docs/checks.md"
 	doc := ChecksDoc(all)
-	if *updateDocs {
+	if *update {
 		if err := os.WriteFile(path, []byte(doc), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -176,24 +176,7 @@ func TestBenchmark(t *testing.T) {
 // initialized copies a fixture and runs init on it, as a user would.
 func initialized(t *testing.T, src string) string {
 	t.Helper()
-	dst := t.TempDir()
-	err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, _ := filepath.Rel(src, p)
-		if d.IsDir() {
-			return os.MkdirAll(filepath.Join(dst, rel), 0o750)
-		}
-		data, err := os.ReadFile(p) //nolint:gosec // test fixture
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(filepath.Join(dst, rel), data, 0o600)
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	dst := copyFixture(t, src)
 	plan, err := generate.Build(dst, generate.Options{ToolVersion: "test"})
 	if err != nil {
 		t.Fatal(err)
@@ -266,4 +249,28 @@ func TestRegistryIsValid(t *testing.T) {
 	if len(all) < 25 {
 		t.Fatalf("only %d checks registered", len(all))
 	}
+}
+
+// copyFixture copies a fixture into a temporary directory.
+func copyFixture(t *testing.T, src string) string {
+	t.Helper()
+	dst := t.TempDir()
+	err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(src, p)
+		if d.IsDir() {
+			return os.MkdirAll(filepath.Join(dst, rel), 0o750)
+		}
+		data, err := os.ReadFile(p) //nolint:gosec // test fixture
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(dst, rel), data, 0o600)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dst
 }
