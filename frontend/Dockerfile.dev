@@ -1,5 +1,5 @@
 # Dev-only image: runs the Vite dev server against a bind-mounted source tree.
-FROM node:24-alpine
+FROM node:26-alpine
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
