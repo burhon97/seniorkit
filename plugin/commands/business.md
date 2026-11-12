@@ -4,7 +4,7 @@ argument-hint: "[what the product does, or what changed]"
 allowed-tools: Bash(seniorkit version:*), Bash(seniorkit update --json --dry-run:*), Read, Glob, Grep
 ---
 
-Help the user record the business logic of this project in `docs/business.md`. SeniorKit links that file from CLAUDE.md and AGENTS.md, and every agent uses it: developers follow its rules, reviewers flag code that breaks them, test-writer tests them, and qa-engineer turns them into acceptance criteria. The file belongs to the user: SeniorKit never overwrites it, and you change it only with their agreement. Follow these steps in order; each question ends the turn.
+Help the user record the business logic of this project in `docs/business.md`. SeniorKit links that file from CLAUDE.md and AGENTS.md, and every agent uses it: developers follow its rules, reviewers flag code that breaks them, test-writer tests them, and qa-engineer turns them into acceptance criteria. The file belongs to the user: SeniorKit never overwrites it, and you change it only with their agreement. Many users do not write code: use everyday words, and explain any technical term you cannot avoid in a few words. Follow these steps in order; each question ends the turn.
 
 1. **Check the CLI.** Run `seniorkit version --min-version 0.1.0`. If it is missing or too old, show its install or upgrade instructions and stop.
 2. **Learn the business from the project first.** Read the README, CLAUDE.md, any docs, and every part of the code that shows the domain: data models, schemas and migrations, routes and API handlers, pages and forms, permission and role checks, validation, state changes, background jobs, seed data, and tests (test names often state rules). Never ask the user something the code already answers.
