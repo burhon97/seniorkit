@@ -52,6 +52,13 @@ var Targets = []Target{
 	},
 }
 
+// communication keeps replies short and plain: the user may not write code,
+// and every extra word costs tokens.
+const communication = "## Communication\n\n" +
+	"- Keep replies short and clear: lead with the result, then only what the user needs to decide or do.\n" +
+	"- Use plain words; explain any technical term in a few words. No filler, and do not repeat the question or earlier answers.\n" +
+	"- Prefer a short list or table over long paragraphs; show code or command output only when it matters.\n"
+
 // BusinessPath is the user-owned document describing the product's business
 // logic. SeniorKit never writes it; when it exists, the generated files and
 // agents point to it.
@@ -127,7 +134,7 @@ func Blocks(t Target, rules []*model.Rule, d model.Data, workspaces []Workspace)
 		bySection[commandSection] = lines
 	}
 
-	blocks := []Block{{ID: "intro", Body: t.Intro}}
+	blocks := []Block{{ID: "intro", Body: t.Intro}, {ID: "communication", Body: communication}}
 	for _, s := range model.Sections {
 		lines := bySection[s]
 		if len(lines) == 0 {

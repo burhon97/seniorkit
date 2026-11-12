@@ -42,7 +42,7 @@ pre-commit hook. The generated agents and skills must also stay current without 
   and `qa-engineer` (tests the running app, never edits code) cover the whole project, so a
   project gets at most seven. A project with no detected side gets
   `developer` and `code-reviewer`. Packs contribute each role's senior skill set (at most fourteen
-  per pack, 80 lines each); every skill names its role and the agent kinds that preload it
+  per pack, 80 lines each); every skill names its role and the agent kinds that use it; agents load skills on demand and take rules and commands from CLAUDE.md, which subagents already load.
   (*Amended 2026-11-12: was three fixed agents and two skills per pack.*)
 - **Whole-file ownership.** Agent and skill files cannot hold markers before their frontmatter,
   so SeniorKit records each file's content hash in the state file. Unedited files are updated or,

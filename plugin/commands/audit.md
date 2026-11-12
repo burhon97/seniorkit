@@ -4,7 +4,7 @@ argument-hint: "[--fail-under N]"
 allowed-tools: Bash(seniorkit version:*), Bash(seniorkit audit --format json:*)
 ---
 
-Audit the project with SeniorKit. Follow these steps in order.
+Audit the project with SeniorKit. Follow these steps in order. Keep every message short and in plain words: lead with the result, explain technical terms in a few words, and skip anything the user does not need to decide or act.
 
 1. **Check the CLI.** Run `seniorkit version --min-version 0.1.0`. If it is missing or too old, show the install or upgrade instructions and stop.
 2. **Run the audit.** Run `seniorkit audit --format json $ARGUMENTS`. The JSON follows `schemas/audit-report.v1.json`.

@@ -23,16 +23,12 @@ var agentFS embed.FS
 
 var agentTemplates = template.Must(template.New("").Option("missingkey=zero").ParseFS(agentFS, "agents/*.md", "agents/*.tmpl"))
 
-// Side is one side of the project (frontend or backend) with the rules and
-// commands its agents follow. In a monorepo it covers the packages that
-// provide that side.
+// Side is one side of the project (frontend or backend). In a monorepo it
+// covers the packages that provide that side, listed in Dirs.
 type Side struct {
-	Role       string // pack.RoleFrontend or pack.RoleBackend
-	Stack      string // pack names for this side, e.g. "Go"
-	Dirs       []string
-	Rules      []*model.Rule
-	Data       model.Data
-	Workspaces []Workspace
+	Role  string // pack.RoleFrontend or pack.RoleBackend
+	Stack string // detected stack for this side, e.g. "Go (chi)"
+	Dirs  []string
 }
 
 // AgentSet is what Agents renders: the detected sides, the whole project
@@ -54,7 +50,6 @@ type agentData struct {
 	Peer     string // the reviewer of a dev agent, the dev agent of a reviewer
 	Stack    string
 	Dirs     []string
-	Rules    map[string][]string // section -> rendered rule text
 	Skills   []agentSkill
 }
 
@@ -89,10 +84,7 @@ func Agents(set AgentSet) ([]File, error) {
 			{"dev.md", dev, rev, pack.AgentDev},
 			{"reviewer.md", rev, dev, pack.AgentReviewer},
 		} {
-			d, err := sideData(side, set.Skills, j.kind)
-			if err != nil {
-				return nil, err
-			}
+			d := sideData(side, set.Skills, j.kind)
 			d.Name, d.Peer, d.Kind, d.Business = j.name, j.peer, j.kind, set.Business
 			jobs = append(jobs, job{j.tmpl, d})
 		}
@@ -104,10 +96,7 @@ func Agents(set AgentSet) ([]File, error) {
 		{"test-writer", pack.AgentTest},
 		{"qa-engineer", pack.AgentQA},
 	} {
-		d, err := sideData(whole, set.Skills, j.kind)
-		if err != nil {
-			return nil, err
-		}
+		d := sideData(whole, set.Skills, j.kind)
 		d.Name, d.Kind, d.Business = j.name, j.kind, set.Business
 		jobs = append(jobs, job{j.name + ".md", d})
 	}
@@ -123,38 +112,11 @@ func Agents(set AgentSet) ([]File, error) {
 	return out, nil
 }
 
-// sideData renders a side's rules and picks the skills an agent of the
-// given kind preloads: those of its role (any role when side.Role is "").
-func sideData(side Side, skills []model.Skill, kind string) (agentData, error) {
-	data := agentData{Role: side.Role, Stack: side.Stack, Dirs: side.Dirs, Rules: map[string][]string{}}
-	var guidance []string
-	for _, w := range side.Workspaces {
-		cmds, guide, err := commands(w)
-		if err != nil {
-			return data, err
-		}
-		for _, c := range cmds {
-			data.Rules[commandSection] = append(data.Rules[commandSection], "In "+w.Title()+": "+c)
-		}
-		for _, g := range guide {
-			if !slices.Contains(guidance, g) {
-				guidance = append(guidance, g)
-			}
-		}
-	}
-	data.Rules[commandSection] = append(data.Rules[commandSection], guidance...)
-	for _, r := range side.Rules {
-		if len(side.Workspaces) > 0 && r.Section == commandSection {
-			continue
-		}
-		text, err := r.Render(side.Data)
-		if err != nil {
-			return data, err
-		}
-		if text != "" {
-			data.Rules[r.Section] = append(data.Rules[r.Section], text)
-		}
-	}
+// sideData picks the skills an agent of the given kind loads: those of its
+// role (any role when side.Role is ""). Rules and commands are not repeated:
+// subagents already have CLAUDE.md in their context.
+func sideData(side Side, skills []model.Skill, kind string) agentData {
+	data := agentData{Role: side.Role, Stack: side.Stack, Dirs: side.Dirs}
 	for _, s := range skills {
 		if (side.Role != "" && s.Role != side.Role) || !slices.Contains(s.Agents, kind) {
 			continue
@@ -162,7 +124,7 @@ func sideData(side Side, skills []model.Skill, kind string) (agentData, error) {
 		name, desc := skillMeta(s)
 		data.Skills = append(data.Skills, agentSkill{Name: name, Description: desc})
 	}
-	return data, nil
+	return data
 }
 
 // skillMeta reads name and description from a skill's frontmatter, falling

@@ -1,64 +1,32 @@
-{{define "frontmatter-skills"}}
-{{- if .Skills}}
-skills:
-{{- range .Skills}}
-  - {{.Name}}
-{{- end}}
-{{- end}}
-{{- end}}
-
 {{define "scope"}}
 {{- if .Dirs}} The {{.Role}} code lives in {{range $i, $d := .Dirs}}{{if $i}}, {{end}}`{{$d}}/`{{end}}.{{end}}
 {{- end}}
 
-{{define "skills"}}
-## Skills
+{{define "context"}}
+## Project context
+
+CLAUDE.md is already in your context: follow its stack, commands, and rules, and run its checks before calling work done.
+{{- if .Business}} So is `docs/business.md`:
+{{- if eq .Kind "dev"}} follow its rules; if a change would break or change one, stop and ask the user. When the user changes the business logic, or your change adds or alters a role, workflow, or rule, update `docs/business.md` in the same change (keep rule ids, add new ones at the end).
+{{- else if eq .Kind "reviewer"}} code that breaks a rule or workflow is a bug (cite the `BR-n`), and so is a behavior change without the matching update to `docs/business.md`.
+{{- else if eq .Kind "security"}} access that contradicts its roles and permissions is a finding.
+{{- else if eq .Kind "test"}} give every rule the code under test touches a test named after its `BR-n`.
+{{- else if eq .Kind "qa"}} turn its workflows and rules into your acceptance criteria and report a result per `BR-n`.
+{{- end}}
+{{- else}} There is no `docs/business.md` yet: when behavior depends on a business rule the code does not make clear, ask the user instead of guessing, and suggest `/seniorkit:business`.
+{{- end}}
 {{if .Skills}}
-These project skills are preloaded. They are your senior playbook: follow the one that matches the work, and if one is missing from your context, load it with the Skill tool before you start.
-{{range .Skills}}
-- `{{.Name}}`: {{.Description}}
-{{- end}}
+Before you start, load the skill that matches the task with the Skill tool (only the ones you need): {{range $i, $s := .Skills}}{{if $i}}, {{end}}`{{$s.Name}}`{{end}}.
 {{- else}}
-Check `.claude/skills/` for project skills. When one matches the work, load it with the Skill tool before you start and follow it.
+Before you start, load the project skill in `.claude/skills/` that matches the task, if any, with the Skill tool.
 {{- end}}
 {{end}}
 
-{{define "rules"}}
-## Rules
-{{range .Rules.architecture}}
-- {{.}}
-{{- end}}
-{{- range .Rules.security}}
-- {{.}}
-{{- end}}
-{{- range .Rules.testing}}
-- {{.}}
-{{- end}}
-
-## Commands
-{{range .Rules.commands}}
-- {{.}}
-{{- end}}
-{{end}}
+{{define "brief"}}Keep it short and plain: lead with the result, one line per item, explain any technical term in a few words, no filler.{{end}}
 
 {{define "focus"}}
-{{- if eq .Role "frontend"}}component design and composition, state and data fetching, rendering performance, accessibility, and browser security
-{{- else if eq .Role "backend"}}API design, data access and migrations, error handling and observability, concurrency, and server-side security
-{{- else}}correctness, design, performance, and security across the codebase
+{{- if eq .Role "frontend"}}components, state and data fetching, performance, accessibility, and browser security
+{{- else if eq .Role "backend"}}APIs, data and migrations, errors and observability, concurrency, and server security
+{{- else}}correctness, design, performance, and security
 {{- end}}
 {{- end}}
-
-{{define "business"}}
-## Business context
-{{if .Business}}
-`docs/business.md` describes what this product does, its users and roles, its workflows, and its business rules (`BR-n`).
-{{- if eq .Kind "dev"}} Read it before you change behavior and follow its rules; if a change would break or change a rule, stop and ask the user. When the user decides to change the business logic, or your change adds or alters a role, workflow, or rule, update `docs/business.md` in the same change: keep existing rule ids, add new ones at the end, and say what you changed in your hand-off.
-{{- else if eq .Kind "reviewer"}} Check the change against it: code that breaks a business rule or workflow is a bug; cite the rule id. A change to behavior the file describes, without the matching update to `docs/business.md`, is a finding too.
-{{- else if eq .Kind "security"}} Its roles and permissions define who may do what; access that contradicts them is a finding.
-{{- else if eq .Kind "test"}} Give every business rule the code under test touches a test that names the rule id.
-{{- else if eq .Kind "qa"}} Turn its workflows and rules into your acceptance criteria and report a result per rule id.
-{{- end}}
-{{- else}}
-There is no `docs/business.md` yet. When behavior depends on a business rule the code does not make clear, ask the user instead of guessing, and suggest recording the answer with `/seniorkit:business`.
-{{- end}}
-{{end}}

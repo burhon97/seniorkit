@@ -3,7 +3,7 @@ description: Refresh SeniorKit's generated config after the project's stack chan
 allowed-tools: Bash(seniorkit version:*), Bash(seniorkit doctor:*), Bash(seniorkit update --json --dry-run:*)
 ---
 
-Refresh the SeniorKit config. Follow these steps in order. Never edit the generated files yourself.
+Refresh the SeniorKit config. Follow these steps in order. Never edit the generated files yourself. Keep every message short and in plain words: lead with the result, explain technical terms in a few words, and skip anything the user does not need to decide or act.
 
 1. **Check the CLI.** Run `seniorkit version --min-version 0.1.0`. If it is missing or too old, show the install or upgrade instructions from its output and stop.
 2. **Preview.** Run `seniorkit update --json --dry-run`.

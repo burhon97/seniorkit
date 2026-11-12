@@ -27,12 +27,15 @@ func TestBlocksGroupsBySectionAndSkipsEmpty(t *testing.T) {
 	for _, b := range blocks {
 		ids = append(ids, b.ID)
 	}
-	if got := strings.Join(ids, ","); got != "intro,security,testing" {
+	if got := strings.Join(ids, ","); got != "intro,communication,security,testing" {
 		t.Fatalf("blocks %s", got)
 	}
 	want := "## Security\n\n- Validate input.\n- No secrets.\n"
-	if blocks[1].Body != want {
-		t.Fatalf("security body:\n%q\nwant\n%q", blocks[1].Body, want)
+	if blocks[2].Body != want {
+		t.Fatalf("security body:\n%q\nwant\n%q", blocks[2].Body, want)
+	}
+	if !strings.HasPrefix(blocks[1].Body, "## Communication\n\n- Keep replies short and clear") {
+		t.Fatalf("communication body:\n%s", blocks[1].Body)
 	}
 }
 
@@ -66,7 +69,7 @@ func TestBlocksListCommandsPerWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []string
-	for _, b := range blocks[1:] {
+	for _, b := range blocks[2:] {
 		got = append(got, b.ID+":\n"+b.Body)
 	}
 	want := []string{
