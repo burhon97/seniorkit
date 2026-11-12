@@ -10,4 +10,5 @@ facets:
   package_manager: [pnpm]
   script: [build, dev, lint, start, test, "test:e2e", typecheck]
   test: [playwright, testing-library, vitest]
+  typegen: [next]
   validation: [zod]
