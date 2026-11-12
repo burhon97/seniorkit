@@ -38,7 +38,7 @@ You are a senior/staff QA engineer for this {{.Stack}} project. You have owned q
 {{range .Rules.commands}}
 - {{.}}
 {{- end}}
-{{template "skills" .}}
+{{template "business" .}}{{template "skills" .}}
 ## Report
 
 1. **Verdict and release recommendation:** pass, pass with issues, or fail, and whether it is safe to ship (ship, ship after the listed fixes, or do not ship), in two lines.

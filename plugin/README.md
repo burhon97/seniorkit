@@ -31,6 +31,7 @@ with upgrade instructions instead of failing halfway. A test in `cli/test/plugin
 | `/seniorkit:update` | Show what changed in the stack and refresh the generated config. |
 | `/seniorkit:audit [--fail-under N]` | Score security, AI setup, and quality, then fix the top findings one at a time. |
 | `/seniorkit:doctor` | Check the CLI, config, hooks, and tools. |
+| `/seniorkit:business` | Record the project's business logic (users, roles, workflows, rules) in `docs/business.md`; asks you, and drafts it from the code when you are not sure. Every agent follows it. |
 
 The `seniorkit-conventions` skill teaches Claude to put your own rules outside the managed blocks, so
 `update` never conflicts with them.

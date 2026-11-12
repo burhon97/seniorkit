@@ -167,12 +167,14 @@ func Build(root string, opts Options) (*Plan, error) {
 		}
 		return out
 	}
+	info, err := os.Stat(filepath.Join(abs, filepath.FromSlash(render.BusinessPath)))
+	business := err == nil && info.Mode().IsRegular()
 	if plan.Previous != nil {
 		plan.RulesAdded, plan.RulesRemoved = ruleDelta(m, plan.Previous, applied, det.Facets)
 	}
 
 	for _, t := range render.Targets {
-		fp, err := planMarkdown(abs, t, m.Select(applied, det.Facets, t.Name), data, workspaces(t.Name), st, opts)
+		fp, err := planMarkdown(abs, t, m.Select(applied, det.Facets, t.Name), data, workspaces(t.Name), business, st, opts)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", t.File, err)
 		}
@@ -189,7 +191,9 @@ func Build(root string, opts Options) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	agents, err := render.Agents(agentSet(m, assets, packs, det, data, workspaces(model.TargetClaude), skills))
+	set := agentSet(m, assets, packs, det, data, workspaces(model.TargetClaude), skills)
+	set.Business = business
+	agents, err := render.Agents(set)
 	if err != nil {
 		return nil, err
 	}
@@ -447,7 +451,7 @@ func (fp *FilePlan) setStatus(existing, after []byte) {
 	}
 }
 
-func planMarkdown(root string, t render.Target, rules []*model.Rule, data model.Data, workspaces []render.Workspace,
+func planMarkdown(root string, t render.Target, rules []*model.Rule, data model.Data, workspaces []render.Workspace, business bool,
 	st *state.State, opts Options) (FilePlan, error) {
 	fp := newPlan(root, t.File)
 	existing, skip, err := readTarget(fp.abs)
@@ -458,6 +462,10 @@ func planMarkdown(root string, t render.Target, rules []*model.Rule, data model.
 	blocks, err := render.Blocks(t, rules, data, workspaces)
 	if err != nil {
 		return fp, err
+	}
+	if business {
+		// Right after the intro: the product comes before the stack.
+		blocks = slices.Insert(blocks, 1, render.BusinessBlock(t))
 	}
 	res, err := merge.Merge(existing, blocks, merge.Options{
 		Written: st.Files[t.File].Blocks,

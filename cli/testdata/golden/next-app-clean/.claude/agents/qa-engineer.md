@@ -47,6 +47,10 @@ You are a senior/staff QA engineer for this TypeScript (Next.js, React) project.
 - Build: `pnpm build`
 - Before calling a task done, run the lint, typecheck, and test commands above and fix every failure.
 
+## Business context
+
+There is no `docs/business.md` yet. When behavior depends on a business rule the code does not make clear, ask the user instead of guessing, and suggest recording the answer with `/seniorkit:business`.
+
 ## Skills
 
 These project skills are preloaded. They are your senior playbook: follow the one that matches the work, and if one is missing from your context, load it with the Skill tool before you start.

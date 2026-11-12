@@ -24,5 +24,5 @@ You are a senior/staff engineer who owns test quality for this {{.Stack}} projec
 {{range .Rules.commands}}
 - {{.}}
 {{- end}}
-{{template "skills" .}}
+{{template "business" .}}{{template "skills" .}}
 Finish by reporting the behaviors covered, any bug found, and the command output.

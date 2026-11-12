@@ -41,16 +41,21 @@ type AgentSet struct {
 	Whole  Side // Role is ignored
 	Sides  []Side
 	Skills []model.Skill
+	// Business reports whether BusinessPath exists; agents follow it, or ask
+	// the user about business rules when it does not.
+	Business bool
 }
 
 type agentData struct {
-	Name   string
-	Role   string // "frontend", "backend", or "" when no side was detected
-	Peer   string // the reviewer of a dev agent, the dev agent of a reviewer
-	Stack  string
-	Dirs   []string
-	Rules  map[string][]string // section -> rendered rule text
-	Skills []agentSkill
+	Name     string
+	Kind     string // pack.Agent*
+	Business bool
+	Role     string // "frontend", "backend", or "" when no side was detected
+	Peer     string // the reviewer of a dev agent, the dev agent of a reviewer
+	Stack    string
+	Dirs     []string
+	Rules    map[string][]string // section -> rendered rule text
+	Skills   []agentSkill
 }
 
 // agentSkill is a generated skill an agent preloads.
@@ -88,7 +93,7 @@ func Agents(set AgentSet) ([]File, error) {
 			if err != nil {
 				return nil, err
 			}
-			d.Name, d.Peer = j.name, j.peer
+			d.Name, d.Peer, d.Kind, d.Business = j.name, j.peer, j.kind, set.Business
 			jobs = append(jobs, job{j.tmpl, d})
 		}
 	}
@@ -103,7 +108,7 @@ func Agents(set AgentSet) ([]File, error) {
 		if err != nil {
 			return nil, err
 		}
-		d.Name = j.name
+		d.Name, d.Kind, d.Business = j.name, j.kind, set.Business
 		jobs = append(jobs, job{j.name + ".md", d})
 	}
 

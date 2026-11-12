@@ -25,6 +25,12 @@ SeniorKit generates parts of this project's AI configuration and refreshes them 
 - If a SeniorKit hook blocks an action, read its message: it names the file and the fix. Fix the cause (move a secret to an environment variable, make the tests pass). Do not work around the hook, and never use `--no-verify`.
 - A false positive in the secret scan is silenced with a `seniorkit:allow-secret` comment on that line, or an entry with a `reason` in `.seniorkit/secrets-allow.yaml`. Ask the user before adding either.
 
+## docs/business.md
+
+- `docs/business.md` holds the product's business logic: users and roles, core concepts, workflows, and business rules with stable ids (`BR-1`, `BR-2`, ...). It belongs to the user; SeniorKit never writes it, and only links it from CLAUDE.md and AGENTS.md.
+- Follow its rules. When a task would change or break a rule, or a rule is missing or unclear, ask the user.
+- Keep it current while coding: when the user changes the business logic, or a change adds or alters a role, workflow, or rule, update `docs/business.md` in the same change (keep existing ids, add new ones at the end) and tell the user what changed in it. Code and file must never disagree.
+
 ## After changing the stack
 
 When dependencies change the stack (new ORM, framework, auth library, test runner), suggest `/seniorkit:update` so the rules follow.

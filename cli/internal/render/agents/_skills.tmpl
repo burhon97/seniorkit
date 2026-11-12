@@ -47,3 +47,18 @@ Check `.claude/skills/` for project skills. When one matches the work, load it w
 {{- else}}correctness, design, performance, and security across the codebase
 {{- end}}
 {{- end}}
+
+{{define "business"}}
+## Business context
+{{if .Business}}
+`docs/business.md` describes what this product does, its users and roles, its workflows, and its business rules (`BR-n`).
+{{- if eq .Kind "dev"}} Read it before you change behavior and follow its rules; if a change would break or change a rule, stop and ask the user. When the user decides to change the business logic, or your change adds or alters a role, workflow, or rule, update `docs/business.md` in the same change: keep existing rule ids, add new ones at the end, and say what you changed in your hand-off.
+{{- else if eq .Kind "reviewer"}} Check the change against it: code that breaks a business rule or workflow is a bug; cite the rule id. A change to behavior the file describes, without the matching update to `docs/business.md`, is a finding too.
+{{- else if eq .Kind "security"}} Its roles and permissions define who may do what; access that contradicts them is a finding.
+{{- else if eq .Kind "test"}} Give every business rule the code under test touches a test that names the rule id.
+{{- else if eq .Kind "qa"}} Turn its workflows and rules into your acceptance criteria and report a result per rule id.
+{{- end}}
+{{- else}}
+There is no `docs/business.md` yet. When behavior depends on a business rule the code does not make clear, ask the user instead of guessing, and suggest recording the answer with `/seniorkit:business`.
+{{- end}}
+{{end}}
