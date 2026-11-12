@@ -38,6 +38,12 @@ detect:
       any:
         - json_path: { file: package.json, path: dependencies.fastify }
         - json_path: { file: package.json, path: devDependencies.fastify }
+    # Next.js 15.5+ generates route types (LayoutProps, PageProps) only during build,
+    # dev, or `next typegen`; `tsc` on a fresh checkout fails without them.
+    - facet: typegen
+      value: next
+      any:
+        - content_regex: { files: package.json, pattern: "\"next\"\\s*:\\s*\"(?:[\\^~>=v ]*(?:1[6-9]|[2-9][0-9]|15\\.(?:[5-9]|[1-9][0-9]))|latest|canary|rc)" }
     - facet: package_manager
       value: pnpm
       any:
@@ -181,6 +187,9 @@ verify:
   - name: typecheck
     run: "{{run \"typecheck\"}}"
     when: "script == \"typecheck\""
+  - name: typegen
+    run: "npx --no-install next typegen"
+    when: "typegen == \"next\" && script != \"typecheck\""
   - name: typecheck
     run: "npx --no-install tsc --noEmit"
     when: "language == \"typescript\" && script != \"typecheck\""
@@ -411,7 +420,7 @@ rules:
     section: commands
     level: info
     when: "language == \"typescript\" && script != \"typecheck\""
-    text: "Typecheck: `npx --no-install tsc --noEmit`"
+    text: "Typecheck: `{{if has \"typegen\" \"next\"}}npx --no-install next typegen && {{end}}npx --no-install tsc --noEmit`"
   - id: typescript.commands.build
     section: commands
     level: info
