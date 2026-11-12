@@ -531,7 +531,7 @@ rules:
     section: testing
     level: must
     when: "!(test in [\"vitest\", \"jest\"])"
-    text: "No unit test runner is set up: add Vitest before adding features and cover new code with tests."
+    text: "No unit test runner is set up: before writing tests, ask the user to add Vitest; never substitute another runner or change config to work around it."
   - id: typescript.testing.rtl
     section: testing
     level: should

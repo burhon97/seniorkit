@@ -5,7 +5,7 @@ description: Write frontend tests in this TypeScript project that start from use
 
 # Frontend testing
 
-Test runner: {{if has "test" "vitest"}}Vitest{{else if has "test" "jest"}}Jest{{else}}none detected - add Vitest with `@testing-library/react` before writing tests{{end}}{{if has "test" "playwright"}}, Playwright for end-to-end{{end}}. Put tests next to existing ones and copy their setup and helpers.
+Test runner: {{if has "test" "vitest"}}Vitest{{else if has "test" "jest"}}Jest{{else}}none detected - ask the user to add Vitest with `@testing-library/react` before writing tests; do not substitute another runner{{end}}{{if has "test" "playwright"}}, Playwright for end-to-end{{end}}. Put tests next to existing ones and copy their setup and helpers.
 
 ## What to test
 
