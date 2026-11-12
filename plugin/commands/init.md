@@ -1,7 +1,7 @@
 ---
 description: Detect this project's stack and set up CLAUDE.md, AGENTS.md, subagents, skills, and enforcement hooks with SeniorKit; in an empty folder, ask what to build and create the starter first
 argument-hint: "[--git-hooks]"
-allowed-tools: Bash(seniorkit version:*), Bash(seniorkit doctor:*), Bash(seniorkit init --json --dry-run:*), Bash(seniorkit update --json --dry-run:*), Bash(ls -A:*), Read, Glob, Grep
+allowed-tools: Bash(seniorkit version:*), Bash(seniorkit doctor:*), Bash(seniorkit init --json --dry-run:*), Bash(seniorkit update --json --dry-run:*), Bash(ls -A:*), Read, Glob, Grep, Skill
 ---
 
 Set up SeniorKit in this project. Follow these steps in order. Never edit the generated files yourself; the CLI writes them.
@@ -38,11 +38,11 @@ Set up SeniorKit in this project. Follow these steps in order. Never edit the ge
    - each entry of `files` whose `status` is not `unchanged`: its path and status, and for CLAUDE.md and AGENTS.md which sections (`blocks`) change;
    - every entry of `conflicts` (hand edits that will be kept) and every `skipped` file with its `reason`;
    - that the hooks in `.claude/settings.json` will block writes and commits containing secrets, and commits whose lint, typecheck, or tests fail.
-   Offer to show the full diff (each file's `diff` field). If nothing would change, say so and stop.
+   Offer to show the full diff (each file's `diff` field). If nothing would change, say the config is up to date and go to step 8.
 5. **Ask** whether to apply these changes, then stop and wait for the answer. Do not continue in the same turn.
 6. **Apply** only after the user clearly agrees: run `seniorkit init --yes $ARGUMENTS` and report the files it wrote. If they decline or are unsure, change nothing.
 7. **Verify.** Run `seniorkit doctor` and report each failed or warning check with its fix. A failed `on-path` check means the hooks cannot run until `seniorkit` is on PATH.
-8. **Business logic.** SeniorKit also records the project's business logic in `docs/business.md` (what it does, users and roles, workflows, and business rules) so every agent follows it and keeps it current. Do this now as part of setup, following the `/seniorkit:business` steps from step 2; the user can say "skip" at any question, and then you mention `/seniorkit:business` for later.
+8. **Business logic.** SeniorKit also records the project's business logic in `docs/business.md` (what it does, users and roles, workflows, and business rules) so every agent follows it and keeps it current. Do this now as part of setup: load the `seniorkit:business` skill with the Skill tool and follow its steps from step 2. If it cannot be loaded, follow these essentials yourself: ask at most four questions at a time, each with a "Not sure, suggest something" option; for every unsure answer propose concrete options with a recommendation; show the full draft in the template sections (Product, Users and roles, Core concepts, Key workflows, Business rules numbered `BR-1`..., Out of scope, Open questions) with unconfirmed suggestions marked "(assumption)" and code-derived ones "(from code: `path`)"; write the file only after the user agrees. The user can say "skip" at any question, and then you mention `/seniorkit:business` for later.
    - **Project created in step 3:** the code holds no business logic yet. Ask about it, starting from the description the user gave in step 3a instead of asking again.
    - **Existing project without `docs/business.md`:** learn the business from the whole project first (models, routes, pages, permission checks, validation, tests, docs), draft the file from what the code shows, then ask only about gaps and ambiguities. If the code is still a starter with no domain, ask instead.
    - **`docs/business.md` exists:** check it against the code and report drift in both directions, with proposed updates; change it only after the user agrees.
