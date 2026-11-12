@@ -183,7 +183,7 @@ func TestNoWritesWithoutConsent(t *testing.T) {
 		t.Fatalf("diff or hint missing:\n%s", r.stdout)
 	}
 	r = run(t, dir, "init", "--dry-run")
-	if r.code != 0 || !strings.Contains(r.stdout, "Dry run: 13 file(s) would change.") {
+	if r.code != 0 || !strings.Contains(r.stdout, "Dry run: 15 file(s) would change.") {
 		t.Fatalf("dry run: exit %d\n%s", r.code, r.stdout)
 	}
 	for _, f := range []string{"CLAUDE.md", "AGENTS.md", ".seniorkit", ".claude"} {
@@ -323,7 +323,7 @@ func TestJSONOutputMatchesSchema(t *testing.T) {
 	}{
 		{[]string{"init", "--json", "--dry-run"}, 0, true, 0, false},
 		{[]string{"init", "--json"}, 3, true, 0, false},
-		{[]string{"init", "--json", "--yes"}, 0, false, 21, true},
+		{[]string{"init", "--json", "--yes"}, 0, false, 24, true},
 	} {
 		r := run(t, dir, tc.args...)
 		if r.code != tc.code {

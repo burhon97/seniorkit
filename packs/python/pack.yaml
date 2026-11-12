@@ -171,6 +171,11 @@ skills:
     template: templates/skills/python-security.md
     role: backend
     agents: [dev, reviewer, security]
+  - id: python-api-qa
+    template: templates/skills/python-api-qa.md
+    when: "framework"
+    role: backend
+    agents: [qa]
 # Audit checks (see checks in the schema). Patterns are RE2 over the whole file, so anchors need (?m).
 checks:
   - id: python.sql-injection

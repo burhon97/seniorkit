@@ -49,6 +49,7 @@ const (
 	AgentReviewer = "reviewer"
 	AgentSecurity = "security"
 	AgentTest     = "test"
+	AgentQA       = "qa"
 )
 
 // Check is a declarative audit check with exactly one detector.

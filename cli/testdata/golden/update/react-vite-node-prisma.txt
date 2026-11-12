@@ -180,12 +180,14 @@ AGENTS.md: update (3 unchanged, 3 update)
  - Return generic error messages to clients; log details server-side without secrets or personal data.
 
 .claude/agents/test-writer.md: up to date
+.claude/agents/qa-engineer.md: up to date
 .claude/skills/typescript-frontend-architecture/SKILL.md: up to date
 .claude/skills/typescript-frontend-data/SKILL.md: up to date
 .claude/skills/typescript-frontend-performance/SKILL.md: up to date
 .claude/skills/typescript-frontend-accessibility/SKILL.md: up to date
 .claude/skills/typescript-frontend-testing/SKILL.md: up to date
 .claude/skills/typescript-frontend-security/SKILL.md: up to date
+.claude/skills/typescript-frontend-qa/SKILL.md: up to date
 .claude/skills/typescript-api-endpoint/SKILL.md: update (1 update)
 --- a/.claude/skills/typescript-api-endpoint/SKILL.md
 +++ b/.claude/skills/typescript-api-endpoint/SKILL.md
@@ -254,4 +256,17 @@ AGENTS.md: update (3 unchanged, 3 update)
  5. **Secrets** come from env, are validated at startup, and are never logged, returned, or committed. New variables go in `.env.example`.
  6. **Passwords and tokens.** Hash passwords with argon2id or bcrypt; compare secrets with `crypto.timingSafeEqual`; sign JWTs with a pinned algorithm and verify `exp`, `iss`, `aud`; short-lived access tokens.
 
-Dry run: 11 file(s) would change.
+.claude/skills/typescript-backend-qa/SKILL.md: update (1 update)
+--- a/.claude/skills/typescript-backend-qa/SKILL.md
++++ b/.claude/skills/typescript-backend-qa/SKILL.md
+@@ -13,7 +13,7 @@
+ npm run dev
+ ```
+ 
+-Run it in the background, wait until it answers (`curl -s -o /dev/null -w "%{http_code}" "$BASE/"`), and stop it when you are done. If the port is already taken (`lsof -i :<port>`), start on a free one instead and use that URL; never stop a process you did not start. Set `BASE` to its URL. Use a local or test database only.
++Run it in the background, wait until it answers (`curl -s -o /dev/null -w "%{http_code}" "$BASE/"`), and stop it when you are done. If the port is already taken (`lsof -i :<port>`), start on a free one instead and use that URL; never stop a process you did not start. Set `BASE` to its URL. Use a local or test database only; apply migrations with `npx prisma migrate dev` first.
+ 
+ ## Endpoint matrix
+ 
+
+Dry run: 12 file(s) would change.

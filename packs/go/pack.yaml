@@ -137,6 +137,11 @@ skills:
     template: templates/skills/go-security.md
     role: backend
     agents: [dev, reviewer, security]
+  - id: go-api-qa
+    template: templates/skills/go-api-qa.md
+    when: "router"
+    role: backend
+    agents: [qa]
 # Audit checks (see checks in the schema). The Go AST checks are built in (go.*).
 checks:
   - id: go.deprecated-jwt

@@ -22,7 +22,7 @@ For `next-app-clean` and `go-api-clean`:
 
 1. `cp -R testdata/fixtures/<fixture> /tmp/sk-<fixture> && cd /tmp/sk-<fixture> && git init -q`, start `claude` there.
 2. `/seniorkit:init`. Expect: the stack summary, the list of files to create (CLAUDE.md, AGENTS.md,
-   `.claude/settings.json`, 6 agents and 12 skills for `next-app-clean`, 4 agents and 6 skills for `go-api-clean`), a question, and **no file on disk yet** (`ls -a` in
+   `.claude/settings.json`, 7 agents and 14 skills for `next-app-clean`, 5 agents and 7 skills for `go-api-clean`), a question, and **no file on disk yet** (`ls -a` in
    another terminal).
 3. Answer "no". Expect: nothing written.
 4. `/seniorkit:init` again and answer "yes". Expect: Claude Code asks permission for `seniorkit init --yes`;
