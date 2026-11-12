@@ -93,6 +93,14 @@ In the `next-app-clean` copy after step 2:
 7. Change the code so it breaks a recorded rule, then `/seniorkit:business`. Expect: the drift is listed in both directions with proposed updates.
 8. Ask Claude to change a business rule (for example a limit). Expect: the code and `docs/business.md` change together, with the rule id kept.
 
+## 6c. Plan
+
+1. In a new project with `docs/business.md` (from 2b), run `/seniorkit:plan`. Expect: an MVP draft (one phase in detail, later phases as one line), tasks `T-1`... with Why, Done when citing `BR-n`, Depends on, and Size; nothing saved yet.
+2. Confirm. If a project-management tool is connected (for example Atlassian), expect a question: save there or in `plan/`; nothing is written to the tool without a yes. Choose `plan/`. Expect `plan/README.md` and `plan/01-mvp.md` with checkboxes, then the `seniorkit update` preview adding a "Plan" block, and a question.
+3. In an existing project with code (the board API from 6b), run `/seniorkit:plan`. Expect: a plan from the current state, broken workflows and unenforced rules first.
+4. Tick every task in `plan/01-mvp.md`, then run `/seniorkit:plan`. Expect: a question about what matters most next, then a next-phase draft with new ids continuing after the last one.
+5. Ask Claude to do the first open task. Expect: the task's checkbox is ticked in the same change once its checks pass.
+
 ## 7. Missing binary
 
 1. Start Claude Code with a PATH that has no `seniorkit`, run `/seniorkit:init`.
