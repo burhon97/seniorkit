@@ -78,7 +78,8 @@ func runPlan(cmd *cobra.Command, name string, f planFlags) error {
 	if err != nil {
 		return &ExitError{Code: ExitFailure, Err: err}
 	}
-	plan, err := generate.Build(f.dir, generate.Options{Reset: resets, ToolVersion: buildinfo.Version, GitHooks: f.gitHooks})
+	plan, err := generate.Build(f.dir, generate.Options{Reset: resets, ToolVersion: buildinfo.Version, GitHooks: f.gitHooks,
+		RestoreMissing: name == "init"})
 	if err != nil {
 		return &ExitError{Code: ExitFailure, Err: err}
 	}
@@ -216,7 +217,7 @@ func describeFile(fp generate.FilePlan, color bool) string {
 		fmt.Fprintf(&b, "%s: skipped (%s)\n", fp.Path, fp.Reason)
 	case generate.StatusUnchanged:
 		if len(fp.Changes) == 1 && fp.Changes[0].Action == merge.KeptDeleted {
-			fmt.Fprintf(&b, "%s: deleted by you, not re-created\n", fp.Path)
+			fmt.Fprintf(&b, "%s: deleted by you, not re-created (run `seniorkit init` to restore it)\n", fp.Path)
 			break
 		}
 		fmt.Fprintf(&b, "%s: up to date\n", fp.Path)

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/burhon97/senior-kit/cli/internal/merge"
@@ -116,5 +117,53 @@ func TestEmptyExistingFileIsMergedNotCreated(t *testing.T) {
 	}
 	if plan.Files[0].Status != StatusUpdate {
 		t.Fatalf("status %s, want update", plan.Files[0].Status)
+	}
+}
+
+func applyWith(t *testing.T, dir string, opts Options) []string {
+	t.Helper()
+	plan, err := Build(dir, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	written, err := plan.Apply(func(FilePlan) bool { return true })
+	if err != nil {
+		t.Fatal(err)
+	}
+	return written
+}
+
+// Removing the whole .claude/ directory is a reset: even update rebuilds it.
+func TestRemovedClaudeDirIsRecreated(t *testing.T) {
+	dir := goProject(t)
+	first := applyAll(t, dir)
+	if err := os.RemoveAll(filepath.Join(dir, ".claude")); err != nil {
+		t.Fatal(err)
+	}
+	got := applyAll(t, dir)
+	var want []string
+	for _, p := range first {
+		if strings.HasPrefix(p, ".claude/") {
+			want = append(want, p)
+		}
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("rewrote %v, want %v", got, want)
+	}
+}
+
+// One deleted file stays deleted on update, and init restores it.
+func TestInitRestoresDeletedFile(t *testing.T) {
+	dir := goProject(t)
+	applyAll(t, dir)
+	agent := ".claude/agents/developer.md"
+	if err := os.Remove(filepath.Join(dir, agent)); err != nil {
+		t.Fatal(err)
+	}
+	if got := applyAll(t, dir); len(got) != 0 {
+		t.Fatalf("update re-created %v", got)
+	}
+	if got := applyWith(t, dir, Options{RestoreMissing: true}); !slices.Equal(got, []string{agent}) {
+		t.Fatalf("init wrote %v, want [%s]", got, agent)
 	}
 }

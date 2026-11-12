@@ -28,7 +28,7 @@ Set up SeniorKit in this project. Follow these steps in order. Never edit the ge
    |---|---|
    | Go API | `go mod init <module>`, then create `main.go` holding `package main` and an empty `func main() {}` |
    | Next.js | `npx -y create-next-app@latest . --ts --eslint --app --src-dir --use-npm --yes --disable-git` |
-   | React + Vite | `npm create -y vite@latest sk-vite-tmp -- --template react-ts && cp -Rn sk-vite-tmp/. . && rm -rf sk-vite-tmp && npm install` (create-vite refuses a folder that is not empty, so it runs in a temporary folder) |
+   | React + Vite | `npm create -y vite@latest sk-vite-tmp -- --template react-ts && cp -Rn sk-vite-tmp/. . && rm -rf sk-vite-tmp && npm pkg set name="$(basename "$PWD" | tr 'A-Z ' 'a-z-')" && npm install` (create-vite refuses a folder that is not empty, so it runs in a temporary folder; the package is then renamed after the real folder) |
    | Node API | `npm init -y && npm pkg delete scripts.test && npm pkg set type=module && npm install express && npm install -D typescript @types/node @types/express && npx tsc --init`, then create `src/index.ts` that starts an Express app on `process.env.PORT` (default 3000) |
    | FastAPI, Django, Flask | `uv init --app . && uv add <fastapi, django, or flask>` |
 

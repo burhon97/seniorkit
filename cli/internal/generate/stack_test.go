@@ -1,0 +1,33 @@
+package generate
+
+import (
+	"testing"
+
+	"github.com/burhon97/senior-kit/cli/internal/pack"
+)
+
+func TestStackLabelNamesDetectedFrameworks(t *testing.T) {
+	packs, err := pack.LoadAll(pack.Embedded())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		id     string
+		facets map[string][]string
+		want   string
+	}{
+		{"typescript", map[string][]string{"framework": {"react", "vite"}}, "TypeScript (React, Vite)"},
+		{"typescript", map[string][]string{"framework": {"express"}}, "TypeScript (Express)"},
+		{"typescript", map[string][]string{"framework": {"next", "react"}}, "TypeScript (Next.js, React)"},
+		{"typescript", nil, "TypeScript"},
+		// Another pack's frameworks in a monorepo's union never leak in.
+		{"python", map[string][]string{"framework": {"react", "fastapi"}}, "Python (FastAPI)"},
+		{"go", map[string][]string{"router": {"chi"}}, "Go (chi)"},
+		{"go", nil, "Go"},
+	}
+	for _, tt := range tests {
+		if got := stackLabel(packs, tt.id, tt.facets); got != tt.want {
+			t.Errorf("stackLabel(%s, %v) = %q, want %q", tt.id, tt.facets, got, tt.want)
+		}
+	}
+}
