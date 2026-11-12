@@ -5,7 +5,7 @@ description: Write production-grade Python tests in this service with pytest - f
 
 # Testing
 
-Runner: {{if has "test" "pytest"}}pytest{{else}}none detected - add pytest before writing tests{{end}}. Put tests where the existing ones live and reuse their `conftest.py` fixtures and factories.
+Runner: {{if has "test" "pytest"}}pytest{{else}}none detected - ask the user to add pytest before writing tests; do not substitute another runner{{end}}. Put tests where the existing ones live and reuse their `conftest.py` fixtures and factories.
 
 ## Layers
 

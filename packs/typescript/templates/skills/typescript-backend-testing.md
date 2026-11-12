@@ -5,7 +5,7 @@ description: Write backend tests in this TypeScript project - service unit tests
 
 # Backend testing
 
-Test runner: {{if has "test" "vitest"}}Vitest{{else if has "test" "jest"}}Jest{{else}}none detected - add Vitest before writing tests{{end}}. Put tests next to existing ones and reuse their factories and setup.
+Test runner: {{if has "test" "vitest"}}Vitest{{else if has "test" "jest"}}Jest{{else}}none detected - ask the user to add Vitest before writing tests; do not substitute another runner{{end}}. Put tests next to existing ones and reuse their factories and setup.
 
 ## Layers
 
