@@ -49,6 +49,28 @@ func TestScanSkipsIgnoredAndVendoredDirs(t *testing.T) {
 	}
 }
 
+// Virtualenvs are skipped even without a .gitignore (uv init skips writing one
+// inside an existing git repo), by name or by their pyvenv.cfg marker.
+func TestScanSkipsPythonVirtualenvs(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "pyproject.toml", "[project]\nname = \"x\"\n")
+	write(t, root, "app/main.py", "x")
+	write(t, root, ".venv/lib/python3.13/site-packages/django/x.py", "x")
+	write(t, root, "venv/lib/y.py", "x")
+	write(t, root, "app/__pycache__/main.cpython-313.pyc", "x")
+	write(t, root, "pyenv-custom/pyvenv.cfg", "home = /usr/bin")
+	write(t, root, "pyenv-custom/lib/z.py", "x")
+
+	idx, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"app/main.py", "pyproject.toml"}
+	if got := paths(idx); !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
 func TestScanDoesNotFollowSymlinkOutsideRoot(t *testing.T) {
 	outside := t.TempDir()
 	write(t, outside, "stolen.txt", "secret")

@@ -28,6 +28,21 @@ For `next-app-clean` and `go-api-clean`:
 4. `/seniorkit:init` again and answer "yes". Expect: Claude Code asks permission for `seniorkit init --yes`;
    after you allow it, the files exist and `seniorkit doctor` is reported healthy.
 
+## 2b. init in an empty folder
+
+1. `mkdir /tmp/sk-new && cd /tmp/sk-new && git init -q`, start `claude` there.
+2. `/seniorkit:init`. Expect: a plain-text question about what the project does and who uses it, with **no**
+   list of languages or frameworks.
+3. Answer "an app to share car trips and book bus tickets". Expect: at most three follow-up questions (parts
+   needed, known language, constraints), each with a "Not sure" option, then one recommended stack with
+   reasons, one alternative, and a question. No file on disk yet.
+4. Accept. Expect: the toolchain check, the exact starter commands, a question, and still no file on disk.
+   Answer "yes". Expect: only the starter is created (no database, no app code), `.gitignore` lists the
+   dependency folder, and init continues with the usual stack summary and the question before writing.
+5. Repeat, asking for a React + Vite frontend, in a folder that already holds `.claude/settings.local.json`.
+   Expect: the starter lands in the folder root and `.claude/settings.local.json` is unchanged.
+6. In a folder holding only `main.rs`, `/seniorkit:init` says the stack is not supported yet and asks nothing.
+
 ## 3. Hooks block secrets and failing checks (SC9)
 
 In the `next-app-clean` copy after step 2:
