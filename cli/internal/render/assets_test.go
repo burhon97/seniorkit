@@ -32,6 +32,7 @@ func TestAgentsCarryTheSelectedRules(t *testing.T) {
 		".claude/agents/backend-reviewer.md":  {"name: backend-reviewer", "senior/staff backend engineer", "- Pass ctx first.", "- Never build SQL strings.", "backend-dev"},
 		".claude/agents/security-reviewer.md": {"name: security-reviewer", "- Never build SQL strings."},
 		".claude/agents/test-writer.md":       {"name: test-writer", "- Run tests with -race.", "- Test: `go test ./...`"},
+		".claude/agents/qa-engineer.md":       {"name: qa-engineer", "senior/staff QA engineer", "- Run tests with -race.", "- Test: `go test ./...`", "never edit project files"},
 	}
 	if len(files) != len(want) {
 		t.Fatalf("got %d agents, want %d", len(files), len(want))
@@ -62,6 +63,8 @@ func TestAgentsPerSideWithRoleSkills(t *testing.T) {
 		skill("typescript-frontend-architecture", pack.RoleFrontend, pack.AgentDev, pack.AgentReviewer),
 		skill("typescript-frontend-security", pack.RoleFrontend, pack.AgentDev, pack.AgentReviewer, pack.AgentSecurity),
 		skill("go-testing", pack.RoleBackend, pack.AgentDev, pack.AgentReviewer, pack.AgentTest),
+		skill("typescript-frontend-qa", pack.RoleFrontend, pack.AgentQA),
+		skill("go-api-qa", pack.RoleBackend, pack.AgentQA),
 	}
 	set := AgentSet{
 		Whole: Side{Stack: "TypeScript and Go"},
@@ -84,7 +87,7 @@ func TestAgentsPerSideWithRoleSkills(t *testing.T) {
 	wantOrder := []string{
 		".claude/agents/frontend-dev.md", ".claude/agents/frontend-reviewer.md",
 		".claude/agents/backend-dev.md", ".claude/agents/backend-reviewer.md",
-		".claude/agents/security-reviewer.md", ".claude/agents/test-writer.md",
+		".claude/agents/security-reviewer.md", ".claude/agents/test-writer.md", ".claude/agents/qa-engineer.md",
 	}
 	if strings.Join(order, ",") != strings.Join(wantOrder, ",") {
 		t.Fatalf("agents %v, want %v", order, wantOrder)
@@ -113,6 +116,10 @@ func TestAgentsPerSideWithRoleSkills(t *testing.T) {
 	has(wantOrder[4], "  - typescript-frontend-security\n---")
 	lacks(wantOrder[4], "go-testing", "typescript-frontend-architecture")
 	has(wantOrder[5], "  - go-testing\n---")
+	// QA covers both sides and gets only QA skills; dev agents never get them.
+	has(wantOrder[6], "skills:\n  - typescript-frontend-qa\n  - go-api-qa\n---")
+	lacks(wantOrder[6], "tools:", "go-testing")
+	lacks(wantOrder[0], "typescript-frontend-qa")
 }
 
 func TestAgentsWithoutSides(t *testing.T) {
@@ -125,7 +132,7 @@ func TestAgentsWithoutSides(t *testing.T) {
 	for _, f := range files {
 		names = append(names, f.Path)
 	}
-	want := ".claude/agents/developer.md,.claude/agents/code-reviewer.md,.claude/agents/security-reviewer.md,.claude/agents/test-writer.md"
+	want := ".claude/agents/developer.md,.claude/agents/code-reviewer.md,.claude/agents/security-reviewer.md,.claude/agents/test-writer.md,.claude/agents/qa-engineer.md"
 	if strings.Join(names, ",") != want {
 		t.Fatalf("got %v", names)
 	}

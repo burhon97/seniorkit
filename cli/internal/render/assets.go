@@ -60,8 +60,8 @@ type agentSkill struct {
 }
 
 // Agents renders senior/staff subagents: a developer and a reviewer for each
-// detected side (frontend, backend), then a security reviewer and a test
-// writer for the whole project. Each agent preloads the skills of its role.
+// detected side (frontend, backend), then a security reviewer, a test
+// writer, and a QA engineer for the whole project. Each agent preloads the skills of its role.
 // A project with no detected side gets one developer and one code reviewer.
 func Agents(set AgentSet) ([]File, error) {
 	type job struct {
@@ -97,6 +97,7 @@ func Agents(set AgentSet) ([]File, error) {
 	for _, j := range []struct{ name, kind string }{
 		{"security-reviewer", pack.AgentSecurity},
 		{"test-writer", pack.AgentTest},
+		{"qa-engineer", pack.AgentQA},
 	} {
 		d, err := sideData(whole, set.Skills, j.kind)
 		if err != nil {

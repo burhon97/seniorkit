@@ -39,7 +39,7 @@ func TestDeletedBlockStaysDeleted(t *testing.T) {
 	dir := goProject(t)
 	want := []string{"CLAUDE.md", "AGENTS.md", ".claude/settings.json",
 		".claude/agents/developer.md", ".claude/agents/code-reviewer.md", ".claude/agents/security-reviewer.md", ".claude/agents/test-writer.md",
-		".claude/skills/go-errors-observability/SKILL.md", ".claude/skills/go-concurrency/SKILL.md",
+		".claude/agents/qa-engineer.md", ".claude/skills/go-errors-observability/SKILL.md", ".claude/skills/go-concurrency/SKILL.md",
 		".claude/skills/go-testing/SKILL.md", ".claude/skills/go-security/SKILL.md"}
 	if got := applyAll(t, dir); !slices.Equal(got, want) {
 		t.Fatalf("first apply wrote %v", got)

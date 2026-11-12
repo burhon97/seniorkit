@@ -82,7 +82,7 @@
     "skills": {
       "description": "Claude Code skills rendered to .claude/skills/<id>/SKILL.md: the senior skill set of each role, each at most 80 lines.",
       "type": "array",
-      "maxItems": 12,
+      "maxItems": 14,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -97,7 +97,7 @@
             "type": "array",
             "minItems": 1,
             "uniqueItems": true,
-            "items": { "enum": ["dev", "reviewer", "security", "test"] }
+            "items": { "enum": ["dev", "reviewer", "security", "test", "qa"] }
           }
         }
       }

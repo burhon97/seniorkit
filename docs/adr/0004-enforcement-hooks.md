@@ -38,9 +38,10 @@ pre-commit hook. The generated agents and skills must also stay current without 
   in the state file, like deleted blocks).
 - **Agents are core, skills are pack data.** Agents are senior/staff core templates filled with
   the selected rules. Packs declare the sides they provide (`roles`: frontend, backend), and each
-  detected side gets a `<side>-dev` and a `<side>-reviewer`; `security-reviewer` and `test-writer`
-  cover the whole project, so a project gets at most six. A project with no detected side gets
-  `developer` and `code-reviewer`. Packs contribute each role's senior skill set (at most twelve
+  detected side gets a `<side>-dev` and a `<side>-reviewer`; `security-reviewer`, `test-writer`,
+  and `qa-engineer` (tests the running app, never edits code) cover the whole project, so a
+  project gets at most seven. A project with no detected side gets
+  `developer` and `code-reviewer`. Packs contribute each role's senior skill set (at most fourteen
   per pack, 80 lines each); every skill names its role and the agent kinds that preload it
   (*Amended 2026-11-12: was three fixed agents and two skills per pack.*)
 - **Whole-file ownership.** Agent and skill files cannot hold markers before their frontmatter,

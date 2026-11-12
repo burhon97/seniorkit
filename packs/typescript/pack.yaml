@@ -227,7 +227,7 @@ skills:
     template: templates/skills/typescript-frontend-accessibility.md
     when: "framework in [\"react\", \"vite\", \"next\"]"
     role: frontend
-    agents: [dev, reviewer, test]
+    agents: [dev, reviewer, test, qa]
   - id: typescript-frontend-testing
     template: templates/skills/typescript-frontend-testing.md
     when: "framework in [\"react\", \"vite\", \"next\"]"
@@ -238,6 +238,11 @@ skills:
     when: "framework in [\"react\", \"vite\", \"next\"]"
     role: frontend
     agents: [dev, reviewer, security]
+  - id: typescript-frontend-qa
+    template: templates/skills/typescript-frontend-qa.md
+    when: "framework in [\"react\", \"vite\", \"next\"]"
+    role: frontend
+    agents: [qa]
   - id: typescript-api-endpoint
     template: templates/skills/typescript-api-endpoint.md
     when: "framework in [\"next\", \"express\", \"fastify\"]"
@@ -265,6 +270,11 @@ skills:
     when: "framework in [\"next\", \"express\", \"fastify\"]"
     role: backend
     agents: [dev, reviewer, security]
+  - id: typescript-backend-qa
+    template: templates/skills/typescript-backend-qa.md
+    when: "framework in [\"next\", \"express\", \"fastify\"]"
+    role: backend
+    agents: [qa]
 # Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
 checks:
   - id: typescript.raw-sql
