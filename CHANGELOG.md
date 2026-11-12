@@ -15,7 +15,7 @@ Everything below is the first release.
 - **`seniorkit audit`** scores security, AI setup, and quality from 0 to 100 with 52 checks (pattern, manifest, and Go AST checks), lists what to fix first, and supports `--fail-under` for CI and suppressions with a required reason. Nothing leaves your machine.
 - **`seniorkit audit --upload`** (opt-in) sends the report's metadata, never source code, to the dashboard after showing exactly what will be sent. `--redact-paths` hashes file paths.
 - **`seniorkit doctor`** checks the binary, the hooks, the config, and the tools the checks need.
-- **Claude Code plugin** with `/seniorkit:init`, `/seniorkit:update`, `/seniorkit:audit`, and `/seniorkit:doctor`.
+- **Claude Code plugin** with `/seniorkit:init`, `/seniorkit:update`, `/seniorkit:audit`, and `/seniorkit:doctor`. In an empty folder, `/seniorkit:init` asks about the project you want to build, recommends a stack (Go, Next.js, React + Vite, Express, FastAPI, Django, or Flask) with its reasons, creates a minimal starter after you confirm, and then sets up SeniorKit for it.
 - **Dashboard** to sign up with email or GitHub, manage CLI API keys, and follow project scores and findings, with a copy-ready fix prompt for each finding.
 - **Monorepos:** packages declared in `go.work`, package.json `workspaces`, or `pnpm-workspace.yaml` (or top-level packages when the root has no manifest) are detected one by one. `CLAUDE.md` lists each package's commands, and the hooks and audit checks run per package ([ADR-0009](docs/adr/0009-monorepo-workspaces.md)).
 - **CI outputs:** `seniorkit audit --format sarif` for GitHub code scanning, `--format markdown` for a job summary, and `-o FILE`. Neither copies code ([ci.md](docs/ci.md)).

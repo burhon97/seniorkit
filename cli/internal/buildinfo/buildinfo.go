@@ -3,6 +3,7 @@
 package buildinfo
 
 import (
+	"regexp"
 	"strings"
 
 	"golang.org/x/mod/semver"
@@ -27,11 +28,24 @@ func Get() Info {
 	return Info{Version: Version, Commit: Commit, Date: Date}
 }
 
-// AtLeast reports whether version satisfies min. Unstamped development
-// builds ("dev") satisfy every minimum.
+// Forms `git describe --tags --always --dirty` produces for builds that are
+// not exactly a release tag (see the Makefile's VERSION).
+var (
+	// No tag reachable: an abbreviated commit hash.
+	describeHash = regexp.MustCompile(`^[0-9a-f]{7,40}(-dirty)?$`)
+	// N commits after a tag, or a tag with local changes: v0.1.0-3-gabc1234-dirty.
+	describeTag = regexp.MustCompile(`^(v?\d+\.\d+\.\d+)(?:-\d+-g[0-9a-f]{7,40})?(?:-dirty)?$`)
+)
+
+// AtLeast reports whether version satisfies min. Development builds satisfy
+// every minimum: unstamped ("dev") and untagged (a bare commit hash). A
+// build made after a tag counts as that tag, not as a prerelease of it.
 func AtLeast(version, min string) bool {
-	if version == "dev" {
+	if version == "dev" || describeHash.MatchString(version) {
 		return true
+	}
+	if m := describeTag.FindStringSubmatch(version); m != nil {
+		version = m[1]
 	}
 	v, m := canonical(version), canonical(min)
 	if !semver.IsValid(v) || !semver.IsValid(m) {

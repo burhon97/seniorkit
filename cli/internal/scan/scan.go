@@ -31,6 +31,17 @@ var ErrTooLarge = errors.New("file exceeds read limit")
 var skipDirs = map[string]bool{
 	".git": true, "node_modules": true, "vendor": true, "dist": true, "build": true,
 	".next": true, ".turbo": true, ".cache": true, "coverage": true, ".seniorkit": true,
+	// Python: virtualenvs and tool caches hold third-party or generated code.
+	".venv": true, "venv": true, "__pycache__": true, ".tox": true, ".nox": true,
+	".mypy_cache": true, ".pytest_cache": true, ".ruff_cache": true,
+}
+
+// isVirtualenv reports whether dir is a Python virtualenv under any name:
+// every venv has a pyvenv.cfg at its top. Projects often create one before
+// they have a .gitignore that excludes it.
+func isVirtualenv(fsys fs.FS, dir string) bool {
+	_, err := fs.Stat(fsys, path.Join(dir, "pyvenv.cfg"))
+	return err == nil
 }
 
 // File is one indexed regular file.
@@ -88,7 +99,7 @@ func scanFS(root string, fsys fs.FS) (*FileIndex, error) {
 			return nil
 		}
 		if d.IsDir() {
-			if skipDirs[d.Name()] || (ignore != nil && ignore.MatchesPath(p+"/")) {
+			if skipDirs[d.Name()] || (ignore != nil && ignore.MatchesPath(p+"/")) || isVirtualenv(fsys, p) {
 				return fs.SkipDir
 			}
 			return nil
