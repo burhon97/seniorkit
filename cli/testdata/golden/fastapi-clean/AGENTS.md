@@ -5,6 +5,14 @@ Project guidance for AI coding agents. Blocks between `seniorkit` markers are ma
 SeniorKit (`seniorkit update`); add your own rules outside them and they are kept.
 <!-- seniorkit:end id=intro -->
 
+<!-- seniorkit:begin id=communication hash=7f01d9ae4564 -->
+## Communication
+
+- Keep replies short and clear: lead with the result, then only what the user needs to decide or do.
+- Use plain words; explain any technical term in a few words. No filler, and do not repeat the question or earlier answers.
+- Prefer a short list or table over long paragraphs; show code or command output only when it matters.
+<!-- seniorkit:end id=communication -->
+
 <!-- seniorkit:begin id=stack hash=7986502dbc3a -->
 ## Stack
 

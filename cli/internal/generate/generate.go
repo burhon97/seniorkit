@@ -191,7 +191,7 @@ func Build(root string, opts Options) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	set := agentSet(m, assets, packs, det, data, workspaces(model.TargetClaude), skills)
+	set := agentSet(assets, packs, det, skills)
 	set.Business = business
 	agents, err := render.Agents(set)
 	if err != nil {
@@ -231,10 +231,9 @@ func Build(root string, opts Options) (*Plan, error) {
 }
 
 // agentSet splits the project into its sides. In a monorepo a side covers
-// the packages that provide it, so its agents carry only their rules and
-// commands; otherwise each side shares the root's rules.
-func agentSet(m *model.Model, assets *model.Assets, packs []*pack.Pack, det *detect.Result, data model.Data,
-	ws []render.Workspace, skills []model.Skill) render.AgentSet {
+// the packages that provide it: its agents name that stack and those folders.
+// Rules and commands stay in CLAUDE.md, which subagents already load.
+func agentSet(assets *model.Assets, packs []*pack.Pack, det *detect.Result, skills []model.Skill) render.AgentSet {
 	applied := make([]string, len(det.Packs))
 	for i, p := range det.Packs {
 		applied[i] = p.ID
@@ -247,21 +246,17 @@ func agentSet(m *model.Model, assets *model.Assets, packs []*pack.Pack, det *det
 		return strings.Join(names, " and ")
 	}
 	set := render.AgentSet{
-		Whole: render.Side{
-			Stack: stack(applied, det.Facets), Rules: m.Select(applied, det.Facets, model.TargetClaude),
-			Data: data, Workspaces: ws,
-		},
+		Whole:  render.Side{Stack: stack(applied, det.Facets)},
 		Skills: skills,
 	}
 	for _, role := range assets.Roles(applied, det.Facets) {
-		side := render.Side{Role: role, Data: data}
+		side := render.Side{Role: role}
 		var ids []string
 		facets := map[string][]string{}
-		for i, w := range det.Workspaces {
+		for _, w := range det.Workspaces {
 			if !slices.Contains(assets.Roles(w.Packs, w.Facets), role) {
 				continue
 			}
-			side.Workspaces = append(side.Workspaces, ws[i])
 			if w.Dir != "" {
 				side.Dirs = append(side.Dirs, w.Dir)
 			}
@@ -287,8 +282,6 @@ func agentSet(m *model.Model, assets *model.Assets, packs []*pack.Pack, det *det
 			facets = det.Facets
 		}
 		side.Stack = stack(ids, facets)
-		side.Rules = m.Select(ids, facets, model.TargetClaude)
-		side.Data.Facets = facets
 		set.Sides = append(set.Sides, side)
 	}
 	return set
@@ -464,8 +457,8 @@ func planMarkdown(root string, t render.Target, rules []*model.Rule, data model.
 		return fp, err
 	}
 	if business {
-		// Right after the intro: the product comes before the stack.
-		blocks = slices.Insert(blocks, 1, render.BusinessBlock(t))
+		// After the intro and communication: the product comes before the stack.
+		blocks = slices.Insert(blocks, 2, render.BusinessBlock(t))
 	}
 	res, err := merge.Merge(existing, blocks, merge.Options{
 		Written: st.Files[t.File].Blocks,

@@ -54,10 +54,10 @@ func TestBusinessContext(t *testing.T) {
 	}
 	want := map[string]string{
 		"developer":         "update `docs/business.md` in the same change",
-		"code-reviewer":     "without the matching update to `docs/business.md`, is a finding",
-		"security-reviewer": "who may do what",
-		"test-writer":       "names the rule id",
-		"qa-engineer":       "acceptance criteria and report a result per rule id",
+		"code-reviewer":     "a behavior change without the matching update to `docs/business.md`",
+		"security-reviewer": "contradicts its roles and permissions",
+		"test-writer":       "a test named after its `BR-n`",
+		"qa-engineer":       "report a result per `BR-n`",
 	}
 	for name, s := range want {
 		body := with[".claude/agents/"+name+".md"]

@@ -4,7 +4,7 @@ argument-hint: "[--git-hooks]"
 allowed-tools: Bash(seniorkit version:*), Bash(seniorkit doctor:*), Bash(seniorkit init --json --dry-run:*), Bash(seniorkit update --json --dry-run:*), Bash(ls -A:*), Read, Glob, Grep, Skill
 ---
 
-Set up SeniorKit in this project. Follow these steps in order. Never edit the generated files yourself; the CLI writes them.
+Set up SeniorKit in this project. Follow these steps in order. Never edit the generated files yourself; the CLI writes them. Keep every message short and in plain words: lead with the result, explain technical terms in a few words, and skip anything the user does not need to decide or act.
 
 1. **Check the CLI.** Run `seniorkit version --min-version 0.1.0`.
    - Command not found: stop and tell the user to install it with `brew install burhon97/tap/seniorkit` or `go install github.com/burhon97/senior-kit/cli/cmd/seniorkit@latest`. Do not install it yourself.
