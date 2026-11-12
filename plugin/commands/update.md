@@ -17,3 +17,4 @@ Refresh the SeniorKit config. Follow these steps in order. Never edit the genera
 4. **Ask** whether to apply, then stop and wait for the answer.
 5. **Apply** only after the user clearly agrees: run `seniorkit update --yes` and report the files written.
 6. **Verify.** Run `seniorkit doctor` and report failed or warning checks with their fixes.
+7. **Business logic.** If `docs/business.md` does not exist, add one line saying `/seniorkit:business` records the project's business logic so the agents follow it. If the stack change suggests the business changed too (a new database, new routes, or new roles), suggest running `/seniorkit:business` to update it.

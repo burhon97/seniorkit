@@ -76,6 +76,17 @@ In the `next-app-clean` copy after step 2:
    CLAUDE.md (and AGENTS.md).
 2. `/seniorkit:update` reports no conflict, and the rule is still there.
 
+## 6b. Business logic
+
+1. In the `next-app-clean` copy, run `/seniorkit:business`. Expect: one plain-text question about what the product does, then at most four questions (roles, workflows, rules, out of scope), each with a "Not sure, suggest something" option. Nothing written yet.
+2. Answer one question with "Not sure". Expect: concrete suggestions with a recommendation; in the draft they are marked "(assumption)".
+3. Expect a draft in the template's sections, rules numbered `BR-1`, ...; no file until you agree. Agree. Expect: `docs/business.md` written, then the `seniorkit update` preview (CLAUDE.md and AGENTS.md get a "Business context" block; agents change) and a question.
+4. Apply. Expect: CLAUDE.md contains `@docs/business.md`; `.claude/agents/qa-engineer.md` says to report a result per rule id.
+5. In an empty folder, `/seniorkit:init` through to the end. Expect: after `doctor`, questions about the business logic that reuse the project description you gave (no repeat of "what does it do").
+6. In a fresh `next-app-clean` copy, `/seniorkit:init`. Expect: after `doctor`, a draft `docs/business.md` learned from the code, with statements marked "(from code: `path`)", and questions only about gaps.
+7. Change the code so it breaks a recorded rule, then `/seniorkit:business`. Expect: the drift is listed in both directions with proposed updates.
+8. Ask Claude to change a business rule (for example a limit). Expect: the code and `docs/business.md` change together, with the rule id kept.
+
 ## 7. Missing binary
 
 1. Start Claude Code with a PATH that has no `seniorkit`, run `/seniorkit:init`.

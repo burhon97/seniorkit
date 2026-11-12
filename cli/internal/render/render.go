@@ -52,6 +52,27 @@ var Targets = []Target{
 	},
 }
 
+// BusinessPath is the user-owned document describing the product's business
+// logic. SeniorKit never writes it; when it exists, the generated files and
+// agents point to it.
+const BusinessPath = "docs/business.md"
+
+const businessIntro = "What this product does, who uses it, its workflows, and its business rules (`BR-n`). " +
+	"Follow them, and ask the user before changing or breaking a rule. When the user changes the business logic, " +
+	"or a change adds or alters a role, workflow, or rule, update `" + BusinessPath + "` in the same change: " +
+	"keep existing rule ids and add new ones at the end."
+
+// BusinessBlock is the managed block that links BusinessPath. Claude Code
+// imports the file with @, so every session loads it; other agents get the
+// path to read.
+func BusinessBlock(t Target) Block {
+	ref := "Read `" + BusinessPath + "` before changing behavior."
+	if t.Name == model.TargetClaude {
+		ref = "@" + BusinessPath
+	}
+	return Block{ID: "business", Body: "## Business context\n\n" + businessIntro + "\n\n" + ref + "\n"}
+}
+
 var sectionTitles = map[string]string{
 	"stack":        "Stack",
 	"commands":     "Commands",
