@@ -1,0 +1,24 @@
+---
+name: typescript-frontend-security
+description: Prevent XSS, token leaks, open redirects, and unsafe third-party code in this TypeScript frontend. Use when rendering user content or HTML, handling auth tokens or redirects, adding env variables or third-party scripts, or reviewing frontend changes for security.
+---
+
+# Frontend security
+
+The browser is hostile territory: anything shipped to it is public, and anything rendered from users or URLs is attacker-controlled.
+
+## Rules
+
+1. **XSS.** Let React escape output. Never pass untrusted data to `dangerouslySetInnerHTML`; if you must render HTML, sanitize it with DOMPurify first. Never build `href`/`src` from user input without allowing only `https:`/`http:`/relative URLs (blocks `javascript:`).
+2. **No secrets in the bundle.** Only public values go in `VITE_*` / client env variables. API keys with privileges, signing secrets, and database URLs stay on the server.
+3. **Tokens.** Prefer `HttpOnly`, `Secure`, `SameSite` cookies set by the server. Never store access or refresh tokens in `localStorage`/`sessionStorage`; never log them or put them in URLs.
+4. **Authorization is the server's job.** Hiding a button is UX, not security; every action must be checked by the API.
+5. **Redirects.** Validate `returnTo`/`next` parameters against an allowlist or same-origin relative paths; never redirect to an arbitrary URL.
+6. **`postMessage` and storage.** Check `event.origin` on every message handler; never trust data read back from `localStorage`.
+7. **Third-party code.** Load scripts only from trusted origins with Subresource Integrity where possible; review new dependencies (maintainers, install scripts, size) before adding them.
+8. **Headers.** Ship a Content Security Policy without `unsafe-inline`/`unsafe-eval` scripts, plus `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `frame-ancestors`.
+9. **Forms and CSRF.** State-changing requests use non-GET methods and the server's CSRF protection or `SameSite` cookies.
+
+## Review checklist
+
+Search the diff for `dangerouslySetInnerHTML`, `innerHTML`, `eval`, `new Function`, `window.location =`, `localStorage`, `postMessage`, `target="_blank"` without `rel="noopener"`, and new public env variables. Each hit needs a justification or a fix.

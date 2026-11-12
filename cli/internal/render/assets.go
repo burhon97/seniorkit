@@ -9,6 +9,7 @@ import (
 	"text/template"
 
 	"github.com/burhon97/senior-kit/cli/internal/model"
+	"github.com/burhon97/senior-kit/cli/internal/pack"
 )
 
 // File is a whole generated file.
@@ -17,29 +18,114 @@ type File struct {
 	Content []byte
 }
 
-//go:embed agents/*.md
+//go:embed agents/*.md agents/*.tmpl
 var agentFS embed.FS
 
-// agentNames lists the generated agents in write order. The budget is three.
-var agentNames = []string{"code-reviewer", "security-reviewer", "test-writer"}
+var agentTemplates = template.Must(template.New("").Option("missingkey=zero").ParseFS(agentFS, "agents/*.md", "agents/*.tmpl"))
 
-var agentTemplates = template.Must(template.New("").Option("missingkey=zero").ParseFS(agentFS, "agents/*.md"))
-
-type agentData struct {
-	Stack string
-	Rules map[string][]string // section -> rendered rule text
+// Side is one side of the project (frontend or backend) with the rules and
+// commands its agents follow. In a monorepo it covers the packages that
+// provide that side.
+type Side struct {
+	Role       string // pack.RoleFrontend or pack.RoleBackend
+	Stack      string // pack names for this side, e.g. "Go"
+	Dirs       []string
+	Rules      []*model.Rule
+	Data       model.Data
+	Workspaces []Workspace
 }
 
-// Agents renders the core subagents. They are stack-neutral prompts filled
-// with the rules selected for the project, so a project with several packs
-// still gets one set of agents.
-func Agents(stack string, rules []*model.Rule, d model.Data, workspaces []Workspace) ([]File, error) {
-	data := agentData{Stack: stack, Rules: map[string][]string{}}
-	var guidance []string
-	for _, w := range workspaces {
-		cmds, guide, err := commands(w)
+// AgentSet is what Agents renders: the detected sides, the whole project
+// (for the cross-cutting security and test agents), and the generated skills.
+type AgentSet struct {
+	Whole  Side // Role is ignored
+	Sides  []Side
+	Skills []model.Skill
+}
+
+type agentData struct {
+	Name   string
+	Role   string // "frontend", "backend", or "" when no side was detected
+	Peer   string // the reviewer of a dev agent, the dev agent of a reviewer
+	Stack  string
+	Dirs   []string
+	Rules  map[string][]string // section -> rendered rule text
+	Skills []agentSkill
+}
+
+// agentSkill is a generated skill an agent preloads.
+type agentSkill struct {
+	Name        string
+	Description string
+}
+
+// Agents renders senior/staff subagents: a developer and a reviewer for each
+// detected side (frontend, backend), then a security reviewer and a test
+// writer for the whole project. Each agent preloads the skills of its role.
+// A project with no detected side gets one developer and one code reviewer.
+func Agents(set AgentSet) ([]File, error) {
+	type job struct {
+		tmpl string
+		data agentData
+	}
+	var jobs []job
+	sides := set.Sides
+	if len(sides) == 0 {
+		w := set.Whole
+		w.Role = ""
+		sides = []Side{w}
+	}
+	for _, side := range sides {
+		dev, rev := side.Role+"-dev", side.Role+"-reviewer"
+		if side.Role == "" {
+			dev, rev = "developer", "code-reviewer"
+		}
+		for _, j := range []struct{ tmpl, name, peer, kind string }{
+			{"dev.md", dev, rev, pack.AgentDev},
+			{"reviewer.md", rev, dev, pack.AgentReviewer},
+		} {
+			d, err := sideData(side, set.Skills, j.kind)
+			if err != nil {
+				return nil, err
+			}
+			d.Name, d.Peer = j.name, j.peer
+			jobs = append(jobs, job{j.tmpl, d})
+		}
+	}
+	whole := set.Whole
+	whole.Role = ""
+	for _, j := range []struct{ name, kind string }{
+		{"security-reviewer", pack.AgentSecurity},
+		{"test-writer", pack.AgentTest},
+	} {
+		d, err := sideData(whole, set.Skills, j.kind)
 		if err != nil {
 			return nil, err
+		}
+		d.Name = j.name
+		jobs = append(jobs, job{j.name + ".md", d})
+	}
+
+	out := make([]File, 0, len(jobs))
+	for _, j := range jobs {
+		var b strings.Builder
+		if err := agentTemplates.ExecuteTemplate(&b, j.tmpl, j.data); err != nil {
+			return nil, fmt.Errorf("agent %s: %w", j.data.Name, err)
+		}
+		out = append(out, File{Path: path.Join(".claude/agents", j.data.Name+".md"), Content: []byte(b.String())})
+	}
+	return out, nil
+}
+
+// sideData renders a side's rules and picks the skills an agent of the
+// given kind preloads: those of its role (any role when side.Role is "").
+func sideData(side Side, skills []model.Skill, kind string) (agentData, error) {
+	data := agentData{Role: side.Role, Stack: side.Stack, Dirs: side.Dirs, Rules: map[string][]string{}}
+	var guidance []string
+	for _, w := range side.Workspaces {
+		cmds, guide, err := commands(w)
+		if err != nil {
+			return data, err
 		}
 		for _, c := range cmds {
 			data.Rules[commandSection] = append(data.Rules[commandSection], "In "+w.Title()+": "+c)
@@ -51,27 +137,53 @@ func Agents(stack string, rules []*model.Rule, d model.Data, workspaces []Worksp
 		}
 	}
 	data.Rules[commandSection] = append(data.Rules[commandSection], guidance...)
-	for _, r := range rules {
-		if len(workspaces) > 0 && r.Section == commandSection {
+	for _, r := range side.Rules {
+		if len(side.Workspaces) > 0 && r.Section == commandSection {
 			continue
 		}
-		text, err := r.Render(d)
+		text, err := r.Render(side.Data)
 		if err != nil {
-			return nil, err
+			return data, err
 		}
 		if text != "" {
 			data.Rules[r.Section] = append(data.Rules[r.Section], text)
 		}
 	}
-	out := make([]File, 0, len(agentNames))
-	for _, name := range agentNames {
-		var b strings.Builder
-		if err := agentTemplates.ExecuteTemplate(&b, name+".md", data); err != nil {
-			return nil, fmt.Errorf("agent %s: %w", name, err)
+	for _, s := range skills {
+		if (side.Role != "" && s.Role != side.Role) || !slices.Contains(s.Agents, kind) {
+			continue
 		}
-		out = append(out, File{Path: path.Join(".claude/agents", name+".md"), Content: []byte(b.String())})
+		name, desc := skillMeta(s)
+		data.Skills = append(data.Skills, agentSkill{Name: name, Description: desc})
 	}
-	return out, nil
+	return data, nil
+}
+
+// skillMeta reads name and description from a skill's frontmatter, falling
+// back to the skill ID when the frontmatter lacks a name.
+func skillMeta(s model.Skill) (name, desc string) {
+	name = s.ID
+	body, ok := strings.CutPrefix(s.Body, "---\n")
+	if !ok {
+		return name, desc
+	}
+	front, _, _ := strings.Cut(body, "\n---")
+	for line := range strings.SplitSeq(front, "\n") {
+		k, v, ok := strings.Cut(line, ":")
+		if !ok {
+			continue
+		}
+		v = strings.Trim(strings.TrimSpace(v), `"'`)
+		switch strings.TrimSpace(k) {
+		case "name":
+			if v != "" {
+				name = v
+			}
+		case "description":
+			desc = v
+		}
+	}
+	return name, desc
 }
 
 // Skills maps rendered pack skills to their files.

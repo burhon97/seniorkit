@@ -30,7 +30,26 @@ type Pack struct {
 	DepAudit []DepAudit `yaml:"dep_audit"`
 	Skills   []Skill    `yaml:"skills"`
 	Checks   []Check    `yaml:"checks"`
+	// Roles maps a project side ("frontend", "backend") to the facet
+	// condition under which this pack provides it. An empty condition
+	// always holds.
+	Roles map[string]string `yaml:"roles"`
 }
+
+// Project sides a pack can provide. Each detected side gets its own
+// developer and reviewer agents.
+const (
+	RoleFrontend = "frontend"
+	RoleBackend  = "backend"
+)
+
+// Agent kinds a skill can be given to.
+const (
+	AgentDev      = "dev"
+	AgentReviewer = "reviewer"
+	AgentSecurity = "security"
+	AgentTest     = "test"
+)
 
 // Check is a declarative audit check with exactly one detector.
 type Check struct {
@@ -100,7 +119,20 @@ type Skill struct {
 	ID       string `yaml:"id"`
 	Template string `yaml:"template"`
 	When     string `yaml:"when"`
-	Body     string `yaml:"-"`
+	// Role is the side whose agents get this skill; it must be one of the
+	// pack's roles.
+	Role string `yaml:"role"`
+	// Agents lists the agent kinds that load it; dev and reviewer by default.
+	Agents []string `yaml:"agents"`
+	Body   string   `yaml:"-"`
+}
+
+// AgentKinds returns the agent kinds that load the skill.
+func (s Skill) AgentKinds() []string {
+	if len(s.Agents) == 0 {
+		return []string{AgentDev, AgentReviewer}
+	}
+	return s.Agents
 }
 
 // Detect holds the declarative detection rules.
@@ -337,6 +369,9 @@ func (p *Pack) check() error {
 		skills[sk.ID] = true
 		if !strings.HasPrefix(sk.ID, p.ID+"-") {
 			errs = append(errs, fmt.Errorf("/skills/%d/id: %q must start with %q", i, sk.ID, p.ID+"-"))
+		}
+		if _, ok := p.Roles[sk.Role]; !ok {
+			errs = append(errs, fmt.Errorf("/skills/%d/role: %q is not one of the pack's roles", i, sk.Role))
 		}
 	}
 	return errors.Join(errs...)

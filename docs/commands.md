@@ -168,7 +168,7 @@ Flags:
                                   (Codex, a terminal) run the checks
       --json                      print the plan as JSON (schemas/cli-output.v1.json)
       --reset-block stringArray   overwrite hand edits: FILE:BLOCK for CLAUDE.md/AGENTS.md, or
-                                  a generated FILE such as .claude/agents/code-reviewer.md
+                                  a generated FILE such as .claude/agents/backend-reviewer.md
                                   (repeatable)
   -y, --yes                       apply all changes without prompting
 ```
@@ -224,7 +224,7 @@ Flags:
                                   (Codex, a terminal) run the checks
       --json                      print the plan as JSON (schemas/cli-output.v1.json)
       --reset-block stringArray   overwrite hand edits: FILE:BLOCK for CLAUDE.md/AGENTS.md, or
-                                  a generated FILE such as .claude/agents/code-reviewer.md
+                                  a generated FILE such as .claude/agents/backend-reviewer.md
                                   (repeatable)
   -y, --yes                       apply all changes without prompting
 ```

@@ -67,7 +67,7 @@ func addPlanFlags(cmd *cobra.Command, f *planFlags) {
 	cmd.Flags().BoolVarP(&f.yes, "yes", "y", false, "apply all changes without prompting")
 	cmd.Flags().BoolVar(&f.asJSON, "json", false, "print the plan as JSON (schemas/cli-output.v1.json)")
 	cmd.Flags().StringArrayVar(&f.resets, "reset-block", nil,
-		"overwrite hand edits: FILE:BLOCK for CLAUDE.md/AGENTS.md, or a generated FILE such as .claude/agents/code-reviewer.md (repeatable)")
+		"overwrite hand edits: FILE:BLOCK for CLAUDE.md/AGENTS.md, or a generated FILE such as .claude/agents/backend-reviewer.md (repeatable)")
 	cmd.Flags().BoolVar(&f.gitHooks, "git-hooks", false,
 		"also install .git/hooks/pre-commit so commits from any tool (Codex, a terminal) run the checks")
 	cmd.MarkFlagsMutuallyExclusive("dry-run", "yes")

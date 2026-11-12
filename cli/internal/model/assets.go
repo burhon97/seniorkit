@@ -41,9 +41,11 @@ func inDir(dir, cmd string) string {
 
 // Skill is a rendered Claude Code skill.
 type Skill struct {
-	Pack string
-	ID   string
-	Body string
+	Pack   string
+	ID     string
+	Body   string
+	Role   string   // the side whose agents load it
+	Agents []string // agent kinds that load it (pack.Agent*)
 }
 
 // conditional is a pack entry with a compiled condition and text template.
@@ -58,6 +60,13 @@ type Assets struct {
 	verify []verifyEntry
 	audits []auditEntry
 	skills []skillEntry
+	roles  []roleEntry
+}
+
+type roleEntry struct {
+	pack string
+	role string
+	when Expr
 }
 
 type verifyEntry struct {
@@ -73,7 +82,9 @@ type auditEntry struct {
 
 type skillEntry struct {
 	conditional
-	id string
+	id     string
+	role   string
+	agents []string
 }
 
 // NewAssets compiles the non-rule pack entries. Conditions are checked
@@ -122,7 +133,19 @@ func NewAssets(packs []*pack.Pack) (*Assets, error) {
 				errs = append(errs, err)
 				continue
 			}
-			a.skills = append(a.skills, skillEntry{c, s.ID})
+			a.skills = append(a.skills, skillEntry{c, s.ID, s.Role, s.AgentKinds()})
+		}
+		for _, role := range []string{pack.RoleFrontend, pack.RoleBackend} {
+			when, ok := p.Roles[role]
+			if !ok {
+				continue
+			}
+			c, err := compile(p.ID, p.ID+" role "+role, when, "")
+			if err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			a.roles = append(a.roles, roleEntry{p.ID, role, c.when})
 		}
 	}
 	if err := errors.Join(errs...); err != nil {
@@ -200,7 +223,22 @@ func (a *Assets) Skills(applied []string, d Data) ([]Skill, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Skill{Pack: v.pack, ID: v.id, Body: s})
+		out = append(out, Skill{Pack: v.pack, ID: v.id, Body: s, Role: v.role, Agents: v.agents})
 	}
 	return out, nil
+}
+
+// Roles returns the project sides the applied packs provide for these
+// facets, frontend before backend.
+func (a *Assets) Roles(applied []string, facets map[string][]string) []string {
+	var out []string
+	for _, role := range []string{pack.RoleFrontend, pack.RoleBackend} {
+		for _, r := range a.roles {
+			if r.role == role && slices.Contains(applied, r.pack) && r.when.Eval(facets) {
+				out = append(out, role)
+				break
+			}
+		}
+	}
+	return out
 }

@@ -138,10 +138,8 @@ func Build(root string, opts Options) (*Plan, error) {
 	}
 
 	applied := make([]string, len(det.Packs))
-	var names []string
 	for i, p := range det.Packs {
 		applied[i] = p.ID
-		names = append(names, packName(packs, p.ID))
 	}
 	data := model.Data{Facets: det.Facets}
 	if gm := idx.Manifests.GoMod; gm != nil {
@@ -181,12 +179,11 @@ func Build(root string, opts Options) (*Plan, error) {
 	}
 	plan.Files = append(plan.Files, fp)
 
-	agents, err := render.Agents(strings.Join(names, " and "), m.Select(applied, det.Facets, model.TargetClaude), data,
-		workspaces(model.TargetClaude))
+	skills, err := assets.Skills(applied, data)
 	if err != nil {
 		return nil, err
 	}
-	skills, err := assets.Skills(applied, data)
+	agents, err := render.Agents(agentSet(m, assets, packs, det, data, workspaces(model.TargetClaude), skills))
 	if err != nil {
 		return nil, err
 	}
@@ -221,6 +218,70 @@ func Build(root string, opts Options) (*Plan, error) {
 	st.Facets = det.Facets
 	st.Workspaces = det.Workspaces
 	return plan, nil
+}
+
+// agentSet splits the project into its sides. In a monorepo a side covers
+// the packages that provide it, so its agents carry only their rules and
+// commands; otherwise each side shares the root's rules.
+func agentSet(m *model.Model, assets *model.Assets, packs []*pack.Pack, det *detect.Result, data model.Data,
+	ws []render.Workspace, skills []model.Skill) render.AgentSet {
+	applied := make([]string, len(det.Packs))
+	for i, p := range det.Packs {
+		applied[i] = p.ID
+	}
+	stack := func(ids []string) string {
+		names := make([]string, 0, len(ids))
+		for _, id := range ids {
+			names = append(names, packName(packs, id))
+		}
+		return strings.Join(names, " and ")
+	}
+	set := render.AgentSet{
+		Whole: render.Side{
+			Stack: stack(applied), Rules: m.Select(applied, det.Facets, model.TargetClaude),
+			Data: data, Workspaces: ws,
+		},
+		Skills: skills,
+	}
+	for _, role := range assets.Roles(applied, det.Facets) {
+		side := render.Side{Role: role, Data: data}
+		var ids []string
+		facets := map[string][]string{}
+		for i, w := range det.Workspaces {
+			if !slices.Contains(assets.Roles(w.Packs, w.Facets), role) {
+				continue
+			}
+			side.Workspaces = append(side.Workspaces, ws[i])
+			if w.Dir != "" {
+				side.Dirs = append(side.Dirs, w.Dir)
+			}
+			for _, id := range w.Packs {
+				if !slices.Contains(ids, id) {
+					ids = append(ids, id)
+				}
+			}
+			for f, vs := range w.Facets {
+				for _, v := range vs {
+					if !slices.Contains(facets[f], v) {
+						facets[f] = append(facets[f], v)
+					}
+				}
+			}
+		}
+		if len(det.Workspaces) == 0 {
+			for _, id := range applied {
+				if slices.Contains(assets.Roles([]string{id}, det.Facets), role) {
+					ids = append(ids, id)
+				}
+			}
+			facets = det.Facets
+		}
+		side.Stack = stack(ids)
+		side.Rules = m.Select(ids, facets, model.TargetClaude)
+		side.Data.Facets = facets
+		set.Sides = append(set.Sides, side)
+	}
+	return set
 }
 
 func packName(packs []*pack.Pack, id string) string {
