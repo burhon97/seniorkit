@@ -4,7 +4,7 @@ argument-hint: "[what to plan, e.g. next phase or a feature]"
 allowed-tools: Bash(seniorkit version:*), Bash(seniorkit update --json --dry-run:*), Bash(git log:*), Bash(git remote:*), Read, Glob, Grep, Skill
 ---
 
-Create or continue this project's task plan, so the user and every agent know what to build next and in what order. Keep every message short and in plain words: lead with the result, explain technical terms in a few words, and skip anything the user does not need to decide or act. Many users do not write code. Follow these steps in order; each question ends the turn.
+Create or continue this project's task plan, so the user and every agent know what to build next and in what order. Keep every message short and in plain words: lead with the result, explain technical terms in a few words, and skip anything the user does not need to decide or act. Use everyday words and explain any technical term you cannot avoid in a few words, so anyone can follow; once the user shows their level, match it (more technical detail for developers). Never comment on the user's skill level or say they need no technical knowledge, unless they ask. Follow these steps in order; each question ends the turn.
 
 1. **Check the CLI.** Run `seniorkit version --min-version 0.1.0`. If it is missing or too old, show its install or upgrade instructions and stop.
 2. **Learn where the project stands.**
