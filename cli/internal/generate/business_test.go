@@ -69,3 +69,33 @@ func TestBusinessContext(t *testing.T) {
 		t.Error("SeniorKit must never plan docs/business.md")
 	}
 }
+
+// plan/README.md is the user's file: when it exists, CLAUDE.md and AGENTS.md
+// point to it (without importing it), after the business block.
+func TestPlanBlock(t *testing.T) {
+	dir := goProject(t)
+	if strings.Contains(planned(t, dir)["CLAUDE.md"], "## Plan") {
+		t.Fatal("plan block without plan/README.md")
+	}
+	for _, f := range []string{"docs/business.md", "plan/README.md"} {
+		if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(f)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, f), []byte("# x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := planned(t, dir)
+	for _, name := range []string{"CLAUDE.md", "AGENTS.md"} {
+		md := got[name]
+		if !strings.Contains(md, "## Plan") || !strings.Contains(md, "mark it done there in the same change") || strings.Contains(md, "@plan/") {
+			t.Errorf("%s: missing plan block, or it imports the plan:\n%s", name, md)
+		}
+		if b, p, s := strings.Index(md, "id=business"), strings.Index(md, "id=plan"), strings.Index(md, "id=stack"); b >= p || p >= s {
+			t.Errorf("%s: want business, plan, stack in order", name)
+		}
+	}
+	if _, ok := got["plan/README.md"]; ok {
+		t.Error("SeniorKit must never plan plan/README.md")
+	}
+}

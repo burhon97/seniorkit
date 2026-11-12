@@ -80,6 +80,23 @@ func BusinessBlock(t Target) Block {
 	return Block{ID: "business", Body: "## Business context\n\n" + businessIntro + "\n\n" + ref + "\n"}
 }
 
+// PlanPath is the entry point of the user-owned task plan: the plan itself
+// (plan/*.md), or a pointer to the project-management tool that holds it.
+// SeniorKit never writes it; when it exists, the generated files point to it.
+const PlanPath = "plan/README.md"
+
+// PlanBlock is the managed block that points to the plan. The plan is not
+// imported: sessions read it when choosing or finishing work, which keeps
+// every session's context small.
+func PlanBlock() Block {
+	return Block{ID: "plan", Body: "## Plan\n\n" +
+		"The task plan starts at `" + PlanPath + "` (it says whether tasks live in `plan/` or in a project-management tool). " +
+		"Read it when choosing or finishing work, and work on the current phase's tasks in order.\n\n" +
+		"- When a task is done and its checks pass, mark it done there in the same change.\n" +
+		"- Ask the user before adding, removing, or reordering tasks.\n" +
+		"- When every task of the phase is done, suggest `/seniorkit:plan` for the next phase.\n"}
+}
+
 var sectionTitles = map[string]string{
 	"stack":        "Stack",
 	"commands":     "Commands",
