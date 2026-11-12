@@ -91,6 +91,11 @@ type Options struct {
 	// GitHooks installs the git pre-commit hook. An installed SeniorKit hook
 	// is kept current either way.
 	GitHooks bool
+	// RestoreMissing re-creates generated files that are missing on disk even
+	// though the state file says SeniorKit wrote them (`init`). Without it a
+	// missing file counts as deleted by the user and stays deleted (`update`),
+	// unless the whole .claude/ directory is gone.
+	RestoreMissing bool
 }
 
 // Pending reports whether any file would be written.
@@ -128,6 +133,7 @@ func Build(root string, opts Options) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
+	forgetMissing(abs, st, opts.RestoreMissing)
 
 	plan := &Plan{Root: abs, Detection: det, state: st}
 	if len(st.Packs) > 0 {
@@ -229,16 +235,16 @@ func agentSet(m *model.Model, assets *model.Assets, packs []*pack.Pack, det *det
 	for i, p := range det.Packs {
 		applied[i] = p.ID
 	}
-	stack := func(ids []string) string {
+	stack := func(ids []string, facets map[string][]string) string {
 		names := make([]string, 0, len(ids))
 		for _, id := range ids {
-			names = append(names, packName(packs, id))
+			names = append(names, stackLabel(packs, id, facets))
 		}
 		return strings.Join(names, " and ")
 	}
 	set := render.AgentSet{
 		Whole: render.Side{
-			Stack: stack(applied), Rules: m.Select(applied, det.Facets, model.TargetClaude),
+			Stack: stack(applied, det.Facets), Rules: m.Select(applied, det.Facets, model.TargetClaude),
 			Data: data, Workspaces: ws,
 		},
 		Skills: skills,
@@ -276,7 +282,7 @@ func agentSet(m *model.Model, assets *model.Assets, packs []*pack.Pack, det *det
 			}
 			facets = det.Facets
 		}
-		side.Stack = stack(ids)
+		side.Stack = stack(ids, facets)
 		side.Rules = m.Select(ids, facets, model.TargetClaude)
 		side.Data.Facets = facets
 		set.Sides = append(set.Sides, side)
@@ -284,13 +290,65 @@ func agentSet(m *model.Model, assets *model.Assets, packs []*pack.Pack, det *det
 	return set
 }
 
-func packName(packs []*pack.Pack, id string) string {
-	for _, p := range packs {
-		if p.ID == id {
-			return p.Name
+// forgetMissing reconciles the state file with the disk: it drops the
+// entries of generated files that no longer exist, so they are re-created
+// instead of being kept deleted. With all false it does so only when the
+// whole .claude/ directory is gone, which is a reset, not a choice about
+// one file; a single deleted file stays deleted.
+func forgetMissing(root string, st *state.State, all bool) {
+	_, err := os.Stat(filepath.Join(root, ".claude"))
+	claudeGone := errors.Is(err, fs.ErrNotExist)
+	for p := range st.Files {
+		if reset := all || (claudeGone && strings.HasPrefix(p, ".claude/")); !reset {
+			continue
+		}
+		if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(p))); errors.Is(err, fs.ErrNotExist) {
+			delete(st.Files, p)
 		}
 	}
-	return id
+}
+
+// frameworkFacets are the facets whose values name a project's frameworks.
+var frameworkFacets = []string{"framework", "router"}
+
+// frameworkNames spells facet values the way their projects do.
+var frameworkNames = map[string]string{
+	"next": "Next.js", "react": "React", "vite": "Vite", "express": "Express", "fastify": "Fastify",
+	"django": "Django", "fastapi": "FastAPI", "flask": "Flask",
+	"chi": "chi", "gin": "Gin", "echo": "Echo", "fiber": "Fiber", "net-http": "net/http",
+}
+
+// stackLabel names a pack's stack by the frameworks actually detected, e.g.
+// "TypeScript (React, Vite)" rather than the pack's catch-all display name.
+// Only values the pack itself declares count, so a monorepo's Python
+// frameworks never show up in its TypeScript label.
+func stackLabel(packs []*pack.Pack, id string, facets map[string][]string) string {
+	i := slices.IndexFunc(packs, func(p *pack.Pack) bool { return p.ID == id })
+	if i < 0 {
+		return id
+	}
+	p := packs[i]
+	base, _, _ := strings.Cut(p.Name, " (")
+	var found []string
+	for _, f := range frameworkFacets {
+		for _, v := range facets[f] {
+			declared := slices.ContainsFunc(p.Detect.Facets, func(r pack.FacetRule) bool { return r.Facet == f && r.Value == v })
+			if !declared {
+				continue
+			}
+			name := frameworkNames[v]
+			if name == "" {
+				name = v
+			}
+			if !slices.Contains(found, name) {
+				found = append(found, name)
+			}
+		}
+	}
+	if len(found) == 0 {
+		return base
+	}
+	return base + " (" + strings.Join(found, ", ") + ")"
 }
 
 // FacetDelta lists "facet=value" pairs gained and lost since the last run.
