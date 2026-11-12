@@ -129,7 +129,7 @@ func TestGeneratedFileEditsAndDeletionsAreKept(t *testing.T) {
 	dir := copyFixture(t, "go-api-clean")
 	mustInit(t, dir)
 
-	agent := ".claude/agents/code-reviewer.md"
+	agent := ".claude/agents/backend-reviewer.md"
 	edited := read(t, dir, agent) + "\n- Also check our logging conventions in docs/logging.md.\n"
 	write(t, dir, agent, edited)
 	skill := ".claude/skills/go-db-migration/SKILL.md"

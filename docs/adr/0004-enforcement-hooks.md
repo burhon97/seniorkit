@@ -36,10 +36,13 @@ pre-commit hook. The generated agents and skills must also stay current without 
   hooks are recognized by the `seniorkit hook ` command prefix and replaced in place. Invalid JSON
   aborts the whole run before anything is written. Hooks the user removed stay removed (tracked
   in the state file, like deleted blocks).
-- **Agents are core, skills are pack data.** The three subagents (code-reviewer,
-  security-reviewer, test-writer) are core templates filled with the selected rules, so a
-  multi-stack project still gets three. Packs contribute at most two skills each (schema limit),
-  which keeps a two-pack project within the four-skill budget.
+- **Agents are core, skills are pack data.** Agents are senior/staff core templates filled with
+  the selected rules. Packs declare the sides they provide (`roles`: frontend, backend), and each
+  detected side gets a `<side>-dev` and a `<side>-reviewer`; `security-reviewer` and `test-writer`
+  cover the whole project, so a project gets at most six. A project with no detected side gets
+  `developer` and `code-reviewer`. Packs contribute each role's senior skill set (at most twelve
+  per pack, 80 lines each); every skill names its role and the agent kinds that preload it
+  (*Amended 2026-11-12: was three fixed agents and two skills per pack.*)
 - **Whole-file ownership.** Agent and skill files cannot hold markers before their frontmatter,
   so SeniorKit records each file's content hash in the state file. Unedited files are updated or,
   when no longer selected, deleted; edited or foreign files are kept and reported; deleted files

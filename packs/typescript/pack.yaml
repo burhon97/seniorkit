@@ -196,13 +196,66 @@ dep_audit:
     format: npm-audit
     files: [package.json, package-lock.json]
     when: "package_manager == \"npm\" || !package_manager"
+# Project sides this pack provides; each gets a <side>-dev and <side>-reviewer agent.
+roles:
+  frontend: "framework in [\"react\", \"vite\", \"next\"]"
+  backend: "framework in [\"next\", \"express\", \"fastify\"]"
+# The senior skill set of each role (see skills in the schema).
 skills:
+  - id: typescript-frontend-architecture
+    template: templates/skills/typescript-frontend-architecture.md
+    when: "framework in [\"react\", \"vite\", \"next\"]"
+    role: frontend
+  - id: typescript-frontend-data
+    template: templates/skills/typescript-frontend-data.md
+    when: "framework in [\"react\", \"vite\", \"next\"]"
+    role: frontend
+  - id: typescript-frontend-performance
+    template: templates/skills/typescript-frontend-performance.md
+    when: "framework in [\"react\", \"vite\", \"next\"]"
+    role: frontend
+  - id: typescript-frontend-accessibility
+    template: templates/skills/typescript-frontend-accessibility.md
+    when: "framework in [\"react\", \"vite\", \"next\"]"
+    role: frontend
+    agents: [dev, reviewer, test]
+  - id: typescript-frontend-testing
+    template: templates/skills/typescript-frontend-testing.md
+    when: "framework in [\"react\", \"vite\", \"next\"]"
+    role: frontend
+    agents: [dev, reviewer, test]
+  - id: typescript-frontend-security
+    template: templates/skills/typescript-frontend-security.md
+    when: "framework in [\"react\", \"vite\", \"next\"]"
+    role: frontend
+    agents: [dev, reviewer, security]
   - id: typescript-api-endpoint
     template: templates/skills/typescript-api-endpoint.md
     when: "framework in [\"next\", \"express\", \"fastify\"]"
+    role: backend
+    agents: [dev, reviewer, security]
   - id: typescript-db-migration
     template: templates/skills/typescript-db-migration.md
     when: "orm in [\"prisma\", \"drizzle\"]"
+    role: backend
+  - id: typescript-backend-errors
+    template: templates/skills/typescript-backend-errors.md
+    when: "framework in [\"next\", \"express\", \"fastify\"]"
+    role: backend
+  - id: typescript-backend-async
+    template: templates/skills/typescript-backend-async.md
+    when: "framework in [\"next\", \"express\", \"fastify\"]"
+    role: backend
+  - id: typescript-backend-testing
+    template: templates/skills/typescript-backend-testing.md
+    when: "framework in [\"next\", \"express\", \"fastify\"]"
+    role: backend
+    agents: [dev, reviewer, test]
+  - id: typescript-backend-security
+    template: templates/skills/typescript-backend-security.md
+    when: "framework in [\"next\", \"express\", \"fastify\"]"
+    role: backend
+    agents: [dev, reviewer, security]
 # Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
 checks:
   - id: typescript.raw-sql

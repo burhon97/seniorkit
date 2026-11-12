@@ -18,10 +18,12 @@ const (
 )
 
 // Budgets (SC5): CLAUDE.md/AGENTS.md at most 150 lines (S1-T8 targets 120
-// for the clean fixtures); at most 3 agents and 4 skills of 80 lines each.
+// for the clean fixtures); assets of 80 lines each. Agents: a dev and a
+// reviewer per side (frontend, backend) plus security and test, so 6. Skills:
+// up to 12 per pack (6 per role), and a fixture holds at most two packs.
 const (
-	maxAgents     = 3
-	maxSkills     = 4
+	maxAgents     = 6
+	maxSkills     = 24
 	maxAssetLines = 80
 )
 

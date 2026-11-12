@@ -9,6 +9,12 @@
     "description": { "type": "string", "minLength": 20, "maxLength": 1024 },
     "tools": { "type": "string", "pattern": "^[A-Z][A-Za-z]+(, [A-Z][A-Za-z]+)*$" },
     "model": { "enum": ["inherit", "sonnet", "opus", "haiku"] },
-    "color": { "type": "string" }
+    "color": { "type": "string" },
+    "skills": {
+      "description": "Skills preloaded into the subagent's context at startup.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,63}$" }
+    }
   }
 }

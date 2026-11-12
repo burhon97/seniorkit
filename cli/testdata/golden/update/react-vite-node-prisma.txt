@@ -94,22 +94,82 @@ AGENTS.md: update (3 unchanged, 3 update)
  - Return generic error messages to clients; log details server-side without secrets or personal data.
 
 .claude/settings.json: up to date
-.claude/agents/code-reviewer.md: update (1 update)
---- a/.claude/agents/code-reviewer.md
-+++ b/.claude/agents/code-reviewer.md
-@@ -22,6 +22,7 @@
+.claude/agents/frontend-dev.md: update (1 update)
+--- a/.claude/agents/frontend-dev.md
++++ b/.claude/agents/frontend-dev.md
+@@ -26,11 +26,12 @@
  
  - Keep TypeScript strict: no `any`, `@ts-ignore`, or non-null `!` to silence errors; fix the types instead.
  - Never put secrets in `VITE_*` variables: they are bundled into the browser.
 +- Reuse one shared Prisma client instance; never create a client per request.
  - Match the existing folder structure, naming, and patterns before introducing new ones; keep modules small and focused.
  - Ask before adding a dependency; prefer the platform and the libraries already in `package.json`.
+ - Validate every external input (request body, params, search params, form data, env) with a Zod schema at the boundary; on `safeParse` failure return 400.
+ - Never hardcode secrets, tokens, or connection strings; read them from env and add new variables to `.env.example`.
+-- Never build SQL with string interpolation or `sql.raw()`; use the query builder or the `sql` tagged template.
++- Never use `$queryRawUnsafe` or `$executeRawUnsafe`; use the query API or `$queryRaw` tagged templates.
+ - Never pass non-constant data to `dangerouslySetInnerHTML`, `eval`, or `new Function`.
+ - Send security headers (`helmet` or `@fastify/helmet`) and set session cookies `httpOnly`, `secure`, and `sameSite`.
+ - Return generic error messages to clients; log details server-side without secrets or personal data.
+
+.claude/agents/frontend-reviewer.md: update (1 update)
+--- a/.claude/agents/frontend-reviewer.md
++++ b/.claude/agents/frontend-reviewer.md
+@@ -26,11 +26,12 @@
  
+ - Keep TypeScript strict: no `any`, `@ts-ignore`, or non-null `!` to silence errors; fix the types instead.
+ - Never put secrets in `VITE_*` variables: they are bundled into the browser.
++- Reuse one shared Prisma client instance; never create a client per request.
+ - Match the existing folder structure, naming, and patterns before introducing new ones; keep modules small and focused.
+ - Ask before adding a dependency; prefer the platform and the libraries already in `package.json`.
+ - Validate every external input (request body, params, search params, form data, env) with a Zod schema at the boundary; on `safeParse` failure return 400.
+ - Never hardcode secrets, tokens, or connection strings; read them from env and add new variables to `.env.example`.
+-- Never build SQL with string interpolation or `sql.raw()`; use the query builder or the `sql` tagged template.
++- Never use `$queryRawUnsafe` or `$executeRawUnsafe`; use the query API or `$queryRaw` tagged templates.
+ - Never pass non-constant data to `dangerouslySetInnerHTML`, `eval`, or `new Function`.
+ - Send security headers (`helmet` or `@fastify/helmet`) and set session cookies `httpOnly`, `secure`, and `sameSite`.
+ - Return generic error messages to clients; log details server-side without secrets or personal data.
+
+.claude/agents/backend-dev.md: update (1 update)
+--- a/.claude/agents/backend-dev.md
++++ b/.claude/agents/backend-dev.md
+@@ -26,11 +26,12 @@
+ 
+ - Keep TypeScript strict: no `any`, `@ts-ignore`, or non-null `!` to silence errors; fix the types instead.
+ - Never put secrets in `VITE_*` variables: they are bundled into the browser.
++- Reuse one shared Prisma client instance; never create a client per request.
+ - Match the existing folder structure, naming, and patterns before introducing new ones; keep modules small and focused.
+ - Ask before adding a dependency; prefer the platform and the libraries already in `package.json`.
+ - Validate every external input (request body, params, search params, form data, env) with a Zod schema at the boundary; on `safeParse` failure return 400.
+ - Never hardcode secrets, tokens, or connection strings; read them from env and add new variables to `.env.example`.
+-- Never build SQL with string interpolation or `sql.raw()`; use the query builder or the `sql` tagged template.
++- Never use `$queryRawUnsafe` or `$executeRawUnsafe`; use the query API or `$queryRaw` tagged templates.
+ - Never pass non-constant data to `dangerouslySetInnerHTML`, `eval`, or `new Function`.
+ - Send security headers (`helmet` or `@fastify/helmet`) and set session cookies `httpOnly`, `secure`, and `sameSite`.
+ - Return generic error messages to clients; log details server-side without secrets or personal data.
+
+.claude/agents/backend-reviewer.md: update (1 update)
+--- a/.claude/agents/backend-reviewer.md
++++ b/.claude/agents/backend-reviewer.md
+@@ -26,11 +26,12 @@
+ 
+ - Keep TypeScript strict: no `any`, `@ts-ignore`, or non-null `!` to silence errors; fix the types instead.
+ - Never put secrets in `VITE_*` variables: they are bundled into the browser.
++- Reuse one shared Prisma client instance; never create a client per request.
+ - Match the existing folder structure, naming, and patterns before introducing new ones; keep modules small and focused.
+ - Ask before adding a dependency; prefer the platform and the libraries already in `package.json`.
+ - Validate every external input (request body, params, search params, form data, env) with a Zod schema at the boundary; on `safeParse` failure return 400.
+ - Never hardcode secrets, tokens, or connection strings; read them from env and add new variables to `.env.example`.
+-- Never build SQL with string interpolation or `sql.raw()`; use the query builder or the `sql` tagged template.
++- Never use `$queryRawUnsafe` or `$executeRawUnsafe`; use the query API or `$queryRaw` tagged templates.
+ - Never pass non-constant data to `dangerouslySetInnerHTML`, `eval`, or `new Function`.
+ - Send security headers (`helmet` or `@fastify/helmet`) and set session cookies `httpOnly`, `secure`, and `sameSite`.
+ - Return generic error messages to clients; log details server-side without secrets or personal data.
 
 .claude/agents/security-reviewer.md: update (1 update)
 --- a/.claude/agents/security-reviewer.md
 +++ b/.claude/agents/security-reviewer.md
-@@ -17,7 +17,7 @@
+@@ -21,7 +21,7 @@
  
  - Validate every external input (request body, params, search params, form data, env) with a Zod schema at the boundary; on `safeParse` failure return 400.
  - Never hardcode secrets, tokens, or connection strings; read them from env and add new variables to `.env.example`.
@@ -120,6 +180,12 @@ AGENTS.md: update (3 unchanged, 3 update)
  - Return generic error messages to clients; log details server-side without secrets or personal data.
 
 .claude/agents/test-writer.md: up to date
+.claude/skills/typescript-frontend-architecture/SKILL.md: up to date
+.claude/skills/typescript-frontend-data/SKILL.md: up to date
+.claude/skills/typescript-frontend-performance/SKILL.md: up to date
+.claude/skills/typescript-frontend-accessibility/SKILL.md: up to date
+.claude/skills/typescript-frontend-testing/SKILL.md: up to date
+.claude/skills/typescript-frontend-security/SKILL.md: up to date
 .claude/skills/typescript-api-endpoint/SKILL.md: update (1 update)
 --- a/.claude/skills/typescript-api-endpoint/SKILL.md
 +++ b/.claude/skills/typescript-api-endpoint/SKILL.md
@@ -160,4 +226,32 @@ AGENTS.md: update (3 unchanged, 3 update)
  ## Make it safe to deploy
  
 
-Dry run: 6 file(s) would change.
+.claude/skills/typescript-backend-errors/SKILL.md: up to date
+.claude/skills/typescript-backend-async/SKILL.md: update (1 update)
+--- a/.claude/skills/typescript-backend-async/SKILL.md
++++ b/.claude/skills/typescript-backend-async/SKILL.md
+@@ -10,7 +10,7 @@
+ ## Rules
+ 
+ 1. **Parallelize independent work** with `Promise.all` (or `Promise.allSettled` when partial failure is acceptable); never `await` in a loop over independent items. Bound concurrency for large batches (`p-limit` or chunks).
+-2. **Atomic writes.** Multi-step changes that must succeed together run in one transaction (`db.transaction`). Never call external services inside a transaction.
++2. **Atomic writes.** Multi-step changes that must succeed together run in one transaction (`prisma.$transaction`). Never call external services inside a transaction.
+ 3. **No lost updates.** Replace read-modify-write with a single conditional update (`UPDATE ... SET stock = stock - 1 WHERE stock > 0`), a unique constraint, or optimistic locking with a version column. Let the database enforce invariants.
+ 4. **Idempotency.** Endpoints that create or charge accept an idempotency key or use a natural unique key; webhook and job handlers tolerate duplicate delivery.
+ 5. **Timeouts everywhere.** Every outbound call has a timeout (`AbortSignal.timeout(ms)`); a hung dependency must not hang the request.
+
+.claude/skills/typescript-backend-testing/SKILL.md: up to date
+.claude/skills/typescript-backend-security/SKILL.md: update (1 update)
+--- a/.claude/skills/typescript-backend-security/SKILL.md
++++ b/.claude/skills/typescript-backend-security/SKILL.md
+@@ -11,7 +11,7 @@
+ 
+ 1. **Validate all input** (body, params, query, headers, cookies) with a schema (Zod `safeParse`) at the boundary; reject unknown fields; cap sizes and lengths.
+ 2. **Authenticate, then authorize per resource.** Check that the caller owns or may act on *this* record, not only that they are signed in; scope queries by owner. Deny by default.
+-3. **Injection.** Parameterized queries or the ORM's query builder only; never interpolate input into SQL, shell commands, or file paths. Use `execFile` with an argument array, never `exec` with a string.
++3. **Injection.** Parameterized queries or the ORM's query builder only; never interpolate input into SQL (`$queryRawUnsafe` is forbidden; use `$queryRaw` tagged templates), shell commands, or file paths. Use `execFile` with an argument array, never `exec` with a string.
+ 4. **Mass assignment.** Pick allowed fields from the parsed input; never spread a request body into a create/update.
+ 5. **Secrets** come from env, are validated at startup, and are never logged, returned, or committed. New variables go in `.env.example`.
+ 6. **Passwords and tokens.** Hash passwords with argon2id or bcrypt; compare secrets with `crypto.timingSafeEqual`; sign JWTs with a pinned algorithm and verify `exp`, `iss`, `aud`; short-lived access tokens.
+
+Dry run: 11 file(s) would change.
