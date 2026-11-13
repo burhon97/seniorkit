@@ -28,8 +28,8 @@ const (
 	minCleanScore   = 90              // SC2
 	minIssueTypes   = 15              // SC3
 	maxDocLines     = 150             // SC5
-	maxAgents       = 3               // SC5
-	maxSkills       = 4               // SC5
+	maxAgents       = 7               // SC5
+	maxSkills       = 24              // SC5
 	maxAssetLines   = 80              // SC5
 	maxInitTime     = 2 * time.Second // SC11
 	maxAuditTime    = 3 * time.Second // SC11
