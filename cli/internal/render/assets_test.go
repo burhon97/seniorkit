@@ -68,14 +68,14 @@ func TestAgentsPerSideWithRoleSkills(t *testing.T) {
 		has(p, "Senior/Staff", "CLAUDE.md is already in your context", "Keep it short and plain")
 	}
 	has(wantOrder[0], "senior/staff frontend engineer", "production TypeScript (React) systems", "lives in `web/`",
-		"(only the ones you need): `typescript-frontend-architecture`, `typescript-frontend-security`.", "frontend-reviewer")
+		"(only the ones you need): `typescript-frontend-architecture`, `typescript-frontend-security`, and any skill", "frontend-reviewer")
 	lacks(wantOrder[0], "go-testing", "typescript-frontend-qa")
 	has(wantOrder[3], "`go-testing`", "lives in `api/`", "after backend-dev")
 	lacks(wantOrder[3], "typescript-frontend")
-	has(wantOrder[4], "`typescript-frontend-security`.")
+	has(wantOrder[4], "`typescript-frontend-security`, and any skill")
 	lacks(wantOrder[4], "go-testing", "typescript-frontend-architecture")
-	has(wantOrder[5], "`go-testing`.")
-	has(wantOrder[6], "`typescript-frontend-qa`, `go-api-qa`.", "never edit project files")
+	has(wantOrder[5], "`go-testing`, and any skill")
+	has(wantOrder[6], "`typescript-frontend-qa`, `go-api-qa`, and any skill", "never edit project files")
 	lacks(wantOrder[6], "tools:")
 }
 
