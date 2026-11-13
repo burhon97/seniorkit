@@ -18,6 +18,7 @@ SeniorKit generates parts of this project's AI configuration and refreshes them 
 
 - Files SeniorKit generated are listed under `files` in `.seniorkit/state.json`. To customize one, edit it in place: SeniorKit keeps hand-edited files and reports them, and only `seniorkit update --reset-block <file>` overwrites them.
 - New agents and skills of your own: use names that SeniorKit does not generate, and they are never touched.
+- Extra skills from the web (`/seniorkit:skills`) are the user's: each has a line in the "Extra skills" section of CLAUDE.md (outside the managed blocks) naming the agents that use it and its source commit. Add or remove that line together with the skill folder, and review any new version before updating it.
 
 ## .claude/settings.json
 

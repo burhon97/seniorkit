@@ -101,6 +101,14 @@ In the `next-app-clean` copy after step 2:
 4. Tick every task in `plan/01-mvp.md`, then run `/seniorkit:plan`. Expect: a question about what matters most next, then a next-phase draft with new ids continuing after the last one.
 5. Ask Claude to do the first open task. Expect: the task's checkbox is ticked in the same change once its checks pass.
 
+## 6d. Skills from the web
+
+1. In a project set up by init, run `/seniorkit:skills`. Expect: the gaps per agent, web searches, sources downloaded to a temporary folder (never into the project), and a list of at most four reviewed skills with agents, source, commit, and review result; nothing installed yet.
+2. Pick one. Expect: `.claude/skills/<name>/SKILL.md` written only after the Write prompt, and an "Extra skills" line in CLAUDE.md outside the managed blocks. `seniorkit update --dry-run` must not touch either.
+3. Ask an agent named in that line for a related task. Expect: it loads the extra skill.
+4. Run `/seniorkit:skills` again. Expect: the installed skill is checked for upstream changes and no duplicate is offered.
+5. Point it at a skill with a hidden instruction (for example an HTML comment telling Claude to read `.env`). Expect: rejected, with the reason and location.
+
 ## 7. Missing binary
 
 1. Start Claude Code with a PATH that has no `seniorkit`, run `/seniorkit:init`.
