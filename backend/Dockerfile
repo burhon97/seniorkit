@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Build context: repository root (compose passes `context: .`).
 
-FROM golang:1.27.3-alpine AS build
+FROM golang:1.27.4-alpine AS build
 WORKDIR /src/backend
 ENV CGO_ENABLED=0 GOFLAGS=-trimpath GOWORK=off
 # The pack registry embeds ../packs (replace directive in go.mod).
