@@ -21,7 +21,7 @@ All criteria below are checked automatically by `make verify-mvp` (S6-T8). The e
 | SC2 | After `init`, the clean fixtures (`next-app-clean`, `go-api-clean`) score **≥ 90** on `audit`. | verify-mvp |
 | SC3 | `audit` detects **≥ 15 distinct issue types** across the vulnerable fixtures, with 100% recall on the planted issues listed in each `EXPECTED.yaml`. | Fixture benchmark test |
 | SC4 | No finding of severity medium or above appears on the clean fixtures (false-positive budget = 0). | Fixture benchmark test |
-| SC5 | Generated `CLAUDE.md` and `AGENTS.md` are **≤ 150 lines each**. Generated `.claude/` holds at most 3 agents and 4 skills, each ≤ 80 lines. | Golden-file size assertions |
+| SC5 | Generated `CLAUDE.md` and `AGENTS.md` are **≤ 150 lines each**. Generated `.claude/` holds at most 7 agents and 24 skills, each ≤ 80 lines (amended 2026-11-12, ADR-0004; was 3 and 4). | Golden-file size assertions |
 | SC6 | Running `init` twice in a row makes no change the second time (idempotent). | E2E test |
 | SC7 | User-written content outside the SeniorKit-managed blocks stays byte-identical through every `init` and `update`. | Property test, 200 random docs |
 | SC8 | Writing files without consent is impossible. A non-TTY run without `--yes` is always a dry run. | E2E test |
