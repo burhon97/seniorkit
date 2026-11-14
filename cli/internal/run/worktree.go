@@ -55,6 +55,41 @@ func (r repo) clean(ctx context.Context) (bool, error) {
 
 func (r repo) head(ctx context.Context) (string, error) { return git(ctx, r.Root, "rev-parse", "HEAD") }
 
+// ignoreScratch adds the agents' scratch folder to the repository's local
+// exclude file (never committed), so no checkpoint picks it up.
+func (r repo) ignoreScratch(ctx context.Context, name string) error {
+	common, err := git(ctx, r.Root, "rev-parse", "--git-common-dir")
+	if err != nil {
+		return err
+	}
+	if !filepath.IsAbs(common) {
+		common = filepath.Join(r.Root, common)
+	}
+	path := filepath.Join(common, "info", "exclude")
+	data, _ := os.ReadFile(path) //nolint:gosec // G304: the repository's own exclude file
+	line := "/" + name + "/"
+	for l := range strings.SplitSeq(string(data), "\n") {
+		if strings.TrimSpace(l) == line {
+			return nil
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil { //nolint:gosec // G301: git's own directory
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644) //nolint:gosec // G302,G304: git's exclude file
+	if err != nil {
+		return err
+	}
+	if len(data) > 0 && !strings.HasSuffix(string(data), "\n") {
+		line = "\n" + line
+	}
+	_, err = f.WriteString(line + "\n")
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
 // addWorktree creates (or reuses) the task's worktree on its own branch.
 func (r repo) addWorktree(ctx context.Context, dir, branch string) error {
 	if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {

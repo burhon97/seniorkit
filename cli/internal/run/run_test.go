@@ -41,6 +41,7 @@ fi
 echo '{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":100,"output_tokens":50,"cache_creation_input_tokens":10}}}'
 echo '{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":100,"output_tokens":50,"cache_creation_input_tokens":10}}}'
 sleep "${FAKE_SLEEP:-1}"
+mkdir -p .seniorkit-tmp && echo log > .seniorkit-tmp/dev.log
 file="work-$id.txt"; [ "$mode" = conflict ] && file=shared.txt
 echo "$id" > "$file"
 perl -pi -e "s/^- \\[ \\] \\*\\*$id\\*\\*/- [x] **$id**/" plan/01-mvp.md
@@ -203,6 +204,9 @@ func TestRunParallelAndMerge(t *testing.T) {
 	}
 	if f.verified != 3 {
 		t.Errorf("checks ran %d times after merges, want 3", f.verified)
+	}
+	if got := f.git(t, "log", "--name-only", "--format="); strings.Contains(got, ".seniorkit-tmp") {
+		t.Errorf("a scratch file was committed:\n%s", got)
 	}
 	if got := f.git(t, "branch", "--list", "seniorkit/*"); got != "" {
 		t.Errorf("task branches left: %s", got)
