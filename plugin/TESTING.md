@@ -108,6 +108,14 @@ In the `next-app-clean` copy after step 2:
 4. Tick every task in `plan/01-mvp.md`, then run `/seniorkit:plan`. Expect: a question about what matters most next, then a next-phase draft with new ids continuing after the last one.
 5. Ask Claude to do the first open task. Expect: the task's checkbox is ticked in the same change once its checks pass.
 
+## 6c2. Build and checkpoints
+
+1. In a fresh folder that is not a git repository, run `/seniorkit:init` through to the plan. Expect: the summary recommends turning on git; after a yes, `.gitignore` covers `node_modules/` and `.env*`, and `git log` shows "Checkpoint: before SeniorKit" then "Checkpoint: SeniorKit setup". Create `.env` with a fake key first: it must not be committed.
+2. Run `/seniorkit:build`. Expect: the first open task shown and a question to start; open decisions asked in one question; then dev, test-writer, reviewer (and security-reviewer when relevant), and qa-engineer run; the task ticked in `plan/`; and a commit `T-1: <title>`. Nothing is pushed.
+3. Make an uncommitted edit and run `/seniorkit:build`. Expect: the edit listed and a question (checkpoint or stop); nothing stashed or discarded.
+4. Run `/seniorkit:build undo`. Expect: the last task's files listed and a question; after a yes, a revert commit and the task unticked.
+5. Make a check fail (a type error) during a task. Expect: the commit blocked by the hook, fixed by the dev agent, and committed; never `--no-verify`.
+
 ## 6d. Skills from the web
 
 1. In a project set up by init, run `/seniorkit:skills`. Expect: the gaps per agent, web searches, sources downloaded to a temporary folder (never into the project), and a list of at most four reviewed skills with agents, source, commit, and review result; nothing installed yet.

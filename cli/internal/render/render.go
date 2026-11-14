@@ -92,7 +92,7 @@ func PlanBlock() Block {
 	return Block{ID: "plan", Body: "## Plan\n\n" +
 		"The task plan starts at `" + PlanPath + "` (it says whether tasks live in `plan/` or in a project-management tool). " +
 		"Read it when choosing or finishing work, and work on the current phase's tasks in order.\n\n" +
-		"- When a task is done and its checks pass, mark it done there in the same change.\n" +
+		"- When a task is done and its checks pass, mark it done there in the same change, and offer to save it as a checkpoint: a commit of only that task, with the message `T-<n>: <title>`, so it can be undone.\n" +
 		"- Ask the user before adding, removing, or reordering tasks.\n" +
 		"- When every task of the phase is done, suggest `/seniorkit:plan` for the next phase.\n"}
 }
