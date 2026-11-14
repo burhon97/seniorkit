@@ -560,6 +560,9 @@ func (r *runner) start(ctx context.Context, t Task, events chan<- workerEvent) e
 	}
 	_, statErr := os.Stat(filepath.Join(run.Dir, ".git"))
 	fresh := statErr != nil
+	if err := r.repo.ignoreScratch(ctx, ScratchDir); err != nil {
+		return err
+	}
 	if err := r.repo.addWorktree(ctx, run.Dir, run.Branch); err != nil {
 		return err
 	}
@@ -950,6 +953,10 @@ func StatusOf(ctx context.Context, opts Options) (*Report, error) {
 	return rep, nil
 }
 
+// ScratchDir is where unattended agents keep logs and scratch files, inside
+// their worktree; the repository's local exclude file ignores it.
+const ScratchDir = ".seniorkit-tmp"
+
 // buildPrompt starts /seniorkit:build for one task, unattended.
 func buildPrompt(t Task, decision string, port int) string {
 	var b strings.Builder
@@ -962,6 +969,9 @@ func buildPrompt(t Task, decision string, port int) string {
 	if port > 0 {
 		fmt.Fprintf(&b, "PORT=%d is already set in your environment, so start any dev server with the plain command (for example `npm run dev`, in the background) without putting `PORT=` in front: the unattended permissions only allow commands that start with the tool's name. Test the app at http://localhost:%d and stop every process you started before you finish.\n", port, port)
 	}
+	fmt.Fprintf(&b, "Unattended commands are allowed only when each one starts with an allowed tool, so: run one simple command per Bash call (no loops, `;` chains, or `&`), "+
+		"keep a dev server running with the Bash tool's background option, write logs and scratch files only under `%s/` in this folder (git ignores it) and never in /tmp, stop what you started by its process id (`kill <pid>`), never with `pkill`, which could stop the user's own programs, "+
+		"and pass these command rules on to every agent you brief, including qa-engineer.\n", ScratchDir)
 	b.WriteString("Never push, and change only this task's files. ")
 	b.WriteString("If a decision only the user can make is still open (a business rule, a new package or paid service, an account or key), stop without guessing and end your reply with one line: `NEEDS-DECISION: <the question, with your recommended answer>`.")
 	return b.String()
@@ -993,7 +1003,10 @@ func allowedTools(scopes []detect.Workspace) []string {
 	tools := []string{"Read", "Glob", "Grep", "Edit", "Write", "Skill", "Agent", "Task", "TodoWrite", "WebSearch", "WebFetch",
 		"Bash(seniorkit:*)", "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)",
 		"Bash(git rev-parse:*)", "Bash(git add:*)", "Bash(git commit:*)", "Bash(git revert:*)",
-		"Bash(ls:*)", "Bash(cat:*)", "Bash(mkdir:*)", "Bash(curl:*)", "Bash(lsof:*)", "Bash(kill:*)", "Bash(sleep:*)"}
+		"Bash(ls:*)", "Bash(cat:*)", "Bash(mkdir:*)", "Bash(curl:*)", "Bash(lsof:*)", "Bash(kill:*)", "Bash(sleep:*)",
+		// Read-only helpers agents pipe into; nothing here writes or deletes.
+		"Bash(head:*)", "Bash(tail:*)", "Bash(grep:*)", "Bash(wc:*)", "Bash(sort:*)", "Bash(uniq:*)", "Bash(echo:*)",
+		"Bash(printf:*)", "Bash(diff:*)", "Bash(pwd:*)", "Bash(which:*)", "Bash(test:*)"}
 	add := func(t ...string) {
 		for _, x := range t {
 			if !slices.Contains(tools, x) {
