@@ -145,7 +145,7 @@ func aiSetup() []*audit.Check {
 				return !slices.ContainsFunc(cmds, secretHookRe.MatchString)
 			}),
 		once(&audit.Check{Meta: meta("ai.no-test-command", audit.Low, "CLAUDE.md does not say how to run the tests",
-			"Document the exact test command (e.g. `pnpm test`) so the agent can verify its changes."),
+			"Add a test runner and a `test` script, then run `seniorkit update` to document the command (or document it yourself, e.g. `pnpm test`), so the agent can verify its changes."),
 			Applies: func(in *audit.Input) bool { return anyPack(in) && in.Index.Has("CLAUDE.md") }},
 			func(in *audit.Input) bool { return !audit.Contains(in.Index, "CLAUDE.md", testCommandRe) }),
 		stale,
