@@ -34,6 +34,7 @@ with upgrade instructions instead of failing halfway. A test in `cli/test/plugin
 | `/seniorkit:plan [what to plan]` | Create the task plan: an MVP for a new project, the next phase when one is done, or a plan for existing code. Saves it in your project-management tool (Jira, Notion, Trello, ...) if you agree, otherwise in `plan/`. |
 | `/seniorkit:skills [topic]` | Search the web for the best extra skills for your agents (for example payments or browser tests), review every file for safety and quality, and install only the ones you approve. Run it again to check them for updates. |
 | `/seniorkit:business` | Record the project's business logic (users, roles, workflows, rules) in `docs/business.md`; asks you, and drafts it from the code when you are not sure. Every agent follows it. |
+| `/seniorkit:analyse [area]` | Senior Business Analyst review: finds gaps, contradictions, missing edge cases, and business risks in the business logic, checks every rule against the code and tests, and ranks what to fix. Read-only. |
 
 The `seniorkit-conventions` skill teaches Claude to put your own rules outside the managed blocks, so
 `update` never conflicts with them.
