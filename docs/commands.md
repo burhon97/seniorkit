@@ -201,6 +201,50 @@ Remove the stored API key
 seniorkit logout
 ```
 
+## `seniorkit run`
+
+Build the plan's ready tasks in parallel, as many as your Claude usage limits allow
+
+Reads the task plan in plan/, finds the tasks whose dependencies are done and that do not
+conflict (same Area, or a change to the database or dependencies, runs alone), and builds them
+at the same time: each in its own git worktree, each by a headless Claude Code session running
+/seniorkit:build. Finished tasks are merged one at a time onto your branch as one checkpoint
+each, with the project's checks after every merge.
+
+How many run at once follows your Claude plan and the usage left in its five-hour and weekly
+windows, which Claude Code reports. SeniorKit learns what a task really costs on your plan and
+keeps a reserve free. A task that reaches a limit pauses and continues in the same session after
+the reset; with --no-wait the run stops instead. Nothing is pushed.
+
+Without --yes it only shows what it would start (one tiny Claude call checks the usage).
+
+Exit codes: 0 done, 1 error, 3 tasks would start (not confirmed).
+
+```text
+seniorkit run [flags]
+```
+
+Flags:
+
+```text
+      --decide stringArray    an answer for a task that needs a decision, as T-3="text"
+                              (repeatable)
+  -C, --dir string            project root (default ".")
+      --dry-run               show what would start, without starting anything
+      --json                  print the report as JSON
+      --max int               the most tasks to run at once (default 4)
+      --max-cpu int           the share of all CPU cores, in percent, that may be busy before
+                              no more agents start (default 75)
+      --min-free-disk float   GB of disk always left free (default 5)
+      --min-free-ram float    GB of memory always left free (default: the larger of 2 GB and
+                              15% of the RAM)
+      --no-wait               stop instead of waiting when a usage limit blocks the next task
+      --plan string           your Claude plan, when SeniorKit cannot detect it: pro, max5,
+                              max20, team, team-premium, enterprise, api (remembered)
+      --status                show the progress of the current or last run
+  -y, --yes                   start the tasks
+```
+
 ## `seniorkit update`
 
 Refresh the generated config after the project's stack changed

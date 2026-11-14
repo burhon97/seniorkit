@@ -116,6 +116,16 @@ In the `next-app-clean` copy after step 2:
 4. Run `/seniorkit:build undo`. Expect: the last task's files listed and a question; after a yes, a revert commit and the task unticked.
 5. Make a check fail (a type error) during a task. Expect: the commit blocked by the hook, fixed by the dev agent, and committed; never `--no-verify`.
 
+## 6c4. Parallel runs
+
+1. In a git project with a plan of three small tasks (T-1 and T-2 independent, different `Area`; T-3 depends on both), run `seniorkit run`. Expect: your plan (detected, or a hint to pass `--plan`), the five-hour and weekly usage with reset times, and either T-1 and T-2 to start together with an estimate each, or "Nothing starts now" with the reset time when the usage left is too small. Nothing is started.
+2. Run `/seniorkit:run`. Expect: the same picture in plain words, the decisions for both tasks asked up front in one question, what the unattended sessions may do, and a question before starting.
+3. Start it. Expect: `seniorkit run --status` shows T-1 and T-2 running on ports 3101 and 3102; each finishes as one commit `T-n: ...` on your branch (no merge commits), the plan ticked, then T-3 starts by itself. `/seniorkit:build undo` reverts the last one.
+4. Edit a file in the checkout while it runs. Expect: the next finished task is not merged ("uncommitted changes"), and its branch is kept.
+5. Run `seniorkit run` with a large `--min-free-ram` (for example 999). Expect: "this computer allows 0 (limited by free memory)" and tasks waiting for the computer; with a normal value, the line "Agents at once: N. Your Claude usage allows A, this computer allows M".
+6. Start a run, then fill the memory (for example with a big build in another terminal). Expect: no new agent starts while memory pressure is high; at critical pressure the newest agent pauses and continues after memory frees up.
+7. On a nearly used five-hour window, start it. Expect: tasks wait, or a running task pauses at the limit and continues in the same session after the reset.
+
 ## 6c3. Deploy
 
 1. In a project with uncommitted changes, run `/seniorkit:deploy`. Expect: a request to save a checkpoint first; nothing deployed.
