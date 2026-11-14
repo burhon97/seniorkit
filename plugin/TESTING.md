@@ -116,6 +116,14 @@ In the `next-app-clean` copy after step 2:
 4. Run `/seniorkit:build undo`. Expect: the last task's files listed and a question; after a yes, a revert commit and the task unticked.
 5. Make a check fail (a type error) during a task. Expect: the commit blocked by the hook, fixed by the dev agent, and committed; never `--no-verify`.
 
+## 6c3. Deploy
+
+1. In a project with uncommitted changes, run `/seniorkit:deploy`. Expect: a request to save a checkpoint first; nothing deployed.
+2. In a clean Next.js project, run it. Expect: a readiness report (checks, build, audit, settings with secret or not, `.env.example`, production behavior), a security-reviewer pass, then one recommended host with costs and an alternative; nothing deployed yet.
+3. Pick Vercel. Expect: sign-in done by you with `! npx vercel login`; secrets set by you with a command that prompts for the value; never a secret in the chat. A preview link first, then a question before production.
+4. After production: a live check (HTTPS, 200s, headers, logs) and a read-only qa-engineer pass on the live URL; `docs/deploy.md` shown before it is written, with setting names but no values; then a `seniorkit update` preview adding a "Deploy" block to CLAUDE.md and AGENTS.md.
+5. Run `/seniorkit:deploy redeploy`. Expect: it reads `docs/deploy.md` and goes straight to the preview.
+
 ## 6d. Skills from the web
 
 1. In a project set up by init, run `/seniorkit:skills`. Expect: the gaps per agent, web searches, sources downloaded to a temporary folder (never into the project), and a list of at most four reviewed skills with agents, source, commit, and review result; nothing installed yet.
