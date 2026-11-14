@@ -56,7 +56,7 @@ Confidence below 1 marks a heuristic check; see [scoring.md](scoring.md) for how
 | `ai.missing-claude-md` | high | 1.0 | core | No CLAUDE.md: Claude Code has no project rules | Run `seniorkit init` to generate a stack-specific CLAUDE.md. |
 | `ai.no-hooks` | high | 1.0 | core | No Claude Code hooks enforce the rules | Run `seniorkit init` to add hooks that block secrets and failing checks before a commit. |
 | `ai.no-secret-hook` | medium | 1.0 | core | Claude Code hooks do not scan for secrets | Add the `seniorkit hook secret-scan` PreToolUse hook (run `seniorkit update`), or another secret scanner. |
-| `ai.no-test-command` | low | 1.0 | core | CLAUDE.md does not say how to run the tests | Document the exact test command (e.g. `pnpm test`) so the agent can verify its changes. |
+| `ai.no-test-command` | low | 1.0 | core | CLAUDE.md does not say how to run the tests | Add a test runner and a `test` script, then run `seniorkit update` to document the command (or document it yourself, e.g. `pnpm test`), so the agent can verify its changes. |
 | `ai.stale-config` | low | 1.0 | core | AI config is out of date with the detected stack | Run `seniorkit update` to refresh the rules for the current stack. |
 
 ## Quality
