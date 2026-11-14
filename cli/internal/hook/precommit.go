@@ -136,6 +136,10 @@ func PreCommit(ctx context.Context, in *Input, opts Options) Result {
 	return verify(ctx, in.Root(), opts)
 }
 
+// Verify runs the project's verify commands with the pre-commit hook's
+// failure policy, for callers outside a hook (seniorkit run, after a merge).
+func Verify(ctx context.Context, root string, opts Options) Result { return verify(ctx, root, opts) }
+
 func verify(ctx context.Context, root string, opts Options) Result {
 	var res Result
 	checks, err := opts.checks(root)

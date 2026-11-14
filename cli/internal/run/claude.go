@@ -1,0 +1,225 @@
+package run
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"regexp"
+	"strings"
+	"time"
+)
+
+// Claude starts headless Claude Code sessions.
+type Claude struct {
+	Bin string // the claude binary; "claude" when empty
+}
+
+func (c Claude) bin() string {
+	if c.Bin == "" {
+		return "claude"
+	}
+	return c.Bin
+}
+
+// Event is what SeniorKit reads from a session's stream-json output.
+type Event struct {
+	SessionID string
+	Usage     *Usage // a rate_limit_event
+	Done      bool   // the result event
+	IsError   bool
+	LimitHit  bool // the session stopped because a usage limit was reached
+	Text      string
+	CostUSD   float64
+	Tokens    int64  // an assistant message's input, output, and cache-write tokens
+	MsgID     string // the message id, to count each message once
+}
+
+var limitTextRe = regexp.MustCompile(`(?i)(usage|rate|session|weekly)\s+limit|limit (reached|resets)|out of (usage|credits)`)
+
+// parseEvent decodes one stream-json line; ok is false for lines SeniorKit
+// does not use.
+func parseEvent(line []byte, now time.Time) (Event, bool) {
+	var raw struct {
+		Type      string  `json:"type"`
+		SessionID string  `json:"session_id"`
+		IsError   bool    `json:"is_error"`
+		Result    string  `json:"result"`
+		APIStatus any     `json:"api_error_status"`
+		CostUSD   float64 `json:"total_cost_usd"`
+		Message   *struct {
+			ID    string `json:"id"`
+			Usage *struct {
+				Input       int64 `json:"input_tokens"`
+				Output      int64 `json:"output_tokens"`
+				CacheCreate int64 `json:"cache_creation_input_tokens"`
+			} `json:"usage"`
+		} `json:"message"`
+		Info *struct {
+			Status   string `json:"status"`
+			ResetsAt int64  `json:"resetsAt"`
+			Type     string `json:"rateLimitType"`
+			Windows  map[string]struct {
+				Utilization float64 `json:"utilization"`
+				ResetsAt    int64   `json:"resetsAt"`
+				Status      string  `json:"status"`
+			} `json:"unifiedWindows"`
+		} `json:"rate_limit_info"`
+	}
+	if json.Unmarshal(line, &raw) != nil {
+		return Event{}, false
+	}
+	ev := Event{SessionID: raw.SessionID}
+	switch raw.Type {
+	case "system":
+		return ev, ev.SessionID != ""
+	case "assistant":
+		if raw.Message == nil || raw.Message.Usage == nil {
+			return Event{}, false
+		}
+		u := raw.Message.Usage
+		ev.Tokens, ev.MsgID = u.Input+u.Output+u.CacheCreate, raw.Message.ID
+		return ev, ev.Tokens > 0
+	case "rate_limit_event":
+		if raw.Info == nil {
+			return Event{}, false
+		}
+		u := Usage{Known: true, At: now, Rejected: raw.Info.Status == "rejected"}
+		if w, ok := raw.Info.Windows["five_hour"]; ok {
+			u.FiveHour, u.FiveHourResets = w.Utilization, fromUnix(w.ResetsAt)
+			u.Rejected = u.Rejected || w.Status == "rejected"
+		}
+		if w, ok := raw.Info.Windows["seven_day"]; ok {
+			u.SevenDay, u.SevenDayResets = w.Utilization, fromUnix(w.ResetsAt)
+			u.Rejected = u.Rejected || w.Status == "rejected"
+		}
+		if len(raw.Info.Windows) == 0 && raw.Info.Type == "five_hour" {
+			u.FiveHourResets = fromUnix(raw.Info.ResetsAt)
+		}
+		ev.Usage = &u
+		return ev, true
+	case "result":
+		ev.Done, ev.IsError, ev.Text, ev.CostUSD = true, raw.IsError, raw.Result, raw.CostUSD
+		status := fmt.Sprint(raw.APIStatus)
+		ev.LimitHit = raw.IsError && (status == "429" || limitTextRe.MatchString(raw.Result))
+		return ev, true
+	}
+	return Event{}, false
+}
+
+func fromUnix(s int64) time.Time {
+	if s <= 0 {
+		return time.Time{}
+	}
+	return time.Unix(s, 0).UTC()
+}
+
+// Probe asks Claude Code for the current usage with the smallest possible
+// session (one turn on the fastest model).
+func (c Claude) Probe(ctx context.Context) (Usage, error) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, c.bin(), "-p", "Reply with OK.", //nolint:gosec // G204: the claude binary with fixed arguments
+		"--output-format", "stream-json", "--verbose",
+		"--model", "haiku", "--max-turns", "1")
+	cmd.Stdin = nil
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return Usage{}, err
+	}
+	if err := cmd.Start(); err != nil {
+		return Usage{}, fmt.Errorf("start %s: %w", c.bin(), err)
+	}
+	var u Usage
+	sc := bufio.NewScanner(out)
+	sc.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
+	for sc.Scan() {
+		if ev, ok := parseEvent(sc.Bytes(), time.Now()); ok && ev.Usage != nil {
+			u = *ev.Usage
+		}
+	}
+	_ = cmd.Wait()
+	if !u.Known {
+		return u, errNoUsage
+	}
+	return u, nil
+}
+
+// Session is one running headless Claude Code session.
+type Session struct {
+	Events <-chan Event
+	cmd    *exec.Cmd
+	done   chan error
+}
+
+// SessionSpec is how to start a session.
+type SessionSpec struct {
+	Dir     string
+	Prompt  string
+	Resume  string   // a session id to continue
+	Allowed []string // --allowedTools
+	Env     []string // extra KEY=VALUE pairs
+	Log     io.Writer
+}
+
+// Start launches a session. Its events arrive on Events, which closes when
+// the process exits; Wait then returns its exit error.
+func (c Claude) Start(ctx context.Context, s SessionSpec) (*Session, error) {
+	args := []string{"-p", s.Prompt, "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits"}
+	if s.Resume != "" {
+		args = append(args, "--resume", s.Resume)
+	}
+	if len(s.Allowed) > 0 {
+		args = append(args, "--allowedTools")
+		args = append(args, s.Allowed...)
+	}
+	cmd := exec.CommandContext(ctx, c.bin(), args...) //nolint:gosec // G204: the claude binary with SeniorKit's own arguments
+	cmd.Dir = s.Dir
+	cmd.Env = append(os.Environ(), s.Env...)
+	cmd.Stdin = nil
+	setProcessGroup(cmd)
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	if s.Log != nil {
+		cmd.Stderr = s.Log
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("start %s: %w", c.bin(), err)
+	}
+	events := make(chan Event, 64)
+	sess := &Session{Events: events, cmd: cmd, done: make(chan error, 1)}
+	go func() {
+		defer close(events)
+		sc := bufio.NewScanner(out)
+		sc.Buffer(make([]byte, 0, 64*1024), 64*1024*1024)
+		for sc.Scan() {
+			line := sc.Bytes()
+			if s.Log != nil {
+				_, _ = s.Log.Write(append(append([]byte(nil), line...), '\n'))
+			}
+			if ev, ok := parseEvent(line, time.Now()); ok {
+				events <- ev
+			}
+		}
+		sess.done <- cmd.Wait()
+	}()
+	return sess, nil
+}
+
+// Wait returns the exit error once Events is closed.
+func (s *Session) Wait() error { return <-s.done }
+
+// needsDecision returns the question a session stopped on, if any.
+func needsDecision(text string) string {
+	for line := range strings.SplitSeq(text, "\n") {
+		if _, q, ok := strings.Cut(line, "NEEDS-DECISION:"); ok {
+			return strings.TrimSpace(q)
+		}
+	}
+	return ""
+}
