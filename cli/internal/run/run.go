@@ -598,7 +598,7 @@ func (r *runner) start(ctx context.Context, t Task, events chan<- workerEvent) e
 	case run.Status == StatusDecision && run.Session != "":
 		resume, prompt = run.Session, "The user decided: "+r.opts.Decisions[t.ID]+"\nContinue the task with this decision."
 	}
-	sess, err := r.opts.Claude.Start(ctx, SessionSpec{Dir: run.Dir, Prompt: prompt, Resume: resume, Allowed: r.report.Allowed,
+	sess, err := r.opts.Claude.Start(ctx, SessionSpec{Dir: run.Dir, Prompt: prompt, Resume: resume, Allowed: withPort(r.report.Allowed, port),
 		Env: []string{"PORT=" + strconv.Itoa(port), "SENIORKIT_RUN=1"}, Log: log})
 	if err != nil {
 		_ = log.Close()
@@ -960,11 +960,29 @@ func buildPrompt(t Task, decision string, port int) string {
 		fmt.Fprintf(&b, "Decisions the user made up front: %s\n", decision)
 	}
 	if port > 0 {
-		fmt.Fprintf(&b, "Run any dev server on port %d (set PORT=%d) and stop every process you started before you finish.\n", port, port)
+		fmt.Fprintf(&b, "PORT=%d is already set in your environment, so start any dev server with the plain command (for example `npm run dev`, in the background) without putting `PORT=` in front: the unattended permissions only allow commands that start with the tool's name. Test the app at http://localhost:%d and stop every process you started before you finish.\n", port, port)
 	}
 	b.WriteString("Never push, and change only this task's files. ")
 	b.WriteString("If a decision only the user can make is still open (a business rule, a new package or paid service, an account or key), stop without guessing and end your reply with one line: `NEEDS-DECISION: <the question, with your recommended answer>`.")
 	return b.String()
+}
+
+// withPort also allows the runtime commands prefixed with this session's
+// PORT, the form agents often write to start a dev server.
+func withPort(tools []string, port int) []string {
+	out := slices.Clone(tools)
+	for _, t := range tools {
+		cmd, ok := strings.CutPrefix(t, "Bash(")
+		if !ok {
+			continue
+		}
+		name, _, _ := strings.Cut(cmd, ":")
+		switch name {
+		case "npm", "npx", "pnpm", "yarn", "bun", "node", "go", "python", "python3", "uv", "poetry", "pdm", "pipenv":
+			out = append(out, fmt.Sprintf("Bash(PORT=%d %s:*)", port, name))
+		}
+	}
+	return out
 }
 
 // allowedTools are the tools the unattended sessions may use without a

@@ -293,6 +293,10 @@ func printCapacity(w io.Writer, rep *run.Report) {
 	if why := limitedText[c.Machine.LimitedBy]; why != "" {
 		machine += " (" + why + ")"
 	}
+	if len(rep.Ready) == 0 && c.Effective == 0 {
+		fmt.Fprintf(w, "Agents at once: none now, because no task is ready. %s.\n", upper(machine))
+		return
+	}
 	fmt.Fprintf(w, "Agents at once: %d. %s, %s, at most %d with --max.\n", c.Effective, upper(ai), machine, rep.Max)
 }
 

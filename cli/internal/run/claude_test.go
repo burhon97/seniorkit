@@ -1,6 +1,7 @@
 package run
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -63,9 +64,21 @@ func TestNeedsDecision(t *testing.T) {
 
 func TestBuildPrompt(t *testing.T) {
 	p := buildPrompt(Task{ID: "T-3", Title: "Free times"}, "Use Better Auth", 3102)
-	for _, s := range []string{"/seniorkit:build T-3\n", "do not ask to start", "Decisions the user made up front: Use Better Auth", "port 3102", "Never push", "NEEDS-DECISION:"} {
+	for _, s := range []string{"/seniorkit:build T-3\n", "do not ask to start", "Decisions the user made up front: Use Better Auth", "PORT=3102 is already set", "http://localhost:3102", "Never push", "NEEDS-DECISION:"} {
 		if !strings.Contains(p, s) {
 			t.Errorf("prompt lacks %q:\n%s", s, p)
 		}
+	}
+}
+
+func TestWithPort(t *testing.T) {
+	got := withPort([]string{"Read", "Bash(npm:*)", "Bash(git add:*)", "Bash(go:*)"}, 3101)
+	for _, want := range []string{"Bash(npm:*)", "Bash(PORT=3101 npm:*)", "Bash(PORT=3101 go:*)"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("missing %s in %v", want, got)
+		}
+	}
+	if slices.Contains(got, "Bash(PORT=3101 git add:*)") {
+		t.Error("only runtimes get the PORT form")
 	}
 }
