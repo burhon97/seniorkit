@@ -167,13 +167,17 @@ func Build(root string, opts Options) (*Plan, error) {
 		}
 		return out
 	}
-	business, plannedWork := regularFile(abs, render.BusinessPath), regularFile(abs, render.PlanPath)
+	docs := userDocs{
+		business: regularFile(abs, render.BusinessPath),
+		plan:     regularFile(abs, render.PlanPath),
+		deploy:   regularFile(abs, render.DeployPath),
+	}
 	if plan.Previous != nil {
 		plan.RulesAdded, plan.RulesRemoved = ruleDelta(m, plan.Previous, applied, det.Facets)
 	}
 
 	for _, t := range render.Targets {
-		fp, err := planMarkdown(abs, t, m.Select(applied, det.Facets, t.Name), data, workspaces(t.Name), business, plannedWork, st, opts)
+		fp, err := planMarkdown(abs, t, m.Select(applied, det.Facets, t.Name), data, workspaces(t.Name), docs, st, opts)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", t.File, err)
 		}
@@ -191,7 +195,7 @@ func Build(root string, opts Options) (*Plan, error) {
 		return nil, err
 	}
 	set := agentSet(assets, packs, det, skills)
-	set.Business = business
+	set.Business = docs.business
 	agents, err := render.Agents(set)
 	if err != nil {
 		return nil, err
@@ -449,7 +453,11 @@ func (fp *FilePlan) setStatus(existing, after []byte) {
 	}
 }
 
-func planMarkdown(root string, t render.Target, rules []*model.Rule, data model.Data, workspaces []render.Workspace, business, plannedWork bool,
+// userDocs records which user-owned documents exist; each one gets a managed
+// block in CLAUDE.md and AGENTS.md that points to it.
+type userDocs struct{ business, plan, deploy bool }
+
+func planMarkdown(root string, t render.Target, rules []*model.Rule, data model.Data, workspaces []render.Workspace, docs userDocs,
 	st *state.State, opts Options) (FilePlan, error) {
 	fp := newPlan(root, t.File)
 	existing, skip, err := readTarget(fp.abs)
@@ -461,14 +469,17 @@ func planMarkdown(root string, t render.Target, rules []*model.Rule, data model.
 	if err != nil {
 		return fp, err
 	}
-	// After the intro and communication: the product and its plan come before the stack.
+	// After the intro and communication: the product, its plan, and where it
+	// runs come before the stack.
 	at := 2
-	if business {
-		blocks = slices.Insert(blocks, at, render.BusinessBlock(t))
-		at++
-	}
-	if plannedWork {
-		blocks = slices.Insert(blocks, at, render.PlanBlock())
+	for _, b := range []struct {
+		ok    bool
+		block render.Block
+	}{{docs.business, render.BusinessBlock(t)}, {docs.plan, render.PlanBlock()}, {docs.deploy, render.DeployBlock()}} {
+		if b.ok {
+			blocks = slices.Insert(blocks, at, b.block)
+			at++
+		}
 	}
 	res, err := merge.Merge(existing, blocks, merge.Options{
 		Written: st.Files[t.File].Blocks,

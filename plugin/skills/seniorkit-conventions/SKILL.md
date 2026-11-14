@@ -26,6 +26,11 @@ SeniorKit generates parts of this project's AI configuration and refreshes them 
 - If a SeniorKit hook blocks an action, read its message: it names the file and the fix. Fix the cause (move a secret to an environment variable, make the tests pass). Do not work around the hook, and never use `--no-verify`.
 - A false positive in the secret scan is silenced with a `seniorkit:allow-secret` comment on that line, or an entry with a `reason` in `.seniorkit/secrets-allow.yaml`. Ask the user before adding either.
 
+## docs/deploy.md
+
+- `docs/deploy.md` records where the app runs: host, live URL, setting names (never values), the database provider, and how to redeploy and roll back. It belongs to the user; `/seniorkit:deploy` writes it with their agreement, and SeniorKit only links it.
+- Never deploy, change live settings, or migrate the live database without the user's clear yes. When the code needs a new setting, add its name to `docs/deploy.md` and `.env.example` in the same change.
+
 ## docs/business.md
 
 - `docs/business.md` holds the product's business logic: users and roles, core concepts, workflows, and business rules with stable ids (`BR-1`, `BR-2`, ...). It belongs to the user; SeniorKit never writes it, and only links it from CLAUDE.md and AGENTS.md.

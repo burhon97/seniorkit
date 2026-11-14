@@ -97,6 +97,21 @@ func PlanBlock() Block {
 		"- When every task of the phase is done, suggest `/seniorkit:plan` for the next phase.\n"}
 }
 
+// DeployPath is the user-owned record of where the app runs: the host, the
+// live URL, the names (never values) of its settings, and how to redeploy and
+// roll back. /seniorkit:deploy writes it with the user's agreement.
+const DeployPath = "docs/deploy.md"
+
+// DeployBlock is the managed block that points to DeployPath. Like the plan,
+// it is a pointer, not an import: it matters only when deploying.
+func DeployBlock() Block {
+	return Block{ID: "deploy", Body: "## Deploy\n\n" +
+		"The app runs where `" + DeployPath + "` says (host, live URL, setting names, redeploy and rollback). Read it before changing settings, the database, or anything that affects the live app.\n\n" +
+		"- Never deploy, change live settings, or run a migration on the live database without the user's clear yes.\n" +
+		"- Secret values live only in the host's settings and local env files, never in the repository or in `" + DeployPath + "`.\n" +
+		"- When the code needs a new setting, add its name to `" + DeployPath + "` and `.env.example` in the same change.\n"}
+}
+
 var sectionTitles = map[string]string{
 	"stack":        "Stack",
 	"commands":     "Commands",

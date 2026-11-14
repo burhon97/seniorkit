@@ -99,3 +99,33 @@ func TestPlanBlock(t *testing.T) {
 		t.Error("SeniorKit must never plan plan/README.md")
 	}
 }
+
+// docs/deploy.md is the user's file: when it exists, CLAUDE.md and AGENTS.md
+// point to it (without importing it), after the plan block.
+func TestDeployBlock(t *testing.T) {
+	dir := goProject(t)
+	if strings.Contains(planned(t, dir)["CLAUDE.md"], "## Deploy") {
+		t.Fatal("deploy block without docs/deploy.md")
+	}
+	for _, f := range []string{"plan/README.md", "docs/deploy.md"} {
+		if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(f)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, f), []byte("# x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := planned(t, dir)
+	for _, name := range []string{"CLAUDE.md", "AGENTS.md"} {
+		md := got[name]
+		if !strings.Contains(md, "## Deploy") || !strings.Contains(md, "without the user's clear yes") || strings.Contains(md, "@docs/deploy") {
+			t.Errorf("%s: missing deploy block, or it imports the file:\n%s", name, md)
+		}
+		if p, d, s := strings.Index(md, "id=plan"), strings.Index(md, "id=deploy"), strings.Index(md, "id=stack"); p >= d || d >= s {
+			t.Errorf("%s: want plan, deploy, stack in order", name)
+		}
+	}
+	if _, ok := got["docs/deploy.md"]; ok {
+		t.Error("SeniorKit must never plan docs/deploy.md")
+	}
+}
