@@ -93,6 +93,13 @@ In the `next-app-clean` copy after step 2:
 7. Change the code so it breaks a recorded rule, then `/seniorkit:business`. Expect: the drift is listed in both directions with proposed updates.
 8. Ask Claude to change a business rule (for example a limit). Expect: the code and `docs/business.md` change together, with the rule id kept.
 
+## 6b2. Business analysis
+
+1. In the board API from 6b (with `docs/business.md`), run `/seniorkit:analyse`. Expect: no file written; a two-line verdict; at most ten findings ranked critical, major, minor, each with business impact, evidence (`BR-n` or `file:line`), and a recommendation; a coverage table with one row per `BR-n`; at most five questions.
+2. Remove the owner check behind one rule from the code and run it again. Expect: that rule shows "not enforced" with the file.
+3. Run it in a project without `docs/business.md`. Expect: an offer to capture the business logic first.
+4. Pick "add the fixes to the plan". Expect: `/seniorkit:plan` starts with the findings as input.
+
 ## 6c. Plan
 
 1. In a new project with `docs/business.md` (from 2b), run `/seniorkit:plan`. Expect: an MVP draft (one phase in detail, later phases as one line), tasks `T-1`... with Why, Done when citing `BR-n`, Depends on, and Size; nothing saved yet.
