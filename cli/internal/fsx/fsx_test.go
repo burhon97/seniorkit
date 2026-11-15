@@ -3,6 +3,7 @@ package fsx
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -17,7 +18,7 @@ func TestWriteFileAtomicKeepsModeAndLeavesNoTemp(t *testing.T) {
 	}
 	got, _ := os.ReadFile(p)
 	info, _ := os.Stat(p)
-	if string(got) != "new" || info.Mode().Perm() != 0o640 {
+	if string(got) != "new" || (info.Mode().Perm() != 0o640 && runtime.GOOS != "windows") { // Windows has no Unix modes
 		t.Fatalf("content %q mode %v", got, info.Mode().Perm())
 	}
 	entries, _ := os.ReadDir(dir)
