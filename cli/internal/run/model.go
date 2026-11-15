@@ -83,9 +83,30 @@ type Routing struct {
 	TokenBudgetFactor float64 `json:"tokenBudgetFactor,omitempty"`
 	// Claude maps each tier to a Claude Code model alias or full model id.
 	Claude map[ModelTier]string `json:"claude,omitempty"`
-	// Codex maps each tier to a Codex reasoning effort and optional model.
-	Codex map[ModelTier]CodexModel `json:"codex,omitempty"`
+	// CodexCfg is how tiers become Codex models and reasoning efforts.
+	CodexCfg CodexConfig `json:"codex,omitzero"`
 }
+
+// CodexConfig sets Codex's models and efforts. Models are discovered from
+// the user's Codex; nothing here is required.
+type CodexConfig struct {
+	// Model is the preferred model; default: the one Codex marks default.
+	Model string `json:"model,omitempty"`
+	// Tiers pins a tier's model or effort.
+	Tiers map[ModelTier]CodexModel `json:"tiers,omitempty"`
+	// AutoModel runs light tasks on a smaller discovered model; default on.
+	AutoModel *bool `json:"autoModel,omitempty"`
+	// AutoEffort picks low, medium, or high reasoning per task; off uses
+	// each model's default. Default on.
+	AutoEffort *bool `json:"autoEffort,omitempty"`
+	// EffortUpgrade is "ask" (default): more reasoning on the same model
+	// needs the user's OK too; "auto": it does not. A different model
+	// always needs the user.
+	EffortUpgrade string `json:"effortUpgrade,omitempty"`
+}
+
+func (c CodexConfig) autoModel() bool  { return c.AutoModel == nil || *c.AutoModel }
+func (c CodexConfig) autoEffort() bool { return c.AutoEffort == nil || *c.AutoEffort }
 
 // Rule assigns a tier to tasks matching a regular expression.
 type Rule struct {
@@ -98,10 +119,6 @@ type Rule struct {
 const RoutingPath = ".seniorkit/models.json"
 
 var defaultClaudeModels = map[ModelTier]string{ModelLight: "haiku", ModelStandard: "sonnet", ModelDeep: "opus"}
-
-var defaultCodexModels = map[ModelTier]CodexModel{
-	ModelLight: {Effort: "low"}, ModelStandard: {Effort: "medium"}, ModelDeep: {Effort: "high"},
-}
 
 // LoadRouting reads the model settings; a missing file gives the defaults.
 func LoadRouting(root string) (Routing, error) {
@@ -158,6 +175,29 @@ func (r *Routing) normalize() error {
 	if r.TokenBudgetFactor == 0 {
 		r.TokenBudgetFactor = 3
 	}
+	switch r.CodexCfg.EffortUpgrade {
+	case "":
+		r.CodexCfg.EffortUpgrade = "ask"
+	case "ask", "auto":
+	default:
+		return fmt.Errorf("%s: codex.effortUpgrade %q: use ask or auto", RoutingPath, r.CodexCfg.EffortUpgrade)
+	}
+	for t, m := range r.CodexCfg.Tiers {
+		if _, ok := ParseModelTier(string(t)); !ok {
+			return fmt.Errorf("%s: codex.tiers %q: use light, standard, or deep", RoutingPath, t)
+		}
+		if m.Effort != "" && effortRank(m.Effort) < 0 {
+			return fmt.Errorf("%s: codex.tiers.%s.effort %q: use %s", RoutingPath, t, m.Effort, strings.Join(codexEfforts[1:], ", "))
+		}
+	}
+	if len(r.CodexCfg.Tiers) > 0 {
+		tiers := map[ModelTier]CodexModel{}
+		for t, m := range r.CodexCfg.Tiers {
+			n, _ := ParseModelTier(string(t))
+			tiers[n] = m
+		}
+		r.CodexCfg.Tiers = tiers
+	}
 	return nil
 }
 
@@ -172,28 +212,14 @@ func (r Routing) claudeModel(t ModelTier) string {
 	return defaultClaudeModels[t]
 }
 
-func (r Routing) codexModel(t ModelTier) CodexModel {
-	m := defaultCodexModels[t]
-	if c, ok := r.Codex[t]; ok {
-		if c.Effort != "" {
-			m.Effort = c.Effort
-		}
-		m.Model = c.Model
-	}
-	return m
-}
-
-// ModelName is how users know a tier in the agent that runs it.
+// ModelName is how users know a tier in the agent that runs it; for Codex,
+// without the models discovered from it.
 func (r Routing) ModelName(agent string, t ModelTier) string {
 	if t == "" {
 		return ""
 	}
 	if agent == "codex" {
-		c := r.codexModel(t)
-		if c.Model != "" {
-			return c.Model + " (" + c.Effort + " reasoning)"
-		}
-		return c.Effort + " reasoning"
+		return codexName(chooseCodex(t, r, nil))
 	}
 	m := r.claudeModel(t)
 	if _, alias := tierNames[m]; alias {
@@ -209,6 +235,11 @@ type Route struct {
 	Why    string    `json:"why"`
 	Source string    `json:"source"` // flag, plan, rule, auto, or default
 	Tokens int64     `json:"estimatedTokens"`
+	// ModelID and Effort are what the agent is started with; Note says why
+	// they differ from the settings (a model or effort not available).
+	ModelID string `json:"modelId,omitempty"`
+	Effort  string `json:"effort,omitempty"`
+	Note    string `json:"note,omitempty"`
 }
 
 var (
@@ -317,7 +348,12 @@ type Escalation struct {
 	To       ModelTier `json:"to"`
 	FromName string    `json:"fromName"`
 	ToName   string    `json:"toName"`
-	Reason   string    `json:"reason"`
+	// The concrete models and Codex reasoning efforts on each side.
+	FromModel  string `json:"fromModel,omitempty"`
+	ToModel    string `json:"toModel,omitempty"`
+	FromEffort string `json:"fromEffort,omitempty"`
+	ToEffort   string `json:"toEffort,omitempty"`
+	Reason     string `json:"reason"`
 	// ExtraTokens is about how many more tokens the stronger model takes to
 	// finish (the rest of the estimate), and ExtraUsage its share of the
 	// five-hour window.
@@ -357,15 +393,25 @@ var (
 	transientRe = regexp.MustCompile(`(?i)overloaded|\b(500|502|503|504|529)\b|internal server error|ECONNRESET|ETIMEDOUT|socket hang up|fetch failed|network (error|is unreachable)|connection (reset|refused|closed)|timed out`)
 	// The model itself cannot be used: try the next cheaper one.
 	modelGoneRe = regexp.MustCompile(`(?i)model\b.{0,60}\b(not found|not available|unavailable|does not exist|is not supported|invalid|no access|not allowed)|(unknown|invalid) model`)
+	// The session ran out of room: a smaller task helps, a stronger model not.
+	contextRe = regexp.MustCompile(`(?i)context[_ ](window|length)|maximum context|context_length_exceeded|prompt is too long|too many tokens`)
+	// Codex's sandbox or a permission said no; SeniorKit never loosens it.
+	sandboxRe = regexp.MustCompile(`(?i)sandbox|operation not permitted|permission denied|EACCES|EPERM|not allowed by (the )?(policy|approval)`)
 )
 
 // failureKind sorts a failed session so SeniorKit never escalates a model
-// for the wrong reason: "model" when the model is unavailable, "transient"
-// for a service or network error, else "task" (the work itself went wrong).
+// for the wrong reason: "model" when the model is unavailable, "context"
+// when the session ran out of context, "sandbox" for a sandbox or permission
+// refusal, "transient" for a service or network error, else "task" (the
+// work itself went wrong). None of them upgrades the model.
 func failureKind(text string) string {
 	switch {
 	case modelGoneRe.MatchString(text):
 		return "model"
+	case contextRe.MatchString(text):
+		return "context"
+	case sandboxRe.MatchString(text):
+		return "sandbox"
 	case transientRe.MatchString(text):
 		return "transient"
 	}

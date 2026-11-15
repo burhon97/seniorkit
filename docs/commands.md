@@ -232,14 +232,18 @@ Nothing is pushed.
 
 Each task runs on the cheapest model that can do it: Claude Code's Haiku for simple, bounded
 work (docs, copy, styling), Sonnet for ordinary features, fixes, and tests, and Opus for
-architecture, security, money, data migrations, and hard debugging (in Codex: low, medium, or
-high reasoning). The plan's Model line, rules in .seniorkit/models.json, and --model change the
-pick. Every subagent of a task runs on the task's model. An agent that finds its model is not
-enough asks for a stronger one and waits: it continues on the stronger model only after you
-approve with --approve-model, and never on silence. --reject-model keeps its model, --skip skips
-the task.
+architecture, security, money, data migrations, and hard debugging. In Codex, SeniorKit reads
+the models your account offers and the reasoning levels each supports from Codex's app server,
+runs light tasks on a smaller model when there is one, and picks low, medium, or high reasoning
+(always one the model supports). The plan's Model line, rules in .seniorkit/models.json, and
+--model change the pick. Every subagent of a task runs on the task's model; in Codex, the run
+also stops a task whose agent starts a stronger model by itself. An agent that finds its model
+is not enough asks for a stronger one and waits: it continues on the stronger model only after
+you approve with --approve-model, and never on silence. --reject-model keeps its model, --skip
+skips the task.
 
-Without --yes it only shows what it would start (one tiny AI call checks the usage).
+Without --yes it only shows what it would start (Claude Code: one tiny AI call checks the usage;
+Codex: its app server reports it without using tokens).
 
 Exit codes: 0 done, 1 error, 3 tasks would start (not confirmed).
 

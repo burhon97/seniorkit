@@ -63,14 +63,18 @@ Nothing is pushed.
 
 Each task runs on the cheapest model that can do it: Claude Code's Haiku for simple, bounded
 work (docs, copy, styling), Sonnet for ordinary features, fixes, and tests, and Opus for
-architecture, security, money, data migrations, and hard debugging (in Codex: low, medium, or
-high reasoning). The plan's Model line, rules in .seniorkit/models.json, and --model change the
-pick. Every subagent of a task runs on the task's model. An agent that finds its model is not
-enough asks for a stronger one and waits: it continues on the stronger model only after you
-approve with --approve-model, and never on silence. --reject-model keeps its model, --skip skips
-the task.
+architecture, security, money, data migrations, and hard debugging. In Codex, SeniorKit reads
+the models your account offers and the reasoning levels each supports from Codex's app server,
+runs light tasks on a smaller model when there is one, and picks low, medium, or high reasoning
+(always one the model supports). The plan's Model line, rules in .seniorkit/models.json, and
+--model change the pick. Every subagent of a task runs on the task's model; in Codex, the run
+also stops a task whose agent starts a stronger model by itself. An agent that finds its model
+is not enough asks for a stronger one and waits: it continues on the stronger model only after
+you approve with --approve-model, and never on silence. --reject-model keeps its model, --skip
+skips the task.
 
-Without --yes it only shows what it would start (one tiny AI call checks the usage).
+Without --yes it only shows what it would start (Claude Code: one tiny AI call checks the usage;
+Codex: its app server reports it without using tokens).
 
 Exit codes: 0 done, 1 error, 3 tasks would start (not confirmed).`,
 		Args: cobra.NoArgs,
@@ -295,9 +299,30 @@ func printRun(w io.Writer, rep *run.Report, asJSON bool, mode string) error {
 	}
 	fmt.Fprintln(w)
 	if u := rep.Usage; u.Known {
-		fmt.Fprintf(w, "Usage: %s of the five-hour window%s, %s of the week%s\n", pct(u.FiveHour), when(u.FiveHourResets), pct(u.SevenDay), when(u.SevenDayResets))
+		fmt.Fprintf(w, "Usage: %s of the five-hour window%s, %s of the week%s%s\n", pct(u.FiveHour), when(u.FiveHourResets), pct(u.SevenDay), when(u.SevenDayResets), sourceText[u.Source])
 	} else {
-		fmt.Fprintf(w, "Usage: not reported by %s; at most %d tasks run at once\n", agentLabel(rep.Agent), rep.Max)
+		fmt.Fprintf(w, "Usage: not available from %s (unknown, not estimated); at most 2 tasks run at once\n", agentLabel(rep.Agent))
+	}
+	if len(rep.Models) > 0 {
+		var names []string
+		for _, m := range rep.Models {
+			n := m.Model
+			if n == "" {
+				n = m.ID
+			}
+			var extra []string
+			if m.IsDefault {
+				extra = append(extra, "default")
+			}
+			if len(m.Efforts) > 0 {
+				extra = append(extra, strings.Join(m.Efforts, "/"))
+			}
+			if len(extra) > 0 {
+				n += " (" + strings.Join(extra, ", ") + ")"
+			}
+			names = append(names, n)
+		}
+		fmt.Fprintf(w, "Codex models: %s\n", strings.Join(names, ", "))
 	}
 	if mode != "status" {
 		printCapacity(w, rep)
@@ -334,8 +359,12 @@ func printRun(w io.Writer, rep *run.Report, asJSON bool, mode string) error {
 					src = "measured"
 				}
 				rt := rep.Routes[t.ID]
+				why := rt.Why
+				if rt.Note != "" {
+					why += "; " + rt.Note
+				}
 				fmt.Fprintf(w, "  %s %s: %s (%s), size %s, about %s tokens and %s of the five-hour window (%s)\n",
-					t.ID, t.Title, rt.Name, rt.Why, orDash(t.Size), humanCount(rt.Tokens), pct(c.FiveHour), src)
+					t.ID, t.Title, rt.Name, why, orDash(t.Size), humanCount(rt.Tokens), pct(c.FiveHour), src)
 			}
 		}
 		usageWait := false
@@ -368,6 +397,9 @@ func printRun(w io.Writer, rep *run.Report, asJSON bool, mode string) error {
 				fmt.Fprintf(w, " [%s tokens", humanCount(t.Tokens))
 				if t.Budget > 0 {
 					fmt.Fprintf(w, " of about %s", humanCount(t.Budget))
+				}
+				if t.TokenUse.Reasoning > 0 {
+					fmt.Fprintf(w, ", %s reasoning", humanCount(t.TokenUse.Reasoning))
 				}
 				if t.PeakRAM > 0 {
 					fmt.Fprintf(w, ", peak %s RAM", gb(t.PeakRAM))
@@ -418,6 +450,10 @@ func printCapacity(w io.Writer, rep *run.Report) {
 		return
 	}
 	fmt.Fprintf(w, "Agents at once: %d. %s, %s, at most %d with --max.\n", c.Effective, upper(ai), machine, rep.Max)
+}
+
+var sourceText = map[string]string{
+	"claude": " (reported by Claude Code)", "codex": " (reported by Codex)", "codex session log": " (from Codex's session log)",
 }
 
 var limitedText = map[string]string{

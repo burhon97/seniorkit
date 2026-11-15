@@ -27,6 +27,9 @@ st="$FAKE_STATE"
 util=$(cat "$st/util" 2>/dev/null || echo 0.10)
 emit() { printf '{"type":"rate_limit_event","rate_limit_info":{"status":"%s","unifiedWindows":{"five_hour":{"utilization":%s,"resetsAt":4102444800,"status":"%s"},"seven_day":{"utilization":0.10,"resetsAt":4102444800,"status":"allowed"}}}}\n' "$1" "$2" "$1"; }
 if [ "$prompt" = "Reply with OK." ]; then [ -z "$FAKE_NO_USAGE" ] && emit allowed "$util"; echo '{"type":"result","is_error":false,"result":"OK"}'; exit 0; fi
+# Never touch anything outside the test's own folder.
+root=$(cd "$(dirname "$st")" && pwd -P)
+case "$(pwd -P)" in "$root"/*) ;; *) echo "fake claude: refusing to run in $(pwd -P)" >&2; exit 3 ;; esac
 id=$(printf '%s' "$prompt" | grep -o 'T-[0-9]*' | head -1)
 [ -z "$id" ] && id=$(basename "$PWD")
 echo "{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"sess-$id\"}"

@@ -85,11 +85,13 @@ func TestLoadRouting(t *testing.T) {
 		t.Fatal(err)
 	}
 	for body, want := range map[string]string{
-		`{"escalation":"auto"}`:                    "never upgrades a model without you",
-		`{"max":"fable"}`:                          "use light, standard, or deep",
-		`{"rules":[{"match":"(","model":"opus"}]}`: "rule 1",
-		`{"rules":[{"match":"x"}]}`:                "needs a model",
-		`{`:                                        RoutingPath,
+		`{"escalation":"auto"}`:                          "never upgrades a model without you",
+		`{"max":"fable"}`:                                "use light, standard, or deep",
+		`{"rules":[{"match":"(","model":"opus"}]}`:       "rule 1",
+		`{"rules":[{"match":"x"}]}`:                      "needs a model",
+		`{"codex":{"effortUpgrade":"always"}}`:           "use ask or auto",
+		`{"codex":{"tiers":{"deep":{"effort":"huge"}}}}`: "codex.tiers.deep.effort",
+		`{`: RoutingPath,
 	} {
 		if err := os.WriteFile(filepath.Join(dir, RoutingPath), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
@@ -98,7 +100,7 @@ func TestLoadRouting(t *testing.T) {
 			t.Errorf("%s: %v, want %q", body, err, want)
 		}
 	}
-	body := `{"claude":{"deep":"claude-opus-5-5"},"codex":{"deep":{"model":"gpt-x","effort":"xhigh"}},"maxParallel":3}`
+	body := `{"claude":{"deep":"claude-opus-5-5"},"codex":{"tiers":{"opus":{"model":"gpt-x","effort":"xhigh"}}},"maxParallel":3}`
 	if err := os.WriteFile(filepath.Join(dir, RoutingPath), []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +109,7 @@ func TestLoadRouting(t *testing.T) {
 		t.Fatal(err)
 	}
 	if r.ModelName("claude", ModelDeep) != "claude-opus-5-5" || r.ModelName("claude", ModelLight) != "Haiku" ||
-		r.ModelName("codex", ModelDeep) != "gpt-x (xhigh reasoning)" || r.ModelName("codex", ModelStandard) != "medium reasoning" {
+		r.ModelName("codex", ModelDeep) != "gpt-x (xhigh reasoning)" || r.ModelName("codex", ModelStandard) != "your Codex model (medium reasoning)" {
 		t.Errorf("names: %q %q %q", r.ModelName("claude", ModelDeep), r.ModelName("codex", ModelDeep), r.ModelName("codex", ModelStandard))
 	}
 }
@@ -130,7 +132,7 @@ func TestModelArgs(t *testing.T) {
 		t.Error("no tier keeps the user's model")
 	}
 	got := strings.Join(Codex{}.args(SessionSpec{Prompt: "p", Resume: "th", Model: ModelDeep, Routing: cfg}), " ")
-	if !strings.Contains(got, `-c model_reasoning_effort="high" resume th p`) || strings.Contains(got, "--model") {
+	if !strings.Contains(got, `-c model_reasoning_effort="high" -c agents.default_subagent_reasoning_effort="high" resume th p`) || strings.Contains(got, "--model") {
 		t.Errorf("codex args %q", got)
 	}
 }
@@ -161,6 +163,8 @@ func TestFailureKind(t *testing.T) {
 		"Invalid model: claude-x":                         "model",
 		"the tests fail: expected 3 bookings, got 2":      "task",
 		"it saved work but did not tick the task, so ...": "task",
+		"error: context_length_exceeded":                  "context",
+		"sandbox: operation not permitted":                "sandbox",
 	} {
 		if got := failureKind(text); got != want {
 			t.Errorf("%q: %s, want %s", text, got, want)

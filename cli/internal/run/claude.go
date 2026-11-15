@@ -36,6 +36,28 @@ type Event struct {
 	CostUSD   float64
 	Tokens    int64  // an assistant message's input, output, and cache-write tokens
 	MsgID     string // the message id, to count each message once
+	Detail    TokenUse
+	// Violation names a model above the task's approved one that one of its
+	// agents ran; the run stops the task.
+	Violation                       string
+	ViolationModel, ViolationEffort string
+}
+
+// TokenUse splits a task's tokens as the agent reports them.
+type TokenUse struct {
+	Input       int64 `json:"input,omitempty"`
+	CachedInput int64 `json:"cachedInput,omitempty"`
+	CacheWrite  int64 `json:"cacheWrite,omitempty"`
+	Output      int64 `json:"output,omitempty"`
+	Reasoning   int64 `json:"reasoning,omitempty"` // part of output, where the agent reports it
+}
+
+func (t *TokenUse) add(o TokenUse) {
+	t.Input += o.Input
+	t.CachedInput += o.CachedInput
+	t.CacheWrite += o.CacheWrite
+	t.Output += o.Output
+	t.Reasoning += o.Reasoning
 }
 
 var limitTextRe = regexp.MustCompile(`(?i)(usage|rate|session|weekly)\s+limit|limit (reached|resets)|out of (usage|credits)`)
@@ -82,12 +104,13 @@ func parseEvent(line []byte, now time.Time) (Event, bool) {
 		}
 		u := raw.Message.Usage
 		ev.Tokens, ev.MsgID = u.Input+u.Output+u.CacheCreate, raw.Message.ID
+		ev.Detail = TokenUse{Input: u.Input, CacheWrite: u.CacheCreate, Output: u.Output}
 		return ev, ev.Tokens > 0
 	case "rate_limit_event":
 		if raw.Info == nil {
 			return Event{}, false
 		}
-		u := Usage{Known: true, At: now, Rejected: raw.Info.Status == "rejected"}
+		u := Usage{Known: true, At: now, Rejected: raw.Info.Status == "rejected", Source: "claude"}
 		if w, ok := raw.Info.Windows["five_hour"]; ok {
 			u.FiveHour, u.FiveHourResets = w.Utilization, fromUnix(w.ResetsAt)
 			u.Rejected = u.Rejected || w.Status == "rejected"
@@ -167,6 +190,9 @@ type SessionSpec struct {
 	// empty keeps the user's default model.
 	Model   ModelTier
 	Routing Routing
+	// Ceiling is the strongest tier the user approved for the task; an
+	// agent found above it stops the task.
+	Ceiling ModelTier
 }
 
 // Start launches a session. Its events arrive on Events, which closes when

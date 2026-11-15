@@ -21,6 +21,9 @@ type Usage struct {
 	SevenDayResets time.Time `json:"sevenDayResets,omitzero"`
 	Rejected       bool      `json:"rejected,omitempty"` // a limit is reached right now
 	At             time.Time `json:"at,omitzero"`
+	// Source is where the numbers came from: "claude" (its rate limit
+	// events), "codex" (its app server), or "codex session log".
+	Source string `json:"source,omitempty"`
 }
 
 // Tier is the user's Claude plan, used only to guess task costs before

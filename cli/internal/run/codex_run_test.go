@@ -14,23 +14,53 @@ import (
 // $CODEX_HOME/sessions, where Codex keeps it. Options come before `resume`.
 const fakeCodex = `#!/bin/sh
 st="$FAKE_STATE"
-resume=""; prompt=""; dirs=""
+util=$(cat "$st/util" 2>/dev/null || echo 0.10)
+# The app server: JSON-RPC over JSONL on stdin and stdout.
+if [ "$1" = app-server ]; then
+  [ -n "$FAKE_NO_APPSERVER" ] && exit 1
+  models=$FAKE_MODELS
+  [ -z "$models" ] && models='{"data":[{"id":"gpt-std","model":"gpt-std","displayName":"GPT Std","isDefault":true,"hidden":false,"defaultReasoningEffort":"medium","supportedReasoningEfforts":[{"reasoningEffort":"low","description":"fast"},{"reasoningEffort":"medium","description":"balanced"},{"reasoningEffort":"high","description":"deep"}]},{"id":"gpt-std-mini","model":"gpt-std-mini","displayName":"GPT Std Mini","isDefault":false,"hidden":false,"defaultReasoningEffort":"medium","supportedReasoningEfforts":[{"reasoningEffort":"low"},{"reasoningEffort":"medium"}]},{"id":"gpt-old","model":"gpt-old","hidden":true}],"nextCursor":null}'
+  while IFS= read -r line; do
+    id=$(printf '%s' "$line" | sed -n 's/^{"id":\([0-9]*\),.*/\1/p')
+    method=$(printf '%s' "$line" | sed -n 's/.*"method":"\([^"]*\)".*/\1/p')
+    [ -z "$id" ] && continue
+    echo "$method" >> "$st/appserver"
+    case "$method" in
+      initialize) r='{"userAgent":"fake"}' ;;
+      model/list) r=$models ;;
+      account/rateLimits/read)
+        if [ -n "$FAKE_NO_USAGE" ]; then printf '{"id":%s,"error":{"code":-32600,"message":"not signed in"}}\n' "$id"; continue; fi
+        pct=$(awk "BEGIN{print $util*100}")
+        r="{\"rateLimits\":{\"limitId\":\"codex\",\"primary\":{\"usedPercent\":$pct,\"windowDurationMins\":300,\"resetsAt\":4102444800},\"secondary\":{\"usedPercent\":10,\"windowDurationMins\":10080,\"resetsAt\":4102444800},\"planType\":\"plus\"}}" ;;
+      account/read) r='{"account":{"type":"chatgpt","planType":"plus"},"requiresOpenaiAuth":true}' ;;
+      *) r='{}' ;;
+    esac
+    printf '{"method":"note","params":{}}\n{"id":%s,"result":%s}\n' "$id" "$r"
+  done
+  exit 0
+fi
+resume=""; prompt=""; dirs=""; model=""; effort=""; sub=""
 while [ $# -gt 0 ]; do
   case "$1" in
     exec|--json|--skip-git-repo-check) ;;
-    --sandbox|-c) shift ;;
+    --sandbox) shift ;;
+    --model) shift; model="$1" ;;
+    -c) shift
+      case "$1" in
+        model_reasoning_effort=*) effort=$(printf '%s' "${1#*=}" | tr -d '"') ;;
+        agents.default_subagent_model=*) sub=$(printf '%s' "${1#*=}" | tr -d '"') ;;
+      esac ;;
     --add-dir) shift; dirs="$dirs $1" ;;
     resume) shift; resume="$1" ;;
     *) prompt="$1" ;;
   esac
   shift
 done
-util=$(cat "$st/util" 2>/dev/null || echo 0.10)
 log() {
   d="$CODEX_HOME/sessions/2026/11/15"; mkdir -p "$d"
   pct=$(awk "BEGIN{print $2*100}")
   reached=null; [ "$3" = limit ] && reached='"rate_limit_reached"'
-  printf '{"timestamp":"2026-11-15T10:00:00.000Z","type":"event_msg","payload":{"type":"token_count","info":null,"rate_limits":{"limit_id":"codex","primary":{"used_percent":%s,"window_minutes":300,"resets_at":4102444800},"secondary":{"used_percent":10,"window_minutes":10080,"resets_at":4102444800},"rate_limit_reached_type":%s}}}\n' "$pct" "$reached" >> "$d/rollout-2026-11-15T10-00-00-$1.jsonl"
+  printf '{"timestamp":"%s","type":"event_msg","payload":{"type":"token_count","info":null,"rate_limits":{"limit_id":"codex","primary":{"used_percent":%s,"window_minutes":300,"resets_at":4102444800},"secondary":{"used_percent":10,"window_minutes":10080,"resets_at":4102444800},"rate_limit_reached_type":%s}}}\n' "$(date -u +%Y-%m-%dT%H:%M:%S.999Z)" "$pct" "$reached" >> "$d/rollout-2026-11-15T10-00-00-$1.jsonl"
 }
 if [ "$prompt" = "Reply with OK." ]; then
   echo '{"type":"thread.started","thread_id":"probe"}'
@@ -38,12 +68,25 @@ if [ "$prompt" = "Reply with OK." ]; then
   echo '{"type":"turn.completed","usage":{"input_tokens":10,"cached_input_tokens":0,"output_tokens":2}}'
   exit 0
 fi
+# Never touch anything outside the test's own folder.
+root=$(cd "$(dirname "$st")" && pwd -P)
+case "$(pwd -P)" in "$root"/*) ;; *) echo "fake codex: refusing to run in $(pwd -P)" >&2; exit 3 ;; esac
 id=$(printf '%s' "$prompt" | grep -o 'T-[0-9]*' | head -1)
 [ -n "$resume" ] && id=${resume#th-}
 thread="th-$id"
 echo "{\"type\":\"thread.started\",\"thread_id\":\"$thread\"}"
-echo "$id port=$PORT resume=$resume dirs=$dirs skill=$(printf '%s' "$prompt" | grep -c 'seniorkit-build')" >> "$st/calls"
+echo "$id port=$PORT resume=$resume dirs=$dirs skill=$(printf '%s' "$prompt" | grep -c 'seniorkit-build') model=$model effort=$effort sub=$sub" >> "$st/calls"
 mode=$(eval echo "\${FAKE_$(echo "$id" | tr - _):-ok}")
+if [ "$mode" = rogue ] && [ -z "$resume" ]; then
+  # A spawned agent picks a bigger model by itself; its own session log says so.
+  d="$CODEX_HOME/sessions/$(date +%Y/%m/%d)"; mkdir -p "$d"
+  printf '{"timestamp":"x","type":"session_meta","payload":{"id":"sub-%s","cwd":"%s"}}\n{"timestamp":"x","type":"turn_context","payload":{"cwd":"%s","model":"gpt-std","effort":"high"}}\n' "$id" "$PWD" "$PWD" > "$d/rollout-sub-$id.jsonl"
+fi
+if [ "$mode" = needsmodel ] && ! printf '%s' "$prompt" | grep -q "approved\|declined"; then
+  printf '%s\n' '{"type":"item.completed","item":{"id":"i1","type":"agent_message","text":"NEEDS-MODEL: deep: the sync design needs more reasoning"}}'
+  echo '{"type":"turn.completed","usage":{"input_tokens":100,"cached_input_tokens":0,"output_tokens":50,"reasoning_output_tokens":20}}'
+  exit 0
+fi
 if [ "$mode" = decide ] && ! printf '%s' "$prompt" | grep -q "The user decided"; then
   printf '%s\n' '{"type":"item.completed","item":{"id":"i1","type":"agent_message","text":"Half done.\nNEEDS-DECISION: Stripe or cash? I recommend cash."}}'
   echo '{"type":"turn.completed","usage":{"input_tokens":100,"cached_input_tokens":0,"output_tokens":50}}'
@@ -64,7 +107,7 @@ new=$(awk "BEGIN{print $util+0.1}"); echo "$new" > "$st/util"
 log "$thread" "$new"
 echo '{"type":"item.started","item":{"id":"c1","type":"command_execution","command":"npm test","status":"in_progress"}}'
 echo "{\"type\":\"item.completed\",\"item\":{\"id\":\"m1\",\"type\":\"agent_message\",\"text\":\"$id built.\"}}"
-echo '{"type":"turn.completed","usage":{"input_tokens":1200,"cached_input_tokens":200,"output_tokens":300}}'
+echo '{"type":"turn.completed","usage":{"input_tokens":1200,"cached_input_tokens":200,"output_tokens":300,"reasoning_output_tokens":120}}'
 `
 
 func newCodexFixture(t *testing.T, plan string) *fixture {
@@ -118,7 +161,7 @@ func TestCodexRunParallelAndMerge(t *testing.T) {
 			t.Errorf("%s tokens %d, want 1300", task.ID, task.Tokens)
 		}
 	}
-	if h := LoadHistory(filepath.Join(f.opts.ConfigDir, "run-history.json")); !h.EstimateModel("codex", TierUnknown, "S", ModelLight).Measured {
+	if h := LoadHistory(filepath.Join(f.opts.ConfigDir, "run-history.json")); !h.EstimateModel("codex", TierCodexPlus, "S", ModelLight).Measured {
 		t.Errorf("no cost learned: %+v", h)
 	}
 }
