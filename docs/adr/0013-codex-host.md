@@ -35,8 +35,36 @@ settings, run once the user trusts them), and user skills in `~/.agents/skills` 
 ## Consequences
 
 - Codex agents cannot be limited to some tools; reviewers are told not to edit files instead.
-- `seniorkit run` still drives Claude Code only and refuses a Codex-only project with a clear
-  message. Codex runs need `codex exec --json`, sandbox settings for worktrees and the network,
-  and usage read from Codex's session logs; that is the next step.
+- `seniorkit run` drives either tool through one `Agent` interface (see "Parallel runs in
+  Codex" below); task selection, machine limits, merging, and checkpoints are shared.
 - Command wording is converted mechanically; a command that relies on a Claude Code-only tool
   needs a sentence in the Codex note rather than a fork of the command.
+
+## Parallel runs in Codex
+
+- **Sessions.** `codex exec --json --sandbox workspace-write` with approvals off, the network
+  on (package installs), and `--add-dir` for the repository's git folder (a worktree commits
+  there) and the package and build caches. Options go before `resume <thread id>`, so a resumed
+  session keeps them. The prompt is `$seniorkit-build T-n`, the skill `seniorkit setup`
+  installs; a run refuses to start without it.
+- **Events.** `thread.started` gives the id to resume, `item.completed` agent messages the
+  result (and a `NEEDS-DECISION:` line), `turn.completed` the tokens (uncached input plus
+  output), `turn.failed`/`error` a failure, a usage limit when its message says so.
+- **Usage.** Codex does not put rate limits in exec's output. They are read from the session's
+  log, `$CODEX_HOME/sessions/**/rollout-*-<thread>.jsonl`: the last `rate_limits` object
+  (`used_percent` 0-100, `window_minutes`, `resets_at`), found wherever it is nested because the
+  line layout has changed between versions. Windows are told apart by length, not by
+  primary/secondary. The probe is one read-only "Reply with OK." session. While a task runs its
+  log is read every 30 seconds.
+- **Plan.** `chatgpt_plan_type` from the claims of the id token in `$CODEX_HOME/auth.json` (not
+  verified, never sent) maps to codex-plus, codex-pro, codex-business, or codex-enterprise, with
+  their own cost history; `--plan` sets it when unknown.
+- **Secrets.** Codex skips project hooks the user has not trusted, so every finished task, from
+  either tool, is scanned for secrets and local env files before it lands; a hit keeps it on its
+  branch.
+- **Sandbox of the caller.** Started from Codex, `seniorkit run` itself needs to run outside
+  Codex's sandbox (it starts Codex sessions and keeps worktrees in the user cache); the
+  `$seniorkit-run` skill asks the user to approve that, or gives them the terminal command.
+- The event and log formats come from the Codex source (exec_events.rs, protocol.rs), not from a
+  live session yet; the parser ignores unknown lines, and an unreported usage falls back to at
+  most two tasks at once.

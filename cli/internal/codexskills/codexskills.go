@@ -121,9 +121,20 @@ func command(cmd, md string) (Skill, error) {
 	if hint := field(front, "argument-hint"); hint != "" {
 		fmt.Fprintf(&b, "Run as `$%s %s`.\n\n", name, strings.Trim(hint, `"`))
 	}
-	b.WriteString(codexNote + "\n")
+	b.WriteString(codexNote)
+	if extra := extraNotes[cmd]; extra != "" {
+		b.WriteString(extra)
+	}
+	b.WriteString("\n")
 	b.WriteString(strings.TrimLeft(codexWords(body), "\n"))
 	return Skill{Name: name, Path: name + "/SKILL.md", Content: []byte(b.String())}, nil
+}
+
+// extraNotes add what one command needs in Codex.
+var extraNotes = map[string]string{
+	"run": "> - **Starting the run** (`seniorkit run --yes`): it starts Codex sessions of its own and keeps the worktrees outside the project, so it must run outside Codex's sandbox. " +
+		"Ask the user to approve running that one command without the sandbox; if they prefer, give them the exact command to run in a terminal instead. " +
+		"The preview (`seniorkit run --json`) makes one small Codex call too, so it needs the same approval.\n",
 }
 
 func conventions(md string) (Skill, error) {
