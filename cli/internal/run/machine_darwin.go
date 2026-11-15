@@ -61,3 +61,16 @@ func sampleOS(ctx context.Context, m *Machine) {
 		m.CPUBusy = busy
 	}
 }
+
+// psTotalCPU is the CPU all processes use, in cores (macOS has no /proc/stat).
+func psTotalCPU(ctx context.Context) (float64, bool) {
+	rows, ok := psRows(ctx)
+	if !ok {
+		return 0, false
+	}
+	var pct float64
+	for _, r := range rows {
+		pct += r[2]
+	}
+	return pct / 100, true
+}

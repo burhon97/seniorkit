@@ -51,18 +51,6 @@ func psRows(ctx context.Context) ([][3]float64, bool) {
 	return rows, len(rows) > 0
 }
 
-func psTotalCPU(ctx context.Context) (float64, bool) {
-	rows, ok := psRows(ctx)
-	if !ok {
-		return 0, false
-	}
-	var pct float64
-	for _, r := range rows {
-		pct += r[2]
-	}
-	return pct / 100, true
-}
-
 // groupUsage sums memory and CPU per process group: each agent runs in its
 // own group, with every process it started.
 func groupUsage(ctx context.Context, pgids []int) map[int]ProcUsage {
