@@ -370,7 +370,7 @@ func printRun(w io.Writer, rep *run.Report, asJSON bool, mode string) error {
 		usageWait := false
 		for _, t := range rep.Ready {
 			if reason, ok := rep.Selection.Waiting[t.ID]; ok {
-				fmt.Fprintf(w, "  waits: %s %s (about %s of the five-hour window): %s\n", t.ID, t.Title, pct(rep.Estimates[t.ID].FiveHour), reason)
+				fmt.Fprintf(w, "  waits: %s %s (%s, about %s of the five-hour window): %s\n", t.ID, t.Title, rep.Routes[t.ID].Name, pct(rep.Estimates[t.ID].FiveHour), reason)
 				usageWait = usageWait || strings.Contains(reason, "usage")
 			}
 		}
