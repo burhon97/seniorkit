@@ -13,7 +13,16 @@ func TestSampleMachine(t *testing.T) {
 	if m.Cores <= 0 {
 		t.Fatal("no cores")
 	}
-	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
+	switch runtime.GOOS {
+	case "windows":
+		// Windows reports memory, CPU in use, and disk, but no load average
+		// or memory pressure (that comes from the free share).
+		if m.TotalRAM == 0 || m.AvailRAM == 0 || m.AvailRAM > m.TotalRAM || m.CPUBusy < 0 || m.FreeDisk == 0 || m.Pressure == PressureUnknown {
+			t.Errorf("unread values: %+v", m)
+		}
+		return
+	case "darwin", "linux":
+	default:
 		return
 	}
 	if m.TotalRAM == 0 || m.AvailRAM == 0 || m.AvailRAM > m.TotalRAM {

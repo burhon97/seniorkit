@@ -37,7 +37,8 @@ must not lose its work.
 - **The computer is the second limit.** Before starting and every 15 seconds, the run reads free
   memory and memory pressure (vm_stat and the kernel pressure level on macOS, `/proc/meminfo` and
   PSI on Linux, CIM on Windows), CPU cores, load, and busy CPU, free disk where worktrees go, and
-  each agent's process group (`ps`; not on Windows). The machine capacity keeps a quarter of the CPU,
+  each agent's processes (its process group via `ps` on macOS and Linux, its job object on
+  Windows). The machine capacity keeps a quarter of the CPU,
   the larger of 2 GiB and 15% of RAM, and 5 GiB of disk free (all configurable), and divides the
   rest by one agent's footprint: a guess of 1.5 GiB and one core until measured, then a running
   average of the agents' peak memory and CPU, plus the measured size of the checkout per worktree.

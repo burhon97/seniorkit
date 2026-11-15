@@ -17,5 +17,9 @@ func setProcessGroup(cmd *exec.Cmd) {
 	cmd.WaitDelay = 30 * time.Second
 }
 
+// trackGroup and untrackGroup are not needed: the process group does it.
+func trackGroup(*exec.Cmd)   {}
+func untrackGroup(*exec.Cmd) {}
+
 // alive reports whether a process exists.
 func alive(pid int) bool { return pid > 0 && syscall.Kill(pid, 0) == nil }

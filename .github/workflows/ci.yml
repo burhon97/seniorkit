@@ -73,6 +73,30 @@ jobs:
       - name: build
         run: CGO_ENABLED=0 go build ./...
 
+  # The CLI runs on users' laptops: test it on Windows and macOS too, where
+  # memory, CPU, and process handling use each system's own code.
+  cli-os:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: cli/go.mod
+          cache-dependency-path: cli/go.sum
+      - name: test
+        run: go test -count=1 ./...
+      - name: build
+        run: go build ./...
+
   backend-api:
     needs: changes
     if: needs.changes.outputs.go == 'true'
@@ -194,11 +218,11 @@ jobs:
   # ran succeeded and path-skipped jobs are treated as success.
   ci-ok:
     if: always()
-    needs: [changes, go, backend-api, frontend, verify-mvp, e2e]
+    needs: [changes, go, cli-os, backend-api, frontend, verify-mvp, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: verify
         run: |
-          for r in "${{ needs.changes.result }}" "${{ needs.go.result }}" "${{ needs.backend-api.result }}" "${{ needs.frontend.result }}" "${{ needs.verify-mvp.result }}" "${{ needs.e2e.result }}"; do
+          for r in "${{ needs.changes.result }}" "${{ needs.go.result }}" "${{ needs.cli-os.result }}" "${{ needs.backend-api.result }}" "${{ needs.frontend.result }}" "${{ needs.verify-mvp.result }}" "${{ needs.e2e.result }}"; do
             case "$r" in success|skipped) ;; *) echo "job result: $r"; exit 1 ;; esac
           done
