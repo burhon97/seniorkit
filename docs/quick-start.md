@@ -11,28 +11,41 @@ go install github.com/burhon97/senior-kit/cli/cmd/seniorkit@latest
 seniorkit version
 ```
 
-## 2. Add the Claude Code plugin (optional)
+## 2. Add SeniorKit to your AI tool
 
-In Claude Code, run:
-
-```text
-/plugin marketplace add burhon97/senior-kit
-/plugin install seniorkit@seniorkit
+```sh
+seniorkit setup
 ```
 
-The plugin adds `/seniorkit:init`, `/seniorkit:update`, `/seniorkit:audit`, and `/seniorkit:doctor`. Each one shows you the planned changes and asks before writing anything.
+It sets up the tools installed on your computer:
+
+- **Codex:** installs SeniorKit's commands as skills in `~/.agents/skills`. In Codex, type `$seniorkit-init`, `$seniorkit-plan`, `$seniorkit-build`, and so on.
+- **Claude Code:** prints the two commands that add the plugin. Type them in Claude Code:
+
+  ```text
+  /plugin marketplace add burhon97/senior-kit
+  /plugin install seniorkit@seniorkit
+  ```
+
+  Then use `/seniorkit:init`, `/seniorkit:plan`, `/seniorkit:build`, and so on.
+
+Each command shows you the planned changes and asks before writing anything.
 
 ## 3. Generate your AI setup
 
-From your project root:
+In your AI tool, run `/seniorkit:init` (Claude Code) or `$seniorkit-init` (Codex). Or, from your project root in a terminal:
 
 ```sh
 seniorkit init
 ```
 
-SeniorKit detects your stack (TypeScript with React, Next.js, or Node; Go; or Python with Django, FastAPI, or Flask, managed by uv, Poetry, or pip), shows a diff of `CLAUDE.md`, `AGENTS.md`, and `.claude/`, and writes only what you approve. Your own text outside the SeniorKit blocks is never changed. Run `seniorkit update` after your stack changes.
+SeniorKit detects your stack (TypeScript with React, Next.js, or Node; Go; or Python with Django, FastAPI, or Flask, managed by uv, Poetry, or pip), shows a diff of every file, and writes only what you approve. Your own text outside the SeniorKit blocks is never changed. Run `seniorkit update` after your stack changes.
 
-In a monorepo, run it once at the repository root. Packages declared in `go.work`, package.json `workspaces`, `pnpm-workspace.yaml`, or uv's `[tool.uv.workspace]` are detected one by one, and `CLAUDE.md` lists each package's commands.
+**Claude Code or Codex: SeniorKit works it out.** Started from Claude Code, it writes `CLAUDE.md`, `AGENTS.md`, and `.claude/` (agents, skills, hooks). Started from Codex, it writes `AGENTS.md`, `.codex/agents/` and `.codex/hooks.json`, and `.agents/skills/`. A project set up for one tool keeps it when the other runs init, so a team can use both. From a plain terminal it uses the tools the project already has, else the ones installed. `--agent claude|codex|both` chooses yourself.
+
+In Codex, the hooks that block secrets and failing checks run once you trust them: type `/hooks` in Codex and approve SeniorKit's.
+
+In a monorepo, run it once at the repository root. Packages declared in `go.work`, package.json `workspaces`, `pnpm-workspace.yaml`, or uv's `[tool.uv.workspace]` are detected one by one, and the rules file lists each package's commands.
 
 ## 4. Audit your project
 

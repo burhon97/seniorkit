@@ -38,6 +38,9 @@ func TestMain(m *testing.M) {
 	if err := build.Run(); err != nil {
 		panic(err)
 	}
+	// The tests run inside whatever tool the developer uses: fix the host.
+	// TestCodex sets it per command.
+	_ = os.Setenv("SENIORKIT_AGENT", "claude")
 	code := m.Run()
 	_ = os.RemoveAll(dir)
 	os.Exit(code)

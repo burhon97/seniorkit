@@ -31,6 +31,9 @@ type State struct {
 	// checks in its directory.
 	Workspaces []detect.Workspace  `json:"workspaces,omitempty"`
 	Files      map[string]FileInfo `json:"files"`
+	// Hosts are the AI coding tools the project is set up for: claude,
+	// codex. Missing in older files, which were set up for Claude Code.
+	Hosts []string `json:"hosts,omitempty"`
 	// ProjectID identifies the project in uploaded reports. It is generated
 	// on the first `audit --upload`, so every clone uploads to one history.
 	ProjectID string `json:"projectId,omitempty"`

@@ -28,7 +28,7 @@ func TestAgentsPerSideWithRoleSkills(t *testing.T) {
 		},
 		Skills: skills,
 	}
-	files, err := Agents(set)
+	files, err := Agents(set, Claude)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestAgentsPerSideWithRoleSkills(t *testing.T) {
 
 func TestAgentsWithoutSides(t *testing.T) {
 	skills := []model.Skill{{ID: "go-testing", Role: pack.RoleBackend, Agents: []string{pack.AgentDev, pack.AgentTest}, Body: "---\nname: go-testing\ndescription: x\n---\n"}}
-	files, err := Agents(AgentSet{Whole: Side{Stack: "Go"}, Skills: skills})
+	files, err := Agents(AgentSet{Whole: Side{Stack: "Go"}, Skills: skills}, Claude)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestAgentsWithoutSides(t *testing.T) {
 }
 
 func TestSkillsPaths(t *testing.T) {
-	got := Skills([]model.Skill{{ID: "go-http-endpoint", Body: "x"}})
+	got := Skills([]model.Skill{{ID: "go-http-endpoint", Body: "x"}}, Claude)
 	if len(got) != 1 || got[0].Path != ".claude/skills/go-http-endpoint/SKILL.md" || string(got[0].Content) != "x" {
 		t.Fatalf("got %+v", got)
 	}

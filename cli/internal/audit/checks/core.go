@@ -47,10 +47,42 @@ func lineCount(in *audit.Input, f string) int {
 	return strings.Count(string(data), "\n")
 }
 
-// settingsHooks returns the hook commands in .claude/settings.json, and
-// whether the file exists.
+// hookFiles hold the agent hooks: Claude Code's settings and Codex's hooks
+// file share one layout.
+var hookFiles = []string{".claude/settings.json", ".codex/hooks.json"}
+
+// usesCodex reports a project set up for Codex rather than (or as well as)
+// Claude Code.
+func usesCodex(in *audit.Input) bool {
+	return in.Index.Has(".codex/hooks.json") || len(in.Index.Glob(".codex/agents/*.toml")) > 0
+}
+
+// rulesFiles are the rules files the agents of this project load.
+func rulesFiles(in *audit.Input) []string {
+	var out []string
+	for _, f := range []string{"CLAUDE.md", "AGENTS.md"} {
+		if in.Index.Has(f) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// settingsHooks returns the hook commands in the agent hook files, and
+// whether any exists.
 func settingsHooks(in *audit.Input) ([]string, bool) {
-	data, err := in.Index.Read(".claude/settings.json", 0)
+	var cmds []string
+	found := false
+	for _, f := range hookFiles {
+		c, ok := hookCommands(in, f)
+		cmds = append(cmds, c...)
+		found = found || ok
+	}
+	return cmds, found
+}
+
+func hookCommands(in *audit.Input, file string) ([]string, bool) {
+	data, err := in.Index.Read(file, 0)
 	if err != nil {
 		return nil, false
 	}
@@ -128,26 +160,29 @@ func aiSetup() []*audit.Check {
 	return []*audit.Check{
 		cursorrules,
 		once(&audit.Check{Meta: meta("ai.missing-claude-md", audit.High, "No CLAUDE.md: Claude Code has no project rules",
-			"Run `seniorkit init` to generate a stack-specific CLAUDE.md."), Applies: anyPack},
+			"Run `seniorkit init` to generate a stack-specific CLAUDE.md. A project set up for Codex only needs AGENTS.md."),
+			Applies: func(in *audit.Input) bool { return anyPack(in) && !usesCodex(in) }},
 			func(in *audit.Input) bool { return !in.Index.Has("CLAUDE.md") }),
 		once(&audit.Check{Meta: meta("ai.missing-agents-md", audit.Low, "No AGENTS.md: Codex and other agents have no project rules",
 			"Run `seniorkit init` to generate AGENTS.md from the same rules."), Applies: anyPack},
 			func(in *audit.Input) bool { return !in.Index.Has("AGENTS.md") }),
 		bloated,
-		once(&audit.Check{Meta: meta("ai.no-hooks", audit.High, "No Claude Code hooks enforce the rules",
+		once(&audit.Check{Meta: meta("ai.no-hooks", audit.High, "No Claude Code or Codex hooks enforce the rules",
 			"Run `seniorkit init` to add hooks that block secrets and failing checks before a commit."), Applies: anyPack},
 			func(in *audit.Input) bool { cmds, _ := settingsHooks(in); return len(cmds) == 0 }),
-		once(&audit.Check{Meta: meta("ai.no-secret-hook", audit.Medium, "Claude Code hooks do not scan for secrets",
+		once(&audit.Check{Meta: meta("ai.no-secret-hook", audit.Medium, "The agent hooks do not scan for secrets",
 			"Add the `seniorkit hook secret-scan` PreToolUse hook (run `seniorkit update`), or another secret scanner."),
 			Applies: func(in *audit.Input) bool { cmds, _ := settingsHooks(in); return anyPack(in) && len(cmds) > 0 }},
 			func(in *audit.Input) bool {
 				cmds, _ := settingsHooks(in)
 				return !slices.ContainsFunc(cmds, secretHookRe.MatchString)
 			}),
-		once(&audit.Check{Meta: meta("ai.no-test-command", audit.Low, "CLAUDE.md does not say how to run the tests",
+		once(&audit.Check{Meta: meta("ai.no-test-command", audit.Low, "The rules file does not say how to run the tests",
 			"Add a test runner and a `test` script, then run `seniorkit update` to document the command (or document it yourself, e.g. `pnpm test`), so the agent can verify its changes."),
-			Applies: func(in *audit.Input) bool { return anyPack(in) && in.Index.Has("CLAUDE.md") }},
-			func(in *audit.Input) bool { return !audit.Contains(in.Index, "CLAUDE.md", testCommandRe) }),
+			Applies: func(in *audit.Input) bool { return anyPack(in) && len(rulesFiles(in)) > 0 }},
+			func(in *audit.Input) bool {
+				return !slices.ContainsFunc(rulesFiles(in), func(f string) bool { return audit.Contains(in.Index, f, testCommandRe) })
+			}),
 		stale,
 	}
 }
