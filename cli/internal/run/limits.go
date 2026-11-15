@@ -40,12 +40,15 @@ const (
 )
 
 // Tiers lists the accepted --plan values.
-var Tiers = []Tier{TierPro, TierMax5, TierMax20, TierTeam, TierTeamPremium, TierEnterprise, TierAPI}
+var Tiers = []Tier{TierPro, TierMax5, TierMax20, TierTeam, TierTeamPremium, TierEnterprise, TierAPI,
+	TierCodexPlus, TierCodexPro, TierCodexBusiness, TierCodexEnterprise}
 
 // windowScale is how many Pro-sized five-hour windows each plan holds,
 // a rough prior that measured costs replace after the first task.
 var windowScale = map[Tier]float64{
 	TierPro: 1, TierTeam: 1.25, TierEnterprise: 1.25, TierMax5: 5, TierTeamPremium: 6.25, TierMax20: 20, TierUnknown: 1,
+	// Codex: Plus about a Claude Pro window, Pro about six Plus windows.
+	TierCodexPlus: 1, TierCodexBusiness: 1, TierCodexEnterprise: 1, TierCodexPro: 6,
 }
 
 // proCost is the guessed share of a Pro five-hour window one task uses,
@@ -98,8 +101,10 @@ type Cost struct {
 // History keeps the measured cost of past tasks per plan and size, so the
 // estimates follow this user's real projects and limits.
 type History struct {
-	Tier  Tier              `json:"tier,omitempty"`  // the plan the user named, when detection failed
-	Costs map[string][]Cost `json:"costs,omitempty"` // key: tier/size
+	Tier Tier `json:"tier,omitempty"` // the Claude plan the user named, when detection failed
+	// CodexTier is the Codex plan the user named.
+	CodexTier Tier              `json:"codexTier,omitempty"`
+	Costs     map[string][]Cost `json:"costs,omitempty"` // key: tier/size
 	// Overhead is what one agent took on this computer, learned from runs.
 	Overhead Overhead `json:"overhead,omitzero"`
 }

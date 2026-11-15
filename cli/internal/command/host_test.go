@@ -169,3 +169,37 @@ func TestSetupInstallsCodexSkills(t *testing.T) {
 		t.Errorf("second run:\n%s", out)
 	}
 }
+
+func TestChooseRunAgent(t *testing.T) {
+	dir := goProject(t)
+	pick := func(flag string) string {
+		t.Helper()
+		a, err := chooseRunAgent(dir, flag)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a.Name()
+	}
+	if got := pick(""); got != host.Claude {
+		t.Errorf("no state: %s", got)
+	}
+	withHost(t, host.Codex)
+	runInit(t, dir)
+	if got := pick(""); got != host.Codex {
+		t.Errorf("Codex project: %s", got)
+	}
+	runInit(t, dir, "--agent", "both")
+	if got := pick(""); got != host.Codex {
+		t.Errorf("both, in Codex: %s", got)
+	}
+	withHost(t, "")
+	if got := pick(""); got != host.Claude {
+		t.Errorf("both, from a terminal: %s", got)
+	}
+	if got := pick("codex"); got != host.Codex {
+		t.Errorf("--agent codex: %s", got)
+	}
+	if _, err := chooseRunAgent(dir, "both"); err == nil {
+		t.Error("--agent both must be refused for a run")
+	}
+}
