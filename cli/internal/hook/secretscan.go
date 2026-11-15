@@ -190,3 +190,50 @@ func secretMessage(what string, fs []secrets.Finding) string {
 	fmt.Fprintf(&b, "If it is not a secret, add `%s` to that line or an entry with a reason to %s.", secrets.InlineAllow, secrets.AllowFile)
 	return b.String()
 }
+
+// ScanRange scans what the commits from..to add: local env files and
+// likely secrets on added lines. `seniorkit run` checks each task before it
+// lands, because an unattended session may run without the agent's hooks
+// (Codex skips project hooks the user has not trusted yet).
+func ScanRange(ctx context.Context, root, from, to string) Result {
+	var res Result
+	sc, err := secrets.Load(root)
+	if err != nil {
+		res.warn("secret scan skipped: %v", err)
+		return res
+	}
+	names, err := git(ctx, root, "-c", "core.quotePath=false", "diff", "--name-only", "--diff-filter=AM", "-z", from, to)
+	if err != nil {
+		res.warn("could not list the changed files, secret scan skipped: %v", err)
+		return res
+	}
+	var env []string
+	for _, f := range splitZ(names) {
+		if secrets.IsEnvFile(f) {
+			env = append(env, f)
+		}
+	}
+	if len(env) > 0 {
+		res.block(fmt.Sprintf("SeniorKit blocked this change: it includes local env file(s) %s, which hold secrets.", strings.Join(env, ", ")))
+	}
+	diff, err := git(ctx, root, "-c", "core.quotePath=false", "diff", "-U0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", from, to)
+	if err != nil {
+		res.warn("could not read the diff, secret scan skipped: %v", err)
+		return res
+	}
+	added := addedLines{}
+	parseDiff(diff, added)
+	var findings []secrets.Finding
+	for file, lines := range added {
+		for n, text := range lines {
+			for _, f := range sc.ScanFile(file, []byte(text)) {
+				f.Line = n
+				findings = append(findings, f)
+			}
+		}
+	}
+	if len(findings) > 0 {
+		res.block(secretMessage("change", findings))
+	}
+	return res
+}

@@ -32,25 +32,32 @@ type runFlags struct {
 	maxCPU  int
 	minRAM  float64
 	minDisk float64
+	agent   string
 }
 
 func newRunCmd() *cobra.Command {
 	var f runFlags
 	cmd := &cobra.Command{
 		Use:   "run",
-		Short: "Build the plan's ready tasks in parallel, as many as your Claude usage limits allow",
+		Short: "Build the plan's ready tasks in parallel, as many as your AI usage limits allow",
 		Long: `Reads the task plan in plan/, finds the tasks whose dependencies are done and that do not
 conflict (same Area, or a change to the database or dependencies, runs alone), and builds them
-at the same time: each in its own git worktree, each by a headless Claude Code session running
-/seniorkit:build. Finished tasks are merged one at a time onto your branch as one checkpoint
-each, with the project's checks after every merge.
+at the same time: each in its own git worktree, each by a headless session running SeniorKit's
+build (Claude Code: /seniorkit:build; Codex: $seniorkit-build). Finished tasks are checked for
+secrets and merged one at a time onto your branch as one checkpoint each, with the project's
+checks after every merge.
 
-How many run at once follows your Claude plan and the usage left in its five-hour and weekly
-windows, which Claude Code reports. SeniorKit learns what a task really costs on your plan and
-keeps a reserve free. A task that reaches a limit pauses and continues in the same session after
-the reset; with --no-wait the run stops instead. Nothing is pushed.
+The tasks run in the AI tool the project is set up for; with both, the one SeniorKit runs in,
+else Claude Code. --agent chooses. Codex tasks run in its workspace-write sandbox, allowed to
+write the repository's git folder and the package caches and to use the network.
 
-Without --yes it only shows what it would start (one tiny Claude call checks the usage).
+How many run at once follows your plan and the usage left in its five-hour and weekly windows,
+which Claude Code reports in its sessions and Codex in its session logs. SeniorKit learns what
+a task really costs on your plan and keeps a reserve free. A task that reaches a limit pauses
+and continues in the same session after the reset; with --no-wait the run stops instead.
+Nothing is pushed.
+
+Without --yes it only shows what it would start (one tiny AI call checks the usage).
 
 Exit codes: 0 done, 1 error, 3 tasks would start (not confirmed).`,
 		Args: cobra.NoArgs,
@@ -64,7 +71,8 @@ Exit codes: 0 done, 1 error, 3 tasks would start (not confirmed).`,
 	fl.BoolVar(&f.status, "status", false, "show the progress of the current or last run")
 	fl.BoolVar(&f.noWait, "no-wait", false, "stop instead of waiting when a usage limit blocks the next task")
 	fl.IntVar(&f.max, "max", run.DefaultMax, "the most tasks to run at once")
-	fl.StringVar(&f.plan, "plan", "", "your Claude plan, when SeniorKit cannot detect it: "+tierList()+" (remembered)")
+	fl.StringVar(&f.plan, "plan", "", "your Claude or Codex plan, when SeniorKit cannot detect it: "+tierList()+" (remembered)")
+	fl.StringVar(&f.agent, "agent", "", "the AI tool that runs the tasks: claude or codex (default: the project's, or the one SeniorKit runs in)")
 	fl.StringArrayVar(&f.decides, "decide", nil, `an answer for a task that needs a decision, as T-3="text" (repeatable)`)
 	fl.IntVar(&f.maxCPU, "max-cpu", 75, "the share of all CPU cores, in percent, that may be busy before no more agents start")
 	fl.Float64Var(&f.minRAM, "min-free-ram", 0, "GB of memory always left free (default: the larger of 2 GB and 15% of the RAM)")
@@ -82,12 +90,11 @@ func tierList() string {
 }
 
 func runRun(cmd *cobra.Command, f runFlags) error {
-	// Parallel runs start headless Claude Code sessions; Codex is not wired yet.
-	if st, err := state.Load(f.dir); err == nil && len(st.Hosts) > 0 && !slices.Contains(st.Hosts, host.Claude) {
-		return &ExitError{Code: ExitFailure, Err: fmt.Errorf("parallel runs need Claude Code for now; this project is set up for Codex only. " +
-			"Build one task at a time with $seniorkit-build, or add Claude Code with `seniorkit init --agent both`")}
+	agent, err := chooseRunAgent(f.dir, f.agent)
+	if err != nil {
+		return &ExitError{Code: ExitFailure, Err: err}
 	}
-	opts := run.Options{Dir: f.dir, Max: f.max, Wait: !f.noWait, Decisions: map[string]string{}}
+	opts := run.Options{Dir: f.dir, Max: f.max, Wait: !f.noWait, Decisions: map[string]string{}, Agent: agent}
 	if f.maxCPU < 10 || f.maxCPU > 100 || f.minRAM < 0 || f.minDisk < 0 {
 		return &ExitError{Code: ExitFailure, Err: fmt.Errorf("--max-cpu must be 10 to 100, and --min-free-ram and --min-free-disk not negative")}
 	}
@@ -100,6 +107,9 @@ func runRun(cmd *cobra.Command, f runFlags) error {
 		}
 		if !valid {
 			return &ExitError{Code: ExitFailure, Err: fmt.Errorf("unknown --plan %q: use one of %s", f.plan, tierList())}
+		}
+		if codexPlan := strings.HasPrefix(string(t), "codex-"); t != run.TierAPI && codexPlan != (agent.Name() == host.Codex) {
+			return &ExitError{Code: ExitFailure, Err: fmt.Errorf("--plan %q is not a %s plan; the tasks run in %s", f.plan, agentShort(agent.Name()), agentLabel(agent.Name()))}
 		}
 		opts.Tier = t
 	}
@@ -171,6 +181,52 @@ func (s *stamped) Write(p []byte) (int, error) {
 var planNames = map[run.Tier]string{
 	run.TierPro: "Pro", run.TierMax5: "Max 5x", run.TierMax20: "Max 20x", run.TierTeam: "Team", run.TierTeamPremium: "Team Premium",
 	run.TierEnterprise: "Enterprise", run.TierAPI: "API (pay as you go)", run.TierUnknown: "unknown",
+	run.TierCodexPlus: "ChatGPT Plus", run.TierCodexPro: "ChatGPT Pro", run.TierCodexBusiness: "ChatGPT Business",
+	run.TierCodexEnterprise: "ChatGPT Enterprise or Edu",
+}
+
+// chooseRunAgent picks the tool that runs the tasks: --agent, else the
+// project's only tool, else (with both) the one SeniorKit runs in, else
+// Claude Code.
+func chooseRunAgent(dir, flag string) (run.Agent, error) {
+	pick := func(h string) run.Agent {
+		if h == host.Codex {
+			return run.Codex{}
+		}
+		return run.Claude{}
+	}
+	if flag != "" {
+		hs, ok := host.Parse(flag)
+		if !ok || len(hs) != 1 {
+			return nil, fmt.Errorf("--agent %q: want claude or codex", flag)
+		}
+		return pick(hs[0]), nil
+	}
+	hosts := []string{host.Claude}
+	if st, err := state.Load(dir); err == nil && len(st.Hosts) > 0 {
+		hosts = st.Hosts
+	}
+	if len(hosts) == 1 {
+		return pick(hosts[0]), nil
+	}
+	if d := detectHost(); slices.Contains(hosts, d.Host) {
+		return pick(d.Host), nil
+	}
+	return pick(host.Claude), nil
+}
+
+func agentLabel(name string) string {
+	if name == host.Codex {
+		return "Codex"
+	}
+	return "Claude Code"
+}
+
+func agentShort(name string) string {
+	if name == host.Codex {
+		return "Codex"
+	}
+	return "Claude"
 }
 
 var statusText = map[run.TaskStatus]string{
@@ -202,7 +258,7 @@ func printRun(w io.Writer, rep *run.Report, asJSON bool, mode string) error {
 	if u := rep.Usage; u.Known {
 		fmt.Fprintf(w, "Usage: %s of the five-hour window%s, %s of the week%s\n", pct(u.FiveHour), when(u.FiveHourResets), pct(u.SevenDay), when(u.SevenDayResets))
 	} else {
-		fmt.Fprintf(w, "Usage: not reported by Claude Code; at most %d tasks run at once\n", rep.Max)
+		fmt.Fprintf(w, "Usage: not reported by %s; at most %d tasks run at once\n", agentLabel(rep.Agent), rep.Max)
 	}
 	if mode != "status" {
 		printCapacity(w, rep)
@@ -293,9 +349,9 @@ func printCapacity(w io.Writer, rep *run.Report) {
 		src = fmt.Sprintf("measured on %d agents", o.Measured)
 	}
 	fmt.Fprintf(w, "Each agent takes about %s RAM and %.1f cores (%s), and %s of disk for its worktree.\n", gb(o.RAM), o.CPU, src, gb(o.Disk))
-	ai := fmt.Sprintf("your Claude usage allows %d", c.AI)
+	ai := fmt.Sprintf("your %s usage allows %d", agentShort(rep.Agent), c.AI)
 	if !c.AIKnown {
-		ai = fmt.Sprintf("Claude Code did not report your usage, so at most %d", c.AI)
+		ai = fmt.Sprintf("%s did not report your usage, so at most %d", agentLabel(rep.Agent), c.AI)
 	}
 	machine := fmt.Sprintf("this computer allows %d", c.Machine.Agents)
 	if why := limitedText[c.Machine.LimitedBy]; why != "" {

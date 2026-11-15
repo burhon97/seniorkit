@@ -54,10 +54,10 @@ type TaskRun struct {
 }
 
 // Capacity is how many tasks may run at once: the smaller of what the
-// Claude usage left and what the computer can take.
+// AI usage left and what the computer can take.
 type Capacity struct {
 	AI        int           `json:"ai"`        // tasks the usage left can finish
-	AIKnown   bool          `json:"aiKnown"`   // Claude Code reported the usage
+	AIKnown   bool          `json:"aiKnown"`   // the AI tool reported the usage
 	Machine   LocalCapacity `json:"machine"`   // what the computer can run
 	Effective int           `json:"effective"` // what runs: the smallest limit, and --max
 }
@@ -66,6 +66,7 @@ type Capacity struct {
 type Report struct {
 	Root       string            `json:"root"`
 	Branch     string            `json:"branch"`
+	Agent      string            `json:"agent"` // claude or codex
 	Tier       Tier              `json:"plan"`
 	TierSource string            `json:"planSource"` // flag, saved, detected, or unknown
 	Usage      Usage             `json:"usage"`
@@ -93,6 +94,8 @@ type Options struct {
 	Decisions map[string]string
 	Wait      bool // wait for usage resets instead of stopping
 	Claude    Claude
+	// Agent runs the tasks: Claude Code or Codex; nil uses Claude.
+	Agent     Agent
 	CacheDir  string // worktrees, logs, status; default the user cache dir
 	ConfigDir string // the cost history; default the user config dir
 	Home      string
@@ -160,6 +163,9 @@ func (o *Options) defaults() error {
 		}
 		o.ConfigDir = filepath.Join(dir, "seniorkit")
 	}
+	if o.Agent == nil {
+		o.Agent = o.Claude
+	}
 	return nil
 }
 
@@ -219,6 +225,10 @@ func newRunner(ctx context.Context, opts Options) (*runner, error) {
 	if err != nil {
 		return nil, err
 	}
+	if c, ok := opts.Agent.(Codex); ok && c.Writable == nil {
+		c.Writable = codexWritable(ctx, rp, opts.Home)
+		opts.Agent = c
+	}
 	st, err := state.Load(rp.Root)
 	if err != nil {
 		return nil, err
@@ -236,7 +246,7 @@ func newRunner(ctx context.Context, opts Options) (*runner, error) {
 		hist: LoadHistory(filepath.Join(opts.ConfigDir, "run-history.json")),
 		runs: map[string]*TaskRun{}, workers: map[string]*worker{}}
 	tier, source := r.tier()
-	r.report = &Report{Root: rp.Root, Branch: rp.Branch, Tier: tier, TierSource: source, Max: opts.Max,
+	r.report = &Report{Root: rp.Root, Branch: rp.Branch, Agent: r.opts.Agent.Name(), Tier: tier, TierSource: source, Max: opts.Max,
 		Allowed: allowedTools(scopes), Worktrees: filepath.Join(base, "worktrees"), Decisions: opts.Decisions}
 	if r.opts.Machine == nil {
 		r.opts.Machine = func(ctx context.Context) Machine { return SampleMachine(ctx, base) }
@@ -264,20 +274,66 @@ func newRunner(ctx context.Context, opts Options) (*runner, error) {
 }
 
 func (r *runner) tier() (Tier, string) {
+	saved := &r.hist.Tier
+	if r.opts.Agent.Name() == "codex" {
+		saved = &r.hist.CodexTier
+	}
 	switch {
 	case r.opts.Tier != "":
-		if r.opts.Tier != r.hist.Tier {
-			r.hist.Tier = r.opts.Tier
+		if r.opts.Tier != *saved {
+			*saved = r.opts.Tier
 			_ = r.hist.Save(r.historyPath())
 		}
 		return r.opts.Tier, "flag"
-	case r.hist.Tier != "":
-		return r.hist.Tier, "saved"
+	case *saved != "":
+		return *saved, "saved"
 	}
-	if t := DetectTier(r.opts.Home); t != TierUnknown {
+	if t := r.opts.Agent.DetectTier(r.opts.Home); t != TierUnknown {
 		return t, "detected"
 	}
 	return TierUnknown, "unknown"
+}
+
+// agentName is how users know the agent.
+func agentName(a Agent) string {
+	if a.Name() == "codex" {
+		return "Codex"
+	}
+	return "Claude Code"
+}
+
+// agentReady checks what the agent needs before tasks start: Codex runs
+// SeniorKit's build as a skill that `seniorkit setup` installs.
+func (r *runner) agentReady() error {
+	if r.opts.Agent.Name() != "codex" {
+		return nil
+	}
+	if _, err := os.Stat(filepath.Join(r.opts.Home, ".agents", "skills", "seniorkit-build", "SKILL.md")); err != nil {
+		return errors.New("Codex does not have SeniorKit's skills yet: run `seniorkit setup` in a terminal first")
+	}
+	return nil
+}
+
+// codexWritable lists what Codex's sandbox must let a task write besides its
+// worktree: the repository's git folder (a worktree commits there) and the
+// package and build caches, so installs and builds work.
+func codexWritable(ctx context.Context, rp repo, home string) []string {
+	var dirs []string
+	if out, err := git(ctx, rp.Root, "rev-parse", "--path-format=absolute", "--git-common-dir"); err == nil {
+		dirs = append(dirs, strings.TrimSpace(out))
+	}
+	cache, _ := os.UserCacheDir()
+	for _, d := range []string{cache, filepath.Join(home, ".npm"), filepath.Join(home, ".cache"), filepath.Join(home, ".yarn"),
+		filepath.Join(home, ".bun"), filepath.Join(home, ".local", "share", "pnpm"), filepath.Join(home, "Library", "pnpm"),
+		filepath.Join(home, "go", "pkg"), os.Getenv("GOMODCACHE"), os.Getenv("GOCACHE")} {
+		if d == "" || slices.Contains(dirs, d) {
+			continue
+		}
+		if info, err := os.Stat(d); err == nil && info.IsDir() { //nolint:gosec // G703: the user's own cache folders, only checked to exist
+			dirs = append(dirs, d)
+		}
+	}
+	return dirs
 }
 
 func (r *runner) historyPath() string { return filepath.Join(r.opts.ConfigDir, "run-history.json") }
@@ -340,7 +396,7 @@ var machineReasons = map[string]string{
 func (r *runner) selectNow(ctx context.Context, cands, running []Task, cost Cost) Selection {
 	aiLimit := Limit{Max: r.opts.Max}
 	if !r.usage.Known && unknownCap < aiLimit.Max {
-		aiLimit = Limit{Max: unknownCap, Why: "Claude Code did not report your usage, so at most 2 run at once"}
+		aiLimit = Limit{Max: unknownCap, Why: agentName(r.opts.Agent) + " did not report your usage, so at most 2 run at once"}
 	}
 	ai := Select(cands, running, cost, r.usage, r.estimate, aiLimit)
 	m := r.sampleMachine(ctx, false)
@@ -363,7 +419,7 @@ func (r *runner) selectNow(ctx context.Context, cands, running []Task, cost Cost
 }
 
 // Preview shows what a run would start now, without starting anything.
-// It probes Claude Code once for the current usage.
+// It probes the AI tool once for the current usage.
 func Preview(ctx context.Context, opts Options) (*Report, error) {
 	r, err := newRunner(ctx, opts)
 	if err != nil {
@@ -373,7 +429,7 @@ func Preview(ctx context.Context, opts Options) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	if u, err := r.opts.Claude.Probe(ctx); err == nil {
+	if u, err := r.opts.Agent.Probe(ctx); err == nil {
 		r.usage = u
 	}
 	r.report.Usage = r.usage
@@ -420,8 +476,11 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := exec.LookPath(r.opts.Claude.bin()); err != nil {
-		return nil, fmt.Errorf("%s not found on PATH: install Claude Code", r.opts.Claude.bin())
+	if _, err := exec.LookPath(r.opts.Agent.Binary()); err != nil {
+		return nil, fmt.Errorf("%s not found on PATH: install %s", r.opts.Agent.Binary(), agentName(r.opts.Agent))
+	}
+	if err := r.agentReady(); err != nil {
+		return nil, err
 	}
 	if ok, err := r.repo.clean(ctx); err != nil || !ok {
 		return nil, errors.New("the checkout has uncommitted changes: save them as a checkpoint first, so every task starts from a saved state")
@@ -436,7 +495,7 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 		r.report.Active = false
 		r.save()
 	}()
-	if u, err := r.opts.Claude.Probe(ctx); err == nil {
+	if u, err := r.opts.Agent.Probe(ctx); err == nil {
 		r.usage = u
 	}
 	return r.report, r.loop(ctx)
@@ -466,7 +525,7 @@ func (r *runner) loop(ctx context.Context) error {
 			if err := r.opts.Sleep(ctx, until.Sub(r.opts.Now())+time.Minute); err != nil {
 				return err
 			}
-			if u, err := r.opts.Claude.Probe(ctx); err == nil {
+			if u, err := r.opts.Agent.Probe(ctx); err == nil {
 				r.usage = u
 			}
 			continue
@@ -594,14 +653,14 @@ func (r *runner) start(ctx context.Context, t Task, events chan<- workerEvent) e
 	port := 3101 + slot
 	// A paused or waiting task continues its own session, so the agents keep
 	// what they already know.
-	resume, prompt := "", buildPrompt(t, r.opts.Decisions[t.ID], port)
+	resume, prompt := "", buildPrompt(r.opts.Agent, t, r.opts.Decisions[t.ID], port)
 	switch {
 	case run.Status == StatusPaused && run.Session != "":
 		resume, prompt = run.Session, fmt.Sprintf("Continue the task where you stopped: the usage limit has reset. Do not ask to start again. Use port %d.", port)
 	case run.Status == StatusDecision && run.Session != "":
 		resume, prompt = run.Session, "The user decided: "+r.opts.Decisions[t.ID]+"\nContinue the task with this decision."
 	}
-	sess, err := r.opts.Claude.Start(ctx, SessionSpec{Dir: run.Dir, Prompt: prompt, Resume: resume, Allowed: withPort(r.report.Allowed, port),
+	sess, err := r.opts.Agent.Start(ctx, SessionSpec{Dir: run.Dir, Prompt: prompt, Resume: resume, Allowed: withPort(r.report.Allowed, port),
 		Env: []string{"PORT=" + strconv.Itoa(port), "SENIORKIT_RUN=1"}, Log: log})
 	if err != nil {
 		_ = log.Close()
@@ -806,6 +865,11 @@ func (r *runner) merge(ctx context.Context, w *worker) {
 		return
 	}
 	after, _ := r.repo.head(ctx)
+	if res := hook.ScanRange(ctx, r.repo.Root, before, after); res.Blocked {
+		_ = r.repo.resetTo(ctx, before)
+		r.finish(run.ID, StatusChecks, "it was not merged because it adds what looks like a secret; its work is on branch "+run.Branch+": "+short(res.Reason))
+		return
+	}
 	if touchesDependencies(r.repo.changedFiles(ctx, before, after)) {
 		_ = install(ctx, r.scopes, r.repo.Root, io.Discard)
 	}
@@ -958,9 +1022,9 @@ func StatusOf(ctx context.Context, opts Options) (*Report, error) {
 const ScratchDir = ".seniorkit-tmp"
 
 // buildPrompt starts /seniorkit:build for one task, unattended.
-func buildPrompt(t Task, decision string, port int) string {
+func buildPrompt(a Agent, t Task, decision string, port int) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "/seniorkit:build %s\n\n", t.ID)
+	fmt.Fprintf(&b, "%s\n\n", a.BuildCommand(t.ID))
 	b.WriteString("This task runs unattended, in its own git worktree, in parallel with other tasks; `seniorkit run` started it and merges it when you finish. ")
 	b.WriteString("The user already agreed to start it: do not ask to start, and do not ask questions you can answer from the plan, docs/business.md, or the code.\n")
 	if decision != "" {
@@ -969,9 +1033,16 @@ func buildPrompt(t Task, decision string, port int) string {
 	if port > 0 {
 		fmt.Fprintf(&b, "PORT=%d is already set in your environment, so start any dev server with the plain command (for example `npm run dev`, in the background) without putting `PORT=` in front: the unattended permissions only allow commands that start with the tool's name. Test the app at http://localhost:%d and stop every process you started before you finish.\n", port, port)
 	}
-	fmt.Fprintf(&b, "Unattended commands are allowed only when each one starts with an allowed tool, so: run one simple command per Bash call (no loops, `;` chains, or `&`), "+
-		"keep a dev server running with the Bash tool's background option, write logs and scratch files only under `%s/` in this folder (git ignores it) and never in /tmp, stop what you started by its process id (`kill <pid>`), never with `pkill`, which could stop the user's own programs, "+
-		"and pass these command rules on to every agent you brief, including qa-engineer.\n", ScratchDir)
+	if a.Name() == "codex" {
+		fmt.Fprintf(&b, "You run in Codex's sandbox: you can write this folder, git, and the package caches, and use the network. "+
+			"Start a dev server in the background with its output in `%s/` (for example `npm run dev > %s/dev.log 2>&1 &`, then note its process id), "+
+			"write logs and scratch files only under `%s/` in this folder (git ignores it), stop what you started by its process id (`kill <pid>`), never with `pkill`, which could stop the user's own programs, "+
+			"and pass these rules on to every agent you spawn, including qa-engineer.\n", ScratchDir, ScratchDir, ScratchDir)
+	} else {
+		fmt.Fprintf(&b, "Unattended commands are allowed only when each one starts with an allowed tool, so: run one simple command per Bash call (no loops, `;` chains, or `&`), "+
+			"keep a dev server running with the Bash tool's background option, write logs and scratch files only under `%s/` in this folder (git ignores it) and never in /tmp, stop what you started by its process id (`kill <pid>`), never with `pkill`, which could stop the user's own programs, "+
+			"and pass these command rules on to every agent you brief, including qa-engineer.\n", ScratchDir)
+	}
 	b.WriteString("Never push, and change only this task's files. ")
 	b.WriteString("If a decision only the user can make is still open (a business rule, a new package or paid service, an account or key), stop without guessing and end your reply with one line: `NEEDS-DECISION: <the question, with your recommended answer>`.")
 	return b.String()
