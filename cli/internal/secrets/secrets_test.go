@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -217,8 +218,14 @@ func TestScanSpeed(t *testing.T) {
 		}
 		best = min(best, time.Since(start))
 	}
-	if best > 200*time.Millisecond {
-		t.Fatalf("1000 files took %s, want < 200ms", best)
+	// The 200ms budget is checked on Linux; hosted macOS and Windows
+	// runners are slower and noisier.
+	budget := 200 * time.Millisecond
+	if runtime.GOOS != "linux" {
+		budget = 500 * time.Millisecond
+	}
+	if best > budget {
+		t.Fatalf("1000 files took %s, want < %s", best, budget)
 	}
 }
 

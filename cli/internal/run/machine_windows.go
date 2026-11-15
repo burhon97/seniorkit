@@ -41,6 +41,3 @@ func freeDisk(dir string) uint64 {
 	}
 	return free
 }
-
-// groupUsage is not measured on Windows: the defaults apply.
-func groupUsage(context.Context, []int) map[int]ProcUsage { return nil }

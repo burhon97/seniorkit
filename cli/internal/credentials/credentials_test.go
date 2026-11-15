@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -20,7 +21,7 @@ func TestFileStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(filepath.Join(dir, "credentials.json"))
-	if err != nil || info.Mode().Perm() != 0o600 {
+	if err != nil || (info.Mode().Perm() != 0o600 && runtime.GOOS != "windows") { // Windows has no Unix modes
 		t.Fatalf("mode %v %v", info.Mode(), err)
 	}
 	url, key, err := s.Load()
