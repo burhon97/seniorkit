@@ -143,11 +143,17 @@ Flags:
 
 ## `seniorkit init`
 
-Detect the stack and generate CLAUDE.md, AGENTS.md, and .claude/ config
+Detect the stack and set the project up for Claude Code or Codex
 
-Scans the project, detects its stack, and generates a lean CLAUDE.md and AGENTS.md, plus
-Claude Code subagents and skills in .claude/ and hooks in .claude/settings.json that block
-secrets, failing checks, and vulnerable dependencies before a commit.
+Scans the project, detects its stack, and generates a lean AGENTS.md (and CLAUDE.md for
+Claude Code), plus senior subagents, skills, and hooks that block secrets, failing checks,
+and vulnerable dependencies before a commit: in .claude/ for Claude Code, in .codex/ and
+.agents/skills/ for Codex.
+
+SeniorKit sets the project up for the AI tool it runs in: started from Claude Code it
+writes the Claude Code files, from Codex the Codex files. A project already set up for one
+tool keeps it when the other runs init. From a plain terminal it uses the tools the project
+already has, else the ones installed. --agent claude|codex|both chooses explicitly.
 
 Nothing is written without consent: every change is shown as a diff first. In a terminal
 you confirm each file; elsewhere pass --yes. Content outside the seniorkit markers is
@@ -162,6 +168,8 @@ seniorkit init [flags]
 Flags:
 
 ```text
+      --agent string              the AI tools to set up: claude, codex, or both (default: the
+                                  one SeniorKit runs in, plus those already set up)
   -C, --dir string                project root (default ".")
       --dry-run                   show the changes without writing
       --git-hooks                 also install .git/hooks/pre-commit so commits from any tool
@@ -169,7 +177,7 @@ Flags:
       --json                      print the plan as JSON (schemas/cli-output.v1.json)
       --reset-block stringArray   overwrite hand edits: FILE:BLOCK for CLAUDE.md/AGENTS.md, or
                                   a generated FILE such as .claude/agents/backend-reviewer.md
-                                  (repeatable)
+                                  or .codex/agents/backend-reviewer.toml (repeatable)
   -y, --yes                       apply all changes without prompting
 ```
 
@@ -245,6 +253,31 @@ Flags:
   -y, --yes                   start the tasks
 ```
 
+## `seniorkit setup`
+
+Add SeniorKit's commands to Claude Code and Codex
+
+Makes SeniorKit's commands available in the AI tools on this computer, once after
+installing or upgrading:
+
+  Codex        installs the commands as skills in ~/.agents/skills (run $seniorkit-init,
+               $seniorkit-plan, $seniorkit-build, ...). Only SeniorKit's own skills are
+               written or replaced.
+  Claude Code  prints the two commands that add the SeniorKit plugin (/seniorkit:init, ...).
+
+By default it sets up the tools that are installed; --agent chooses.
+
+```text
+seniorkit setup [flags]
+```
+
+Flags:
+
+```text
+      --agent string   the AI tools to set up: claude, codex, or both (default: the installed ones)
+      --dry-run        show what would be installed without writing
+```
+
 ## `seniorkit update`
 
 Refresh the generated config after the project's stack changed
@@ -262,6 +295,8 @@ seniorkit update [flags]
 Flags:
 
 ```text
+      --agent string              the AI tools to set up: claude, codex, or both (default: the
+                                  one SeniorKit runs in, plus those already set up)
   -C, --dir string                project root (default ".")
       --dry-run                   show the changes without writing
       --git-hooks                 also install .git/hooks/pre-commit so commits from any tool
@@ -269,7 +304,7 @@ Flags:
       --json                      print the plan as JSON (schemas/cli-output.v1.json)
       --reset-block stringArray   overwrite hand edits: FILE:BLOCK for CLAUDE.md/AGENTS.md, or
                                   a generated FILE such as .claude/agents/backend-reviewer.md
-                                  (repeatable)
+                                  or .codex/agents/backend-reviewer.toml (repeatable)
   -y, --yes                       apply all changes without prompting
 ```
 

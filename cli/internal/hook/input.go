@@ -5,19 +5,22 @@
 package hook
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
 // maxInput bounds the hook payload read from stdin.
 const maxInput = 16 << 20
 
-// Input is the Claude Code hook payload (the fields SeniorKit uses).
+// Input is the hook payload (the fields SeniorKit uses). Claude Code and
+// Codex send the same shape; ParseInput maps Codex's shell tools to Bash.
 type Input struct {
 	Cwd           string    `json:"cwd"`
 	HookEventName string    `json:"hook_event_name"`
@@ -25,7 +28,9 @@ type Input struct {
 	ToolInput     ToolInput `json:"tool_input"`
 }
 
-// ToolInput covers Write, Edit, MultiEdit, NotebookEdit, and Bash.
+// ToolInput covers Write, Edit, MultiEdit, NotebookEdit, and Bash (Claude
+// Code), and Bash and apply_patch (Codex). Command is the shell command, or
+// the patch text for apply_patch.
 type ToolInput struct {
 	FilePath     string `json:"file_path"`
 	Content      string `json:"content"`
@@ -33,8 +38,18 @@ type ToolInput struct {
 	Edits        []Edit `json:"edits"`
 	NotebookPath string `json:"notebook_path"`
 	NewSource    string `json:"new_source"`
-	Command      string `json:"command"`
+	Command      string `json:"-"`
+
+	RawCommand json.RawMessage `json:"command"`
+	Input      string          `json:"input"` // apply_patch, older form
+	Patch      string          `json:"patch"` // apply_patch, older form
 }
+
+// ApplyPatch is Codex's file-change tool.
+const ApplyPatch = "apply_patch"
+
+// codexShellTools are names Codex has used for running a command.
+var codexShellTools = map[string]bool{"shell": true, "local_shell": true, "exec_command": true, "unified_exec": true, "container.exec": true}
 
 // Edit is one MultiEdit replacement.
 type Edit struct {
@@ -57,7 +72,34 @@ func ParseInput(r io.Reader) (*Input, error) {
 	if in.ToolName == "" {
 		return nil, errors.New("hook input has no tool_name")
 	}
+	if codexShellTools[in.ToolName] {
+		in.ToolName = "Bash"
+	}
+	in.ToolInput.Command = commandText(in.ToolInput.RawCommand)
+	if in.ToolName == ApplyPatch && in.ToolInput.Command == "" {
+		in.ToolInput.Command = cmp.Or(in.ToolInput.Input, in.ToolInput.Patch)
+	}
 	return &in, nil
+}
+
+// commandText reads a command sent as a string or as an argv array; for
+// ["bash", "-lc", "git commit ..."] it is the script.
+func commandText(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return s
+	}
+	var argv []string
+	if json.Unmarshal(raw, &argv) != nil || len(argv) == 0 {
+		return ""
+	}
+	if len(argv) >= 3 && slices.Contains([]string{"-c", "-lc", "-ic"}, argv[len(argv)-2]) {
+		return argv[len(argv)-1]
+	}
+	return strings.Join(argv, " ")
 }
 
 // Root is the project directory: $CLAUDE_PROJECT_DIR, else the hook's cwd,

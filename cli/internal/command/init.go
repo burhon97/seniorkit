@@ -7,6 +7,7 @@ import (
 	"io"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/burhon97/senior-kit/cli/internal/detect"
 	"github.com/burhon97/senior-kit/cli/internal/diff"
 	"github.com/burhon97/senior-kit/cli/internal/generate"
+	"github.com/burhon97/senior-kit/cli/internal/host"
 	"github.com/burhon97/senior-kit/cli/internal/merge"
 	"github.com/burhon97/senior-kit/cli/internal/render"
 )
@@ -36,16 +38,23 @@ type planFlags struct {
 	asJSON   bool
 	resets   []string
 	gitHooks bool
+	agent    string
 }
 
 func newInitCmd() *cobra.Command {
 	var f planFlags
 	cmd := &cobra.Command{
 		Use:   "init",
-		Short: "Detect the stack and generate CLAUDE.md, AGENTS.md, and .claude/ config",
-		Long: `Scans the project, detects its stack, and generates a lean CLAUDE.md and AGENTS.md, plus
-Claude Code subagents and skills in .claude/ and hooks in .claude/settings.json that block
-secrets, failing checks, and vulnerable dependencies before a commit.
+		Short: "Detect the stack and set the project up for Claude Code or Codex",
+		Long: `Scans the project, detects its stack, and generates a lean AGENTS.md (and CLAUDE.md for
+Claude Code), plus senior subagents, skills, and hooks that block secrets, failing checks,
+and vulnerable dependencies before a commit: in .claude/ for Claude Code, in .codex/ and
+.agents/skills/ for Codex.
+
+SeniorKit sets the project up for the AI tool it runs in: started from Claude Code it
+writes the Claude Code files, from Codex the Codex files. A project already set up for one
+tool keeps it when the other runs init. From a plain terminal it uses the tools the project
+already has, else the ones installed. --agent claude|codex|both chooses explicitly.
 
 Nothing is written without consent: every change is shown as a diff first. In a terminal
 you confirm each file; elsewhere pass --yes. Content outside the seniorkit markers is
@@ -67,10 +76,40 @@ func addPlanFlags(cmd *cobra.Command, f *planFlags) {
 	cmd.Flags().BoolVarP(&f.yes, "yes", "y", false, "apply all changes without prompting")
 	cmd.Flags().BoolVar(&f.asJSON, "json", false, "print the plan as JSON (schemas/cli-output.v1.json)")
 	cmd.Flags().StringArrayVar(&f.resets, "reset-block", nil,
-		"overwrite hand edits: FILE:BLOCK for CLAUDE.md/AGENTS.md, or a generated FILE such as .claude/agents/backend-reviewer.md (repeatable)")
+		"overwrite hand edits: FILE:BLOCK for CLAUDE.md/AGENTS.md, or a generated FILE such as .claude/agents/backend-reviewer.md or .codex/agents/backend-reviewer.toml (repeatable)")
 	cmd.Flags().BoolVar(&f.gitHooks, "git-hooks", false,
 		"also install .git/hooks/pre-commit so commits from any tool (Codex, a terminal) run the checks")
+	cmd.Flags().StringVar(&f.agent, "agent", "",
+		"the AI tools to set up: claude, codex, or both (default: the one SeniorKit runs in, plus those already set up)")
 	cmd.MarkFlagsMutuallyExclusive("dry-run", "yes")
+}
+
+// detectHost and installedHosts are replaced by tests.
+var (
+	detectHost     = host.Detect
+	installedHosts = host.Installed
+)
+
+// hostOptions fills the AI-tool choice for a plan: --agent, else
+// $SENIORKIT_AGENT, else detection.
+func hostOptions(flag string, opts *generate.Options) error {
+	for _, v := range []struct{ val, from string }{{flag, "--agent"}, {os.Getenv(host.EnvOverride), "$" + host.EnvOverride}} {
+		if v.val == "" {
+			continue
+		}
+		hs, ok := host.Parse(v.val)
+		if !ok {
+			return fmt.Errorf("%s %q: want claude, codex, or both", v.from, v.val)
+		}
+		opts.Hosts, opts.HostsFrom = hs, v.from
+		return nil
+	}
+	d := detectHost()
+	opts.Running, opts.RunningWhy = d.Host, d.Why
+	if d.Host == "" {
+		opts.Installed = installedHosts()
+	}
+	return nil
 }
 
 func runPlan(cmd *cobra.Command, name string, f planFlags) error {
@@ -78,8 +117,11 @@ func runPlan(cmd *cobra.Command, name string, f planFlags) error {
 	if err != nil {
 		return &ExitError{Code: ExitFailure, Err: err}
 	}
-	plan, err := generate.Build(f.dir, generate.Options{Reset: resets, ToolVersion: buildinfo.Version, GitHooks: f.gitHooks,
-		RestoreMissing: name == "init"})
+	opts := generate.Options{Reset: resets, ToolVersion: buildinfo.Version, GitHooks: f.gitHooks, RestoreMissing: name == "init"}
+	if err := hostOptions(f.agent, &opts); err != nil {
+		return &ExitError{Code: ExitFailure, Err: err}
+	}
+	plan, err := generate.Build(f.dir, opts)
 	if err != nil {
 		return &ExitError{Code: ExitFailure, Err: err}
 	}
@@ -96,6 +138,9 @@ func runPlan(cmd *cobra.Command, name string, f planFlags) error {
 			printSince(out, plan)
 		} else {
 			printDetection(out, plan.Detection)
+		}
+		if len(plan.Detection.Packs) > 0 {
+			fmt.Fprintf(out, "Setting up for %s (%s).\n\n", hostNames(plan.Hosts), plan.HostsWhy)
 		}
 		if len(plan.Detection.Packs) == 0 {
 			fmt.Fprintf(out, "No supported stack detected in %s (looked for package.json, go.mod, and pyproject.toml or requirements.txt). Nothing to do.\n", plan.Root)
@@ -132,12 +177,38 @@ func runPlan(cmd *cobra.Command, name string, f planFlags) error {
 		}
 		printConflicts(errOut, plan, name)
 		printSummary(out, name, plan, applied, f, interactive)
+		printCodexTip(out, plan)
 	}
 
 	if pending && !f.dryRun && !interactive {
 		return &ExitError{Code: ExitPending}
 	}
 	return nil
+}
+
+// printCodexTip points a Codex project to `seniorkit setup` when the
+// $seniorkit-* skills are not installed for this user.
+func printCodexTip(w io.Writer, p *generate.Plan) {
+	if !slices.Contains(p.Hosts, host.Codex) {
+		return
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return
+	}
+	if _, err := os.Stat(filepath.Join(codexSkillsDir(home), "seniorkit-init", "SKILL.md")); err == nil {
+		return
+	}
+	fmt.Fprintln(w, "Tip: run `seniorkit setup` in a terminal to add SeniorKit's commands to Codex ($seniorkit-init, $seniorkit-plan, $seniorkit-build, ...).")
+	fmt.Fprintln(w, "Codex runs the project's hooks after you trust them: type /hooks in Codex.")
+}
+
+func hostNames(hs []string) string {
+	out := make([]string, 0, len(hs))
+	for _, h := range hs {
+		out = append(out, host.Name(h))
+	}
+	return strings.Join(out, " and ")
 }
 
 func countPending(p *generate.Plan) int {
@@ -307,6 +378,8 @@ type jsonOutput struct {
 	Facets        detect.Facets       `json:"facets"`
 	Evidence      map[string][]string `json:"evidence"`
 	Workspaces    []detect.Workspace  `json:"workspaces,omitempty"`
+	Hosts         []string            `json:"hosts"`
+	HostsWhy      string              `json:"hostsWhy"`
 	Files         []jsonFile          `json:"files"`
 	Conflicts     []string            `json:"conflicts"`
 	Applied       []string            `json:"applied"`
@@ -331,6 +404,8 @@ func writeJSON(w io.Writer, name string, p *generate.Plan, applied []string, pen
 		Facets:        p.Detection.Facets,
 		Evidence:      p.Detection.Evidence,
 		Workspaces:    p.Detection.Workspaces,
+		Hosts:         nonNil(p.Hosts),
+		HostsWhy:      p.HostsWhy,
 		Files:         []jsonFile{},
 		Conflicts:     nonNil(p.Conflicts()),
 		Applied:       nonNil(applied),

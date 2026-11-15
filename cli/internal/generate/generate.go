@@ -4,6 +4,7 @@
 package generate
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/burhon97/senior-kit/cli/internal/detect"
 	"github.com/burhon97/senior-kit/cli/internal/fsx"
+	"github.com/burhon97/senior-kit/cli/internal/host"
 	"github.com/burhon97/senior-kit/cli/internal/merge"
 	"github.com/burhon97/senior-kit/cli/internal/model"
 	"github.com/burhon97/senior-kit/cli/internal/pack"
@@ -72,7 +74,11 @@ type Plan struct {
 	Previous *Snapshot
 	// RulesAdded and RulesRemoved compare the CLAUDE.md rules with Previous.
 	RulesAdded, RulesRemoved []string
-	state                    *state.State
+	// Hosts are the AI tools this plan sets up (host.Claude, host.Codex),
+	// and HostsWhy says how they were chosen.
+	Hosts    []string
+	HostsWhy string
+	state    *state.State
 }
 
 // Snapshot is a past detection result from the state file.
@@ -96,6 +102,74 @@ type Options struct {
 	// missing file counts as deleted by the user and stays deleted (`update`),
 	// unless the whole .claude/ directory is gone.
 	RestoreMissing bool
+	// Hosts forces the AI tools to set up (--agent); nil decides from
+	// Running, the project, and Installed. HostsFrom names where they came from.
+	Hosts     []string
+	HostsFrom string
+	// Running is the tool SeniorKit runs in ("" from a plain terminal), and
+	// RunningWhy how that was detected.
+	Running, RunningWhy string
+	// Installed lists the tools on PATH, for a new project set up from a
+	// plain terminal.
+	Installed []string
+}
+
+// chooseHosts decides which AI tools to set up: the ones forced, else the
+// ones the project already has plus the one SeniorKit runs in, else the
+// tool folders in the project, else the installed tools, else Claude Code.
+func chooseHosts(root string, st *state.State, initialized bool, opts Options) ([]string, string) {
+	if len(opts.Hosts) > 0 {
+		return host.Sorted(opts.Hosts), "chosen with " + cmp.Or(opts.HostsFrom, "--agent")
+	}
+	prev := st.Hosts
+	if len(prev) == 0 && initialized {
+		prev = []string{host.Claude} // set up before Codex support
+	}
+	if opts.Running != "" {
+		why := opts.RunningWhy
+		if len(prev) > 0 && !slices.Contains(prev, opts.Running) {
+			why += "; the project was already set up for " + names(prev)
+		}
+		return host.Sorted(append(slices.Clone(prev), opts.Running)), why
+	}
+	if len(prev) > 0 {
+		return host.Sorted(prev), "the project is set up for " + names(prev)
+	}
+	var found []string
+	if isDir(root, ".claude") {
+		found = append(found, host.Claude)
+	}
+	if isDir(root, ".codex") || isDir(root, ".agents") {
+		found = append(found, host.Codex)
+	}
+	if len(found) > 0 {
+		return host.Sorted(found), "the project has a folder for " + names(found)
+	}
+	if len(opts.Installed) > 0 {
+		return host.Sorted(opts.Installed), names(opts.Installed) + " installed"
+	}
+	return []string{host.Claude}, "neither Claude Code nor Codex found; the default"
+}
+
+func names(hs []string) string {
+	out := make([]string, 0, len(hs))
+	for _, h := range host.Sorted(hs) {
+		out = append(out, host.Name(h))
+	}
+	return strings.Join(out, " and ")
+}
+
+func isDir(root, rel string) bool {
+	info, err := os.Stat(filepath.Join(root, rel))
+	return err == nil && info.IsDir()
+}
+
+// hostOf maps a host to what its agents and skills render for.
+func hostOf(h string) render.Host {
+	if h == host.Codex {
+		return render.Codex
+	}
+	return render.Claude
 }
 
 // Pending reports whether any file would be written.
@@ -139,6 +213,8 @@ func Build(root string, opts Options) (*Plan, error) {
 	if len(st.Packs) > 0 {
 		plan.Previous = &Snapshot{Packs: st.Packs, Facets: st.Facets}
 	}
+	plan.Hosts, plan.HostsWhy = chooseHosts(abs, st, plan.Previous != nil, opts)
+	hasHost := func(h string) bool { return slices.Contains(plan.Hosts, h) }
 	if len(det.Packs) == 0 {
 		return plan, nil
 	}
@@ -177,6 +253,9 @@ func Build(root string, opts Options) (*Plan, error) {
 	}
 
 	for _, t := range render.Targets {
+		if t.Name == model.TargetClaude && !hasHost(host.Claude) {
+			continue
+		}
 		fp, err := planMarkdown(abs, t, m.Select(applied, det.Facets, t.Name), data, workspaces(t.Name), docs, st, opts)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", t.File, err)
@@ -184,11 +263,19 @@ func Build(root string, opts Options) (*Plan, error) {
 		plan.Files = append(plan.Files, fp)
 	}
 
-	fp, err := planSettings(abs, st)
-	if err != nil {
-		return nil, err
+	for _, h := range []struct {
+		host, path string
+		groups     []settings.Group
+	}{{host.Claude, settings.Path, settings.Desired()}, {host.Codex, settings.CodexPath, settings.DesiredCodex()}} {
+		if !hasHost(h.host) {
+			continue
+		}
+		fp, err := planSettings(abs, h.path, h.groups, st)
+		if err != nil {
+			return nil, err
+		}
+		plan.Files = append(plan.Files, fp)
 	}
-	plan.Files = append(plan.Files, fp)
 
 	skills, err := assets.Skills(applied, data)
 	if err != nil {
@@ -196,11 +283,15 @@ func Build(root string, opts Options) (*Plan, error) {
 	}
 	set := agentSet(assets, packs, det, skills)
 	set.Business = docs.business
-	agents, err := render.Agents(set)
-	if err != nil {
-		return nil, err
+	var whole []render.File
+	for _, h := range plan.Hosts {
+		agents, err := render.Agents(set, hostOf(h))
+		if err != nil {
+			return nil, err
+		}
+		whole = append(whole, agents...)
+		whole = append(whole, render.Skills(skills, hostOf(h))...)
 	}
-	whole := append(agents, render.Skills(skills)...)
 	wanted := map[string]bool{}
 	for _, f := range whole {
 		wanted[f.Path] = true
@@ -230,6 +321,7 @@ func Build(root string, opts Options) (*Plan, error) {
 	st.Packs = det.Packs
 	st.Facets = det.Facets
 	st.Workspaces = det.Workspaces
+	st.Hosts = plan.Hosts
 	return plan, nil
 }
 
@@ -296,16 +388,23 @@ func agentSet(assets *model.Assets, packs []*pack.Pack, det *detect.Result, skil
 	return set
 }
 
+// toolDirs hold the files SeniorKit generates for each AI tool.
+var toolDirs = []string{".claude", ".codex", ".agents"}
+
 // forgetMissing reconciles the state file with the disk: it drops the
 // entries of generated files that no longer exist, so they are re-created
-// instead of being kept deleted. With all false it does so only when the
-// whole .claude/ directory is gone, which is a reset, not a choice about
-// one file; a single deleted file stays deleted.
+// instead of being kept deleted. With all false it does so only when a
+// whole tool directory (.claude/, .codex/, .agents/) is gone, which is a
+// reset, not a choice about one file; a single deleted file stays deleted.
 func forgetMissing(root string, st *state.State, all bool) {
-	_, err := os.Stat(filepath.Join(root, ".claude"))
-	claudeGone := errors.Is(err, fs.ErrNotExist)
+	gone := map[string]bool{}
+	for _, d := range toolDirs {
+		_, err := os.Stat(filepath.Join(root, d))
+		gone[d] = errors.Is(err, fs.ErrNotExist)
+	}
 	for p := range st.Files {
-		if reset := all || (claudeGone && strings.HasPrefix(p, ".claude/")); !reset {
+		dir, _, _ := strings.Cut(p, "/")
+		if reset := all || gone[dir]; !reset {
 			continue
 		}
 		if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(p))); errors.Is(err, fs.ErrNotExist) {
@@ -475,7 +574,7 @@ func planMarkdown(root string, t render.Target, rules []*model.Rule, data model.
 	for _, b := range []struct {
 		ok    bool
 		block render.Block
-	}{{docs.business, render.BusinessBlock(t)}, {docs.plan, render.PlanBlock()}, {docs.deploy, render.DeployBlock()}} {
+	}{{docs.business, render.BusinessBlock(t)}, {docs.plan, render.PlanBlock(t)}, {docs.deploy, render.DeployBlock()}} {
 		if b.ok {
 			blocks = slices.Insert(blocks, at, b.block)
 			at++
@@ -494,15 +593,15 @@ func planMarkdown(root string, t render.Target, rules []*model.Rule, data model.
 	return fp, nil
 }
 
-func planSettings(root string, st *state.State) (FilePlan, error) {
-	fp := newPlan(root, settings.Path)
+func planSettings(root, path string, groups []settings.Group, st *state.State) (FilePlan, error) {
+	fp := newPlan(root, path)
 	existing, skip, err := readTarget(fp.abs)
 	if err != nil || skip != "" {
 		fp.Status, fp.Reason = StatusSkipped, skip
 		return fp, err
 	}
-	written := slices.Contains(st.Files[settings.Path].Blocks, settings.BlockID)
-	after, action, err := settings.Merge(existing, settings.Desired(), settings.Options{Written: written})
+	written := slices.Contains(st.Files[path].Blocks, settings.BlockID)
+	after, action, err := settings.Merge(existing, groups, settings.Options{Written: written, File: path})
 	if err != nil {
 		return fp, err
 	}
