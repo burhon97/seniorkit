@@ -7,13 +7,16 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/burhon97/senior-kit/cli/internal/host"
 	"github.com/burhon97/senior-kit/cli/internal/run"
+	"github.com/burhon97/senior-kit/cli/internal/state"
 )
 
 type runFlags struct {
@@ -79,6 +82,11 @@ func tierList() string {
 }
 
 func runRun(cmd *cobra.Command, f runFlags) error {
+	// Parallel runs start headless Claude Code sessions; Codex is not wired yet.
+	if st, err := state.Load(f.dir); err == nil && len(st.Hosts) > 0 && !slices.Contains(st.Hosts, host.Claude) {
+		return &ExitError{Code: ExitFailure, Err: fmt.Errorf("parallel runs need Claude Code for now; this project is set up for Codex only. " +
+			"Build one task at a time with $seniorkit-build, or add Claude Code with `seniorkit init --agent both`")}
+	}
 	opts := run.Options{Dir: f.dir, Max: f.max, Wait: !f.noWait, Decisions: map[string]string{}}
 	if f.maxCPU < 10 || f.maxCPU > 100 || f.minRAM < 0 || f.minDisk < 0 {
 		return &ExitError{Code: ExitFailure, Err: fmt.Errorf("--max-cpu must be 10 to 100, and --min-free-ram and --min-free-disk not negative")}

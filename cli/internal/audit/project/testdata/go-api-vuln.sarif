@@ -72,7 +72,7 @@
                 "text": "No CLAUDE.md: Claude Code has no project rules"
               },
               "help": {
-                "text": "Run `seniorkit init` to generate a stack-specific CLAUDE.md."
+                "text": "Run `seniorkit init` to generate a stack-specific CLAUDE.md. A project set up for Codex only needs AGENTS.md."
               },
               "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
               "defaultConfiguration": {
@@ -88,7 +88,7 @@
             {
               "id": "ai.no-hooks",
               "shortDescription": {
-                "text": "No Claude Code hooks enforce the rules"
+                "text": "No Claude Code or Codex hooks enforce the rules"
               },
               "help": {
                 "text": "Run `seniorkit init` to add hooks that block secrets and failing checks before a commit."
@@ -481,7 +481,7 @@
           "ruleIndex": 4,
           "level": "error",
           "message": {
-            "text": "No Claude Code hooks enforce the rules (applies to the repository)"
+            "text": "No Claude Code or Codex hooks enforce the rules (applies to the repository)"
           },
           "locations": [
             {

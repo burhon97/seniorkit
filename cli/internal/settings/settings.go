@@ -1,4 +1,5 @@
-// Package settings merges SeniorKit's hook entries into .claude/settings.json.
+// Package settings merges SeniorKit's hook entries into .claude/settings.json
+// and .codex/hooks.json.
 // It understands the file as JSON: user keys, hooks, and permissions are
 // never removed or reordered, and SeniorKit's own entries are recognized by
 // their command prefix, so re-running replaces them in place.
@@ -16,6 +17,11 @@ import (
 
 // Path is the settings file relative to the project root.
 const Path = ".claude/settings.json"
+
+// CodexPath is the Codex hooks file. It has the same "hooks" layout as the
+// Claude Code settings; Codex runs project hooks once the user trusts them
+// (the /hooks command).
+const CodexPath = ".codex/hooks.json"
 
 // BlockID is the pseudo-block recorded in the state file once SeniorKit has
 // written its hooks, so hooks the user removed are not added back.
@@ -50,8 +56,24 @@ func Desired() []Group {
 	}
 }
 
+// DesiredCodex returns the hook groups SeniorKit manages for Codex: file
+// changes arrive as apply_patch, commands as Bash.
+func DesiredCodex() []Group {
+	return []Group{
+		{Event: "PreToolUse", Matcher: "^(apply_patch|Bash|Edit|Write)$", Hooks: []Hook{
+			{Command: CommandPrefix + "secret-scan", Timeout: 30},
+		}},
+		{Event: "PreToolUse", Matcher: "^Bash$", Hooks: []Hook{
+			{Command: CommandPrefix + "pre-commit", Timeout: 600},
+			{Command: CommandPrefix + "dep-audit", Timeout: 300},
+		}},
+	}
+}
+
 // Options tunes a merge.
 type Options struct {
+	// File names the file in errors; Path when empty.
+	File string
 	// Written reports that SeniorKit wrote its hooks to this file before.
 	Written bool
 }
@@ -59,6 +81,10 @@ type Options struct {
 // Merge adds or refreshes SeniorKit's hook groups in existing (nil when the
 // file does not exist). Invalid JSON is an error: nothing is written then.
 func Merge(existing []byte, groups []Group, opts Options) ([]byte, merge.Action, error) {
+	file := opts.File
+	if file == "" {
+		file = Path
+	}
 	if existing == nil {
 		root := newObject()
 		apply(root, groups)
@@ -69,14 +95,14 @@ func Merge(existing []byte, groups []Group, opts Options) ([]byte, merge.Action,
 	}
 	v, err := decode(existing)
 	if err != nil {
-		return nil, "", fmt.Errorf("%s is not valid JSON (%w); fix it and re-run, nothing was written", Path, err)
+		return nil, "", fmt.Errorf("%s is not valid JSON (%w); fix it and re-run, nothing was written", file, err)
 	}
 	root, ok := v.(*object)
 	if !ok {
-		return nil, "", fmt.Errorf("%s: the top level must be a JSON object; nothing was written", Path)
+		return nil, "", fmt.Errorf("%s: the top level must be a JSON object; nothing was written", file)
 	}
 	if err := checkShape(root); err != nil {
-		return nil, "", fmt.Errorf("%s: %w; nothing was written", Path, err)
+		return nil, "", fmt.Errorf("%s: %w; nothing was written", file, err)
 	}
 	before := encode(root)
 	if opts.Written && !hasOurs(root) {

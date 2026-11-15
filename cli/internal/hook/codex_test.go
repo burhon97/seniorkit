@@ -1,0 +1,75 @@
+package hook
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+func codexPayload(t *testing.T, root, tool string, command any) *Input {
+	t.Helper()
+	data, err := json.Marshal(map[string]any{
+		"cwd": root, "hook_event_name": "PreToolUse", "tool_name": tool,
+		"tool_input": map[string]any{"command": command},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, err := ParseInput(strings.NewReader(string(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return in
+}
+
+// Codex sends file changes as apply_patch and commands as Bash, sometimes
+// as an argv array; secrets in either are blocked.
+func TestSecretScanCodex(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("CLAUDE_PROJECT_DIR", "")
+	cases := []struct {
+		name, tool string
+		command    any
+		block      string // "" allows
+	}{
+		{"added file", ApplyPatch, "*** Begin Patch\n*** Add File: cfg/aws.go\n+package cfg\n+\n+const k = \"" + awsKey + "\"\n*** End Patch\n", "cfg/aws.go:3"},
+		{"updated file", ApplyPatch, "*** Begin Patch\n*** Update File: main.go\n@@ func main\n-\told()\n+\tkey := \"" + stripeKey + "\"\n*** End Patch", "main.go"},
+		{"moved file", ApplyPatch, "*** Begin Patch\n*** Update File: a.go\n*** Move to: b.go\n@@\n+x := \"" + slackTok + "\"\n*** End Patch", "b.go"},
+		{"removed line only", ApplyPatch, "*** Begin Patch\n*** Update File: main.go\n@@\n-k := \"" + awsKey + "\"\n+k := os.Getenv(\"K\")\n*** End Patch", ""},
+		{"clean patch", ApplyPatch, "*** Begin Patch\n*** Add File: a.txt\n+hello\n*** Delete File: b.txt\n*** End Patch", ""},
+		{"argv command", "exec_command", []string{"bash", "-lc", "echo " + awsKey + " > k.txt"}, "command"},
+		{"string command", "Bash", "curl -H 'Authorization: Bearer " + stripeKey + "' x", "command"},
+		{"clean command", "shell", []string{"ls", "-la"}, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			res := SecretScan(context.Background(), codexPayload(t, root, c.tool, c.command))
+			switch {
+			case c.block == "" && res.Blocked:
+				t.Errorf("blocked: %s", res.Reason)
+			case c.block != "" && (!res.Blocked || !strings.Contains(res.Reason, c.block)):
+				t.Errorf("want a block naming %q, got %+v", c.block, res)
+			}
+		})
+	}
+}
+
+func TestCommandText(t *testing.T) {
+	for raw, want := range map[string]string{
+		`"git commit -m x"`:                "git commit -m x",
+		`["bash","-lc","git commit -m x"]`: "git commit -m x",
+		`["git","commit","-m","x"]`:        "git commit -m x",
+		`42`:                               "",
+		``:                                 "",
+	} {
+		if got := commandText(json.RawMessage(raw)); got != want {
+			t.Errorf("%s: got %q, want %q", raw, got, want)
+		}
+	}
+	// Codex's shell tools count as Bash, so the commit checks run.
+	in := codexPayload(t, t.TempDir(), "exec_command", []string{"bash", "-lc", "git commit -am wip"})
+	if in.ToolName != "Bash" || in.ToolInput.Command != "git commit -am wip" {
+		t.Errorf("%+v", in)
+	}
+}

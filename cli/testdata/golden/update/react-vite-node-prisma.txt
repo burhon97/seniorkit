@@ -3,6 +3,8 @@ Stack changes since the last run:
   - orm: drizzle
   → 3 rule(s) added, 2 removed
 
+Setting up for Claude Code (chosen with $SENIORKIT_AGENT).
+
 CLAUDE.md: update (4 unchanged, 3 update)
 --- a/CLAUDE.md
 +++ b/CLAUDE.md

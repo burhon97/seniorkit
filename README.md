@@ -16,6 +16,8 @@ brew install burhon97/tap/seniorkit
 go install github.com/burhon97/senior-kit/cli/cmd/seniorkit@latest
 ```
 
+Then run `seniorkit setup` to add SeniorKit's commands to Claude Code and Codex. SeniorKit detects which of them it runs in and sets the project up for that tool (`/seniorkit:init` in Claude Code, `$seniorkit-init` in Codex).
+
 Release archives for macOS, Linux, and Windows are signed; see [how to verify them](docs/releasing.md#verifying-a-release). Then follow the [quick start](docs/quick-start.md).
 
 ## Documentation

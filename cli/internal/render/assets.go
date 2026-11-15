@@ -42,7 +42,23 @@ type AgentSet struct {
 	Business bool
 }
 
+// Host is the AI coding tool the generated agents and skills are for.
+type Host struct {
+	Name     string // HostClaude or HostCodex
+	Doc      string // the rules file it loads
+	Cmd      string // how the user runs a SeniorKit command, before its name
+	SkillDir string // where project skills live
+	SkillHow string // how an agent loads a skill
+}
+
+// Hosts SeniorKit generates for.
+var (
+	Claude = Host{Name: "claude", Doc: "CLAUDE.md", Cmd: "/seniorkit:", SkillDir: ".claude/skills", SkillHow: "with the Skill tool"}
+	Codex  = Host{Name: "codex", Doc: "AGENTS.md", Cmd: "$seniorkit-", SkillDir: ".agents/skills", SkillHow: "by reading its `SKILL.md` in `.agents/skills/`"}
+)
+
 type agentData struct {
+	Host     Host
 	Name     string
 	Kind     string // pack.Agent*
 	Business bool
@@ -63,7 +79,9 @@ type agentSkill struct {
 // detected side (frontend, backend), then a security reviewer, a test
 // writer, and a QA engineer for the whole project. Each agent preloads the skills of its role.
 // A project with no detected side gets one developer and one code reviewer.
-func Agents(set AgentSet) ([]File, error) {
+//
+// For Codex the same agents become .codex/agents/<name>.toml files.
+func Agents(set AgentSet, h Host) ([]File, error) {
 	type job struct {
 		tmpl string
 		data agentData
@@ -85,7 +103,7 @@ func Agents(set AgentSet) ([]File, error) {
 			{"reviewer.md", rev, dev, pack.AgentReviewer},
 		} {
 			d := sideData(side, set.Skills, j.kind)
-			d.Name, d.Peer, d.Kind, d.Business = j.name, j.peer, j.kind, set.Business
+			d.Name, d.Peer, d.Kind, d.Business, d.Host = j.name, j.peer, j.kind, set.Business, h
 			jobs = append(jobs, job{j.tmpl, d})
 		}
 	}
@@ -97,7 +115,7 @@ func Agents(set AgentSet) ([]File, error) {
 		{"qa-engineer", pack.AgentQA},
 	} {
 		d := sideData(whole, set.Skills, j.kind)
-		d.Name, d.Kind, d.Business = j.name, j.kind, set.Business
+		d.Name, d.Kind, d.Business, d.Host = j.name, j.kind, set.Business, h
 		jobs = append(jobs, job{j.name + ".md", d})
 	}
 
@@ -106,6 +124,10 @@ func Agents(set AgentSet) ([]File, error) {
 		var b strings.Builder
 		if err := agentTemplates.ExecuteTemplate(&b, j.tmpl, j.data); err != nil {
 			return nil, fmt.Errorf("agent %s: %w", j.data.Name, err)
+		}
+		if h.Name == Codex.Name {
+			out = append(out, File{Path: path.Join(".codex/agents", j.data.Name+".toml"), Content: codexAgent(b.String())})
+			continue
 		}
 		out = append(out, File{Path: path.Join(".claude/agents", j.data.Name+".md"), Content: []byte(b.String())})
 	}
@@ -154,11 +176,11 @@ func skillMeta(s model.Skill) (name, desc string) {
 	return name, desc
 }
 
-// Skills maps rendered pack skills to their files.
-func Skills(skills []model.Skill) []File {
+// Skills maps rendered pack skills to their files in the host's skill folder.
+func Skills(skills []model.Skill, h Host) []File {
 	out := make([]File, 0, len(skills))
 	for _, s := range skills {
-		out = append(out, File{Path: path.Join(".claude/skills", s.ID, "SKILL.md"), Content: []byte(s.Body)})
+		out = append(out, File{Path: path.Join(h.SkillDir, s.ID, "SKILL.md"), Content: []byte(s.Body)})
 	}
 	return out
 }

@@ -17,7 +17,7 @@ import (
 // scan reads.
 const maxUntracked = 2000
 
-// SecretScan blocks a Write/Edit whose new content, or a git commit whose
+// SecretScan blocks a Write/Edit (or a Codex apply_patch) whose new content, or a git commit whose
 // changes, contain a likely secret.
 func SecretScan(ctx context.Context, in *Input) Result {
 	root := in.Root()
@@ -45,6 +45,14 @@ func SecretScan(ctx context.Context, in *Input) Result {
 		findings = noLines(sc.ScanFile(relPath(root, ti.FilePath), []byte(b.String())))
 	case "NotebookEdit":
 		findings = noLines(sc.ScanFile(relPath(root, ti.NotebookPath), []byte(ti.NewSource)))
+	case ApplyPatch:
+		for _, f := range parsePatch(ti.Command) {
+			fs := sc.ScanFile(relPath(root, f.Path), []byte(f.Added))
+			if !f.New {
+				fs = noLines(fs)
+			}
+			findings = append(findings, fs...)
+		}
 	case "Bash":
 		findings = sc.ScanCommand(ti.Command)
 		if c, ok := ParseCommit(ti.Command); ok {

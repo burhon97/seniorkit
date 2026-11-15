@@ -28,6 +28,12 @@
       "type": "object",
       "additionalProperties": { "type": "array", "items": { "type": "string" } }
     },
+    "hosts": {
+      "description": "The AI coding tools the project is set up for.",
+      "type": "array",
+      "items": { "enum": ["claude", "codex"] }
+    },
+    "hostsWhy": { "description": "How the tools were chosen.", "type": "string" },
     "workspaces": {
       "description": "Only for a monorepo: each package with its own packs and facets. dir is \"\" for the repository root.",
       "type": "array",

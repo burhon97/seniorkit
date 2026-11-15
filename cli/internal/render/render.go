@@ -88,13 +88,17 @@ const PlanPath = "plan/README.md"
 // PlanBlock is the managed block that points to the plan. The plan is not
 // imported: sessions read it when choosing or finishing work, which keeps
 // every session's context small.
-func PlanBlock() Block {
+func PlanBlock(t Target) Block {
+	next := "`/seniorkit:plan`"
+	if t.Name != model.TargetClaude {
+		next = "`$seniorkit-plan` in Codex (`/seniorkit:plan` in Claude Code)"
+	}
 	return Block{ID: "plan", Body: "## Plan\n\n" +
 		"The task plan starts at `" + PlanPath + "` (it says whether tasks live in `plan/` or in a project-management tool). " +
 		"Read it when choosing or finishing work, and work on the current phase's tasks in order.\n\n" +
 		"- When a task is done and its checks pass, mark it done there in the same change, and offer to save it as a checkpoint: a commit of only that task, with the message `T-<n>: <title>`, so it can be undone.\n" +
 		"- Ask the user before adding, removing, or reordering tasks.\n" +
-		"- When every task of the phase is done, suggest `/seniorkit:plan` for the next phase.\n"}
+		"- When every task of the phase is done, suggest " + next + " for the next phase.\n"}
 }
 
 // DeployPath is the user-owned record of where the app runs: the host, the

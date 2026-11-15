@@ -19,6 +19,8 @@ import (
 	"github.com/burhon97/senior-kit/cli/internal/buildinfo"
 	"github.com/burhon97/senior-kit/cli/internal/generate"
 	"github.com/burhon97/senior-kit/cli/internal/hook"
+	"github.com/burhon97/senior-kit/cli/internal/host"
+	"github.com/burhon97/senior-kit/cli/internal/model"
 	"github.com/burhon97/senior-kit/cli/internal/render"
 	"github.com/burhon97/senior-kit/cli/internal/settings"
 	"github.com/burhon97/senior-kit/cli/internal/state"
@@ -82,7 +84,7 @@ func Run(ctx context.Context, root string, opts Options) []Check {
 
 	// The hooks call `seniorkit` by name, so it must resolve on PATH.
 	if bin, err := lookPath("seniorkit"); err != nil {
-		add("on-path", StatusFail, "seniorkit is not on PATH, so the Claude Code hooks cannot run it",
+		add("on-path", StatusFail, "seniorkit is not on PATH, so the hooks cannot run it",
 			"install seniorkit (brew install seniorkit) or add its directory to PATH")
 	} else {
 		cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -108,7 +110,14 @@ func Run(ctx context.Context, root string, opts Options) []Check {
 		add("state", StatusOK, fmt.Sprintf("%s: %d pack(s), written by seniorkit %s", state.Path, len(st.Packs), st.ToolVersion), "")
 	}
 
+	hosts := []string{host.Claude}
+	if st != nil && len(st.Hosts) > 0 {
+		hosts = st.Hosts
+	}
 	for _, t := range render.Targets {
+		if t.Name == model.TargetClaude && !slices.Contains(hosts, host.Claude) {
+			continue
+		}
 		if _, err := os.Stat(filepath.Join(root, t.File)); err != nil {
 			add("config:"+t.File, StatusWarn, t.File+" is missing", "seniorkit update")
 		} else {
@@ -116,7 +125,16 @@ func Run(ctx context.Context, root string, opts Options) []Check {
 		}
 	}
 
-	out = append(out, hooksCheck(root))
+	if slices.Contains(hosts, host.Claude) {
+		out = append(out, hooksCheck(root, "hooks", settings.Path, settings.Desired(), "Claude Code"))
+	}
+	if slices.Contains(hosts, host.Codex) {
+		c := hooksCheck(root, "hooks:codex", settings.CodexPath, settings.DesiredCodex(), "Codex")
+		if c.Status == StatusOK {
+			c.Message += "; Codex runs them once you trust them (/hooks in Codex)"
+		}
+		out = append(out, c)
+	}
 	if st != nil && len(st.Packs) > 0 {
 		out = append(out, staleCheck(root))
 		out = append(out, toolChecks(root)...)
@@ -135,11 +153,11 @@ func Healthy(cs []Check) bool {
 	return !slices.ContainsFunc(cs, func(c Check) bool { return c.Status == StatusFail })
 }
 
-func hooksCheck(root string) Check {
-	c := Check{ID: "hooks"}
-	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(settings.Path))) //nolint:gosec // G304: fixed path under root
+func hooksCheck(root, id, path string, desired []settings.Group, tool string) Check {
+	c := Check{ID: id}
+	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path))) //nolint:gosec // G304: fixed path under root
 	if errors.Is(err, fs.ErrNotExist) {
-		c.Status, c.Message, c.Fix = StatusFail, settings.Path+" is missing, so no hooks enforce the rules", "seniorkit update"
+		c.Status, c.Message, c.Fix = StatusFail, path+" is missing, so no hooks enforce the rules", "seniorkit update"
 		return c
 	}
 	if err != nil {
@@ -154,7 +172,7 @@ func hooksCheck(root string) Check {
 		} `json:"hooks"`
 	}
 	if err := json.Unmarshal(data, &doc); err != nil {
-		c.Status, c.Message, c.Fix = StatusFail, settings.Path+" is not valid JSON: "+err.Error(), "fix the file; Claude Code ignores it until then"
+		c.Status, c.Message, c.Fix = StatusFail, path+" is not valid JSON: "+err.Error(), "fix the file; "+tool+" ignores it until then"
 		return c
 	}
 	have := map[string]bool{}
@@ -166,7 +184,7 @@ func hooksCheck(root string) Check {
 		}
 	}
 	var missing []string
-	for _, g := range settings.Desired() {
+	for _, g := range desired {
 		for _, h := range g.Hooks {
 			if !have[h.Command] {
 				missing = append(missing, strings.TrimPrefix(h.Command, settings.CommandPrefix))
@@ -178,7 +196,7 @@ func hooksCheck(root string) Check {
 		c.Fix = "seniorkit update (if you removed them on purpose, this is expected)"
 		return c
 	}
-	c.Status, c.Message = StatusOK, "secret-scan, pre-commit, and dep-audit hooks registered"
+	c.Status, c.Message = StatusOK, tool+": secret-scan, pre-commit, and dep-audit hooks registered"
 	return c
 }
 
