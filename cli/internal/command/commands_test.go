@@ -37,7 +37,7 @@ func exitCode(err error) int {
 }
 
 func TestHookCommandExitCodes(t *testing.T) {
-	dir := t.TempDir()
+	dir := filepath.ToSlash(t.TempDir()) // a JSON string: no backslashes
 	key := "AKIA" + "Q3ZJ7W2KXN4RT5PL"
 	blocked := `{"cwd": "` + dir + `", "tool_name": "Write", "tool_input": {"file_path": "` + dir + `/a.ts", "content": "k = '` + key + `'"}}`
 	out, err := execute(t, blocked, "hook", "secret-scan")

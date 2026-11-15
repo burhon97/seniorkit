@@ -191,6 +191,7 @@ func (c Claude) Start(ctx context.Context, s SessionSpec) (*Session, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start %s: %w", c.bin(), err)
 	}
+	trackGroup(cmd)
 	events := make(chan Event, 64)
 	sess := &Session{Events: events, cmd: cmd, done: make(chan error, 1)}
 	go func() {
@@ -206,7 +207,9 @@ func (c Claude) Start(ctx context.Context, s SessionSpec) (*Session, error) {
 				events <- ev
 			}
 		}
-		sess.done <- cmd.Wait()
+		err := cmd.Wait()
+		untrackGroup(cmd)
+		sess.done <- err
 	}()
 	return sess, nil
 }

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -221,7 +222,7 @@ func TestGitHookBlocksSecretCommit(t *testing.T) {
 	gitInit(t, dir)
 	mustInit(t, dir, "--git-hooks")
 	info, err := os.Stat(filepath.Join(dir, ".git/hooks/pre-commit"))
-	if err != nil || info.Mode().Perm()&0o100 == 0 {
+	if err != nil || (info.Mode().Perm()&0o100 == 0 && runtime.GOOS != "windows") { // Git for Windows runs hooks without modes
 		t.Fatalf("hook not installed as executable: %v", err)
 	}
 
