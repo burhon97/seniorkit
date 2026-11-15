@@ -163,6 +163,10 @@ type SessionSpec struct {
 	Allowed []string // --allowedTools
 	Env     []string // extra KEY=VALUE pairs
 	Log     io.Writer
+	// Model is the task's tier, mapped to the agent's model by Routing;
+	// empty keeps the user's default model.
+	Model   ModelTier
+	Routing Routing
 }
 
 // Start launches a session. Its events arrive on Events, which closes when
@@ -172,13 +176,15 @@ func (c Claude) Start(ctx context.Context, s SessionSpec) (*Session, error) {
 	if s.Resume != "" {
 		args = append(args, "--resume", s.Resume)
 	}
+	margs, menv := claudeModelArgs(s)
+	args = append(args, margs...)
 	if len(s.Allowed) > 0 {
 		args = append(args, "--allowedTools")
 		args = append(args, s.Allowed...)
 	}
 	cmd := exec.CommandContext(ctx, c.bin(), args...) //nolint:gosec // G204: the claude binary with SeniorKit's own arguments
 	cmd.Dir = s.Dir
-	cmd.Env = append(os.Environ(), s.Env...)
+	cmd.Env = append(append(os.Environ(), s.Env...), menv...)
 	cmd.Stdin = nil
 	setProcessGroup(cmd)
 	out, err := cmd.StdoutPipe()
@@ -212,6 +218,24 @@ func (c Claude) Start(ctx context.Context, s SessionSpec) (*Session, error) {
 		sess.done <- err
 	}()
 	return sess, nil
+}
+
+// claudeModelArgs sets the session's model and pins every subagent to it:
+// with CLAUDE_CODE_SUBAGENT_MODEL_FORCE the Agent tool cannot pick another
+// model, so nothing stronger than the approved one runs. If the model is
+// unavailable, Claude Code falls back to the next cheaper one, never up.
+func claudeModelArgs(s SessionSpec) (args, env []string) {
+	if s.Model == "" {
+		return nil, nil
+	}
+	model := s.Routing.claudeModel(s.Model)
+	args = []string{"--model", model}
+	if low := s.Model.lower(); low != "" {
+		if fb := s.Routing.claudeModel(low); fb != model {
+			args = append(args, "--fallback-model", fb)
+		}
+	}
+	return args, []string{"CLAUDE_CODE_SUBAGENT_MODEL=" + model, "CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1"}
 }
 
 // Wait returns the exit error once Events is closed.

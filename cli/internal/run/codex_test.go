@@ -107,7 +107,7 @@ func TestCodexArgs(t *testing.T) {
 	if i := slices.Index(resume, "resume"); i < 0 || resume[i+1] != "0199a" || resume[len(resume)-1] != "Continue." || slices.Index(resume, "--sandbox") > i {
 		t.Errorf("resume args %v", resume)
 	}
-	if p := buildPrompt(Codex{}, Task{ID: "T-2"}, "", 3101); !strings.HasPrefix(p, "$seniorkit-build T-2") || strings.Contains(p, "Bash tool's background option") {
+	if p := buildPrompt(Codex{}, Task{ID: "T-2"}, "", 3101, promptModel{}); !strings.HasPrefix(p, "$seniorkit-build T-2") || strings.Contains(p, "Bash tool's background option") {
 		t.Errorf("codex prompt:\n%s", p)
 	}
 }

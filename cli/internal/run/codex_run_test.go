@@ -118,7 +118,7 @@ func TestCodexRunParallelAndMerge(t *testing.T) {
 			t.Errorf("%s tokens %d, want 1300", task.ID, task.Tokens)
 		}
 	}
-	if h := LoadHistory(filepath.Join(f.opts.ConfigDir, "run-history.json")); !h.Estimate(TierUnknown, "S").Measured {
+	if h := LoadHistory(filepath.Join(f.opts.ConfigDir, "run-history.json")); !h.EstimateModel("codex", TierUnknown, "S", ModelLight).Measured {
 		t.Errorf("no cost learned: %+v", h)
 	}
 }

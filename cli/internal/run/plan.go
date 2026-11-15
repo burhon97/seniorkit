@@ -24,7 +24,9 @@ type Task struct {
 	Depends []string `json:"dependsOn,omitempty"`
 	Size    string   `json:"size,omitempty"` // S, M, or L
 	Area    string   `json:"area,omitempty"`
-	File    string   `json:"file"`
+	// Model is the tier the plan asks for (its Model line), if any.
+	Model ModelTier `json:"planModel,omitempty"`
+	File  string    `json:"file"`
 	// Exclusive tasks change the database schema or the dependencies, which
 	// conflict with any parallel work, so they run alone.
 	Exclusive bool `json:"exclusive,omitempty"`
@@ -34,7 +36,7 @@ type Task struct {
 
 var (
 	taskRe      = regexp.MustCompile(`^\s*[-*]\s+\[([ xX])\]\s+\*\*(T-(\d+))\*\*\s*(.*)$`)
-	fieldRe     = regexp.MustCompile(`^\s*(?:[-*]\s+)?\**(Depends on|Size|Area)\**\s*:\s*\**\s*(.*)$`)
+	fieldRe     = regexp.MustCompile(`^\s*(?:[-*]\s+)?\**(Depends on|Size|Area|Model)\**\s*:\s*\**\s*(.*)$`)
 	taskIDRe    = regexp.MustCompile(`T-\d+`)
 	exclusiveRe = regexp.MustCompile(`(?i)\b(database|schema|migrations?|migrate|install|dependenc(y|ies)|packages?|lockfile)\b`)
 	headingRe   = regexp.MustCompile(`^\s*#`)
@@ -105,6 +107,11 @@ func parsePlan(src, file string) []Task {
 			}
 		case "Area":
 			cur.Area = strings.ToLower(value)
+		case "Model":
+			first, _, _ := strings.Cut(value, " ")
+			if t, ok := ParseModelTier(strings.Trim(first, ",.;()")); ok {
+				cur.Model = t
+			}
 		}
 	}
 	flush()

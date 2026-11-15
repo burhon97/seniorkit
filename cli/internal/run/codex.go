@@ -66,6 +66,15 @@ func (c Codex) args(s SessionSpec) []string {
 	for _, d := range c.Writable {
 		args = append(args, "--add-dir", d)
 	}
+	if s.Model != "" {
+		m := s.Routing.codexModel(s.Model)
+		if m.Model != "" {
+			args = append(args, "--model", m.Model)
+		}
+		if m.Effort != "" {
+			args = append(args, "-c", fmt.Sprintf("model_reasoning_effort=%q", m.Effort))
+		}
+	}
 	if s.Resume != "" {
 		args = append(args, "resume", s.Resume)
 	}

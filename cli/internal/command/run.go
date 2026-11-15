@@ -33,6 +33,10 @@ type runFlags struct {
 	minRAM  float64
 	minDisk float64
 	agent   string
+	model   string
+	approve []string
+	reject  []string
+	skip    []string
 }
 
 func newRunCmd() *cobra.Command {
@@ -57,6 +61,15 @@ a task really costs on your plan and keeps a reserve free. A task that reaches a
 and continues in the same session after the reset; with --no-wait the run stops instead.
 Nothing is pushed.
 
+Each task runs on the cheapest model that can do it: Claude Code's Haiku for simple, bounded
+work (docs, copy, styling), Sonnet for ordinary features, fixes, and tests, and Opus for
+architecture, security, money, data migrations, and hard debugging (in Codex: low, medium, or
+high reasoning). The plan's Model line, rules in .seniorkit/models.json, and --model change the
+pick. Every subagent of a task runs on the task's model. An agent that finds its model is not
+enough asks for a stronger one and waits: it continues on the stronger model only after you
+approve with --approve-model, and never on silence. --reject-model keeps its model, --skip skips
+the task.
+
 Without --yes it only shows what it would start (one tiny AI call checks the usage).
 
 Exit codes: 0 done, 1 error, 3 tasks would start (not confirmed).`,
@@ -70,7 +83,11 @@ Exit codes: 0 done, 1 error, 3 tasks would start (not confirmed).`,
 	fl.BoolVar(&f.asJSON, "json", false, "print the report as JSON")
 	fl.BoolVar(&f.status, "status", false, "show the progress of the current or last run")
 	fl.BoolVar(&f.noWait, "no-wait", false, "stop instead of waiting when a usage limit blocks the next task")
-	fl.IntVar(&f.max, "max", run.DefaultMax, "the most tasks to run at once")
+	fl.IntVar(&f.max, "max", 0, fmt.Sprintf("the most tasks to run at once (default %d, or maxParallel in %s)", run.DefaultMax, run.RoutingPath))
+	fl.StringVar(&f.model, "model", "", "run every task on this model: haiku, sonnet, or opus (Codex: low, medium, or high reasoning); default: chosen per task")
+	fl.StringArrayVar(&f.approve, "approve-model", nil, "approve the stronger model a task asked for, by task id or all (repeatable)")
+	fl.StringArrayVar(&f.reject, "reject-model", nil, "decline a task's request for a stronger model; it continues on its model (repeatable)")
+	fl.StringArrayVar(&f.skip, "skip", nil, "skip a task that asked for a stronger model (repeatable)")
 	fl.StringVar(&f.plan, "plan", "", "your Claude or Codex plan, when SeniorKit cannot detect it: "+tierList()+" (remembered)")
 	fl.StringVar(&f.agent, "agent", "", "the AI tool that runs the tasks: claude or codex (default: the project's, or the one SeniorKit runs in)")
 	fl.StringArrayVar(&f.decides, "decide", nil, `an answer for a task that needs a decision, as T-3="text" (repeatable)`)
@@ -94,7 +111,28 @@ func runRun(cmd *cobra.Command, f runFlags) error {
 	if err != nil {
 		return &ExitError{Code: ExitFailure, Err: err}
 	}
-	opts := run.Options{Dir: f.dir, Max: f.max, Wait: !f.noWait, Decisions: map[string]string{}, Agent: agent}
+	opts := run.Options{Dir: f.dir, Max: f.max, Wait: !f.noWait, Decisions: map[string]string{}, Agent: agent, ModelDecisions: map[string]string{}}
+	if f.max < 0 {
+		return &ExitError{Code: ExitFailure, Err: fmt.Errorf("--max must be 1 or more")}
+	}
+	if m := strings.ToLower(f.model); m != "" && m != "auto" {
+		t, ok := run.ParseModelTier(m)
+		if !ok {
+			return &ExitError{Code: ExitFailure, Err: fmt.Errorf("unknown --model %q: use haiku, sonnet, or opus (or low, medium, high for Codex), or auto", f.model)}
+		}
+		opts.Model = t
+	}
+	for decision, ids := range map[string][]string{run.ModelApprove: f.approve, run.ModelReject: f.reject, run.ModelSkip: f.skip} {
+		for _, id := range ids {
+			if id != "all" && !strings.HasPrefix(id, "T-") {
+				return &ExitError{Code: ExitFailure, Err: fmt.Errorf("--%s-model %q: use a task id such as T-3, or all", decision, id)}
+			}
+			if prev, dup := opts.ModelDecisions[id]; dup && prev != decision {
+				return &ExitError{Code: ExitFailure, Err: fmt.Errorf("%s has two model answers: %s and %s", id, prev, decision)}
+			}
+			opts.ModelDecisions[id] = decision
+		}
+	}
 	if f.maxCPU < 10 || f.maxCPU > 100 || f.minRAM < 0 || f.minDisk < 0 {
 		return &ExitError{Code: ExitFailure, Err: fmt.Errorf("--max-cpu must be 10 to 100, and --min-free-ram and --min-free-disk not negative")}
 	}
@@ -232,7 +270,8 @@ func agentShort(name string) string {
 var statusText = map[run.TaskStatus]string{
 	run.StatusRunning: "running", run.StatusPaused: "paused at a usage limit", run.StatusDecision: "needs your decision",
 	run.StatusMerged: "done and merged", run.StatusConflict: "not merged (conflict)", run.StatusChecks: "not merged (checks failed)",
-	run.StatusFailed: "failed",
+	run.StatusFailed: "failed", run.StatusModel: "needs your OK for a stronger model", run.StatusBlocked: "blocked",
+	run.StatusSkipped: "skipped",
 }
 
 func printRun(w io.Writer, rep *run.Report, asJSON bool, mode string) error {
@@ -262,6 +301,15 @@ func printRun(w io.Writer, rep *run.Report, asJSON bool, mode string) error {
 	}
 	if mode != "status" {
 		printCapacity(w, rep)
+		models := "chosen per task"
+		if !rep.AutoModel {
+			models = "fixed (--model, or automatic selection is off)"
+		}
+		upgrade := "a task that needs a stronger model waits for your OK"
+		if rep.Escalation == "never" {
+			upgrade = "requests for a stronger model are declined (" + run.RoutingPath + ")"
+		}
+		fmt.Fprintf(w, "Models: %s; %s.\n", models, upgrade)
 	}
 	if mode == "status" {
 		state := "finished"
@@ -285,7 +333,9 @@ func printRun(w io.Writer, rep *run.Report, asJSON bool, mode string) error {
 				if c.Measured {
 					src = "measured"
 				}
-				fmt.Fprintf(w, "  %s %s (size %s, about %s of the five-hour window, %s)\n", t.ID, t.Title, orDash(t.Size), pct(c.FiveHour), src)
+				rt := rep.Routes[t.ID]
+				fmt.Fprintf(w, "  %s %s: %s (%s), size %s, about %s tokens and %s of the five-hour window (%s)\n",
+					t.ID, t.Title, rt.Name, rt.Why, orDash(t.Size), humanCount(rt.Tokens), pct(c.FiveHour), src)
 			}
 		}
 		usageWait := false
@@ -311,8 +361,14 @@ func printRun(w io.Writer, rep *run.Report, asJSON bool, mode string) error {
 		fmt.Fprintln(w, "\nTasks:")
 		for _, t := range rep.Tasks {
 			fmt.Fprintf(w, "  %s %s: %s", t.ID, t.Title, statusText[t.Status])
+			if t.ModelName != "" {
+				fmt.Fprintf(w, " on %s", t.ModelName)
+			}
 			if t.Tokens > 0 {
 				fmt.Fprintf(w, " [%s tokens", humanCount(t.Tokens))
+				if t.Budget > 0 {
+					fmt.Fprintf(w, " of about %s", humanCount(t.Budget))
+				}
 				if t.PeakRAM > 0 {
 					fmt.Fprintf(w, ", peak %s RAM", gb(t.PeakRAM))
 				}
