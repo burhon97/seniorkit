@@ -164,10 +164,16 @@ func verify(ctx context.Context, root string, opts Options) Result {
 			failed = append(failed, fmt.Sprintf("`%s` did not run: the %s budget for all checks ran out.", c, timeout))
 			continue
 		}
+		// A wrapper such as ./mvnw exists but fails without a JDK; that is a
+		// missing tool, not a failed check.
+		if need := missingNeed(ctx, c.Argv[0]); need != "" {
+			res.warn("`%s` skipped: it needs %s, which is not installed; run `seniorkit doctor --fix` to install it", c, need)
+			continue
+		}
 		r := run(ctx, filepath.Join(root, filepath.FromSlash(c.Dir)), c.Argv, left)
 		switch {
 		case r.NotFound:
-			res.warn("`%s` skipped: %s is not installed", c, c.Argv[0])
+			res.warn("`%s` skipped: %s is not installed; run `seniorkit doctor --fix` to install it", c, c.Argv[0])
 		case r.TimedOut:
 			failed = append(failed, fmt.Sprintf("`%s` timed out after %s. Fix the hang or raise the limit with `seniorkit hook pre-commit --timeout`.\n%s",
 				c, timeout, indent(lastLines(r.Output, 20))))

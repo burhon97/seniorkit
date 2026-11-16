@@ -65,3 +65,14 @@ seniorkit audit --upload
 ```
 
 Before anything is sent, SeniorKit lists exactly which fields will be uploaded and asks you to confirm. Add `--print-payload` to see the JSON without sending it, or `--redact-paths` to replace file paths with hashes.
+
+## Missing tools
+
+The commit checks call your stack's tools (for example Maven, govulncheck, or pip-audit). When one is missing, the check is skipped with a warning. To install it:
+
+```sh
+seniorkit doctor --fix            # asks before each install and shows the exact command
+seniorkit doctor --fix --tool mvn # only Maven (and nothing else)
+```
+
+SeniorKit installs only with your OK, using Homebrew, winget, `go install`, npm, pipx, or uv, whichever you have. When none fits, `seniorkit doctor` prints the tool's install link instead.

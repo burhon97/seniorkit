@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/burhon97/senior-kit/cli/internal/toolinstall"
 )
 
 // tailSize is how much command output is kept for the block message.
@@ -22,8 +24,11 @@ type runResult struct {
 	Err      error // could not start, or failed other than by exit code
 }
 
-// lookPath is replaced in tests.
-var lookPath = exec.LookPath
+// lookPath and missingNeed are replaced in tests.
+var (
+	lookPath    = exec.LookPath
+	missingNeed = toolinstall.MissingNeed
+)
 
 // exitNotFound is the shell's "command not found" status: a script such as
 // `npm test` ran, but the tool it calls is not installed.

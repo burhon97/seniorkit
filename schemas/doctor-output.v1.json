@@ -20,7 +20,29 @@
           "id": { "type": "string", "description": "Stable id, e.g. cli-version, on-path, state, hooks, tool:govulncheck." },
           "status": { "enum": ["ok", "warn", "fail"] },
           "message": { "type": "string" },
-          "fix": { "type": "string", "description": "What to run or change; present for warn and fail." }
+          "fix": { "type": "string", "description": "What to run or change; present for warn and fail." },
+          "install": {
+            "type": "array",
+            "minItems": 2,
+            "items": { "type": "string" },
+            "description": "The command `seniorkit doctor --fix` runs, after asking, to install a missing tool (argv, no shell). Absent when no known installer is available."
+          }
+        }
+      }
+    },
+    "installs": {
+      "type": "array",
+      "description": "Present with --fix: each install offered, in order (a tool's dependencies first).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tool", "package", "command", "status"],
+        "properties": {
+          "tool": { "type": "string", "description": "The command as doctor names it, e.g. mvn or java." },
+          "package": { "type": "string", "description": "What gets installed, e.g. Maven." },
+          "command": { "type": "array", "items": { "type": "string" } },
+          "status": { "enum": ["installed", "failed", "skipped", "pending"], "description": "skipped: the user declined; pending: not approved (non-interactive without --yes)." },
+          "error": { "type": "string" }
         }
       }
     }

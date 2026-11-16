@@ -11,7 +11,9 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -24,6 +26,7 @@ import (
 	"github.com/burhon97/senior-kit/cli/internal/render"
 	"github.com/burhon97/senior-kit/cli/internal/settings"
 	"github.com/burhon97/senior-kit/cli/internal/state"
+	"github.com/burhon97/senior-kit/cli/internal/toolinstall"
 )
 
 // Status of one check.
@@ -42,6 +45,9 @@ type Check struct {
 	Status  Status `json:"status"`
 	Message string `json:"message"`
 	Fix     string `json:"fix,omitempty"`
+	// Install is the command `seniorkit doctor --fix` runs, after asking, to
+	// install the missing tool; empty when no known installer is available.
+	Install []string `json:"install,omitempty"`
 }
 
 // Options tunes a run.
@@ -137,7 +143,7 @@ func Run(ctx context.Context, root string, opts Options) []Check {
 	}
 	if st != nil && len(st.Packs) > 0 {
 		out = append(out, staleCheck(root))
-		out = append(out, toolChecks(root)...)
+		out = append(out, toolChecks(ctx, root)...)
 	}
 	if _, err := lookPath("git"); err != nil {
 		add("tool:git", StatusFail, "git is not installed; commit checks cannot inspect changes", "install git")
@@ -217,28 +223,101 @@ func staleCheck(root string) Check {
 	return c
 }
 
+// goos is the platform installs are picked for; tests replace it.
+var goos = runtime.GOOS
+
 // toolChecks reports the external programs the verify commands and audits
-// need. A missing one makes that check skip with a warning, so it is a warn.
-func toolChecks(root string) []Check {
+// need, and what those need in turn (a JDK for Maven and the wrappers),
+// dependencies first so --fix installs them in order. A missing one makes
+// its check skip with a warning, so it is a warn.
+func toolChecks(ctx context.Context, root string) []Check {
 	checks, err := hook.Resolve(root)
 	if err != nil || checks == nil {
 		return nil
 	}
-	var tools []string
+	dirs := map[string][]string{} // project scripts (./mvnw) by package directory
+	var names []string
+	var add func(string)
+	add = func(name string) {
+		if slices.Contains(names, name) {
+			return
+		}
+		if t, ok := toolinstall.Find(name); ok {
+			for _, n := range t.Needs {
+				add(n)
+			}
+		}
+		names = append(names, name)
+	}
+	use := func(argv []string, dir string) {
+		if strings.HasPrefix(argv[0], "./") && !slices.Contains(dirs[argv[0]], dir) {
+			dirs[argv[0]] = append(dirs[argv[0]], dir)
+		}
+		add(argv[0])
+	}
 	for _, c := range checks.Verify {
-		tools = append(tools, c.Argv[0])
+		use(c.Argv, c.Dir)
 	}
 	for _, a := range checks.Audits {
-		tools = append(tools, a.Argv[0])
+		use(a.Argv, a.Dir)
 	}
-	slices.Sort(tools)
-	var out []Check
-	for _, t := range slices.Compact(tools) {
-		if p, err := lookPath(t); err != nil {
-			out = append(out, Check{ID: "tool:" + t, Status: StatusWarn, Message: t + " is not installed; checks that use it are skipped", Fix: "install " + t})
-		} else {
-			out = append(out, Check{ID: "tool:" + t, Status: StatusOK, Message: p})
+	out := make([]Check, 0, len(names))
+	for _, name := range names {
+		if strings.HasPrefix(name, "./") {
+			out = append(out, scriptCheck(root, name, dirs[name]))
+			continue
 		}
+		out = append(out, toolCheck(ctx, name))
 	}
 	return out
+}
+
+// scriptCheck reports a committed project script such as ./mvnw in each
+// package that runs it.
+func scriptCheck(root, name string, dirs []string) Check {
+	c := Check{ID: "tool:" + name}
+	var missing []string
+	for _, d := range dirs {
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(d), filepath.FromSlash(name))); err != nil {
+			missing = append(missing, path.Join(d, name))
+		}
+	}
+	if len(missing) > 0 {
+		c.Status, c.Message = StatusWarn, strings.Join(missing, ", ")+" is missing, so the checks that run it are skipped"
+		c.Fix = "commit the build wrapper, or run seniorkit update if the project no longer has one"
+		return c
+	}
+	c.Status, c.Message = StatusOK, name+" is committed"
+	return c
+}
+
+func toolCheck(ctx context.Context, name string) Check {
+	c := Check{ID: "tool:" + name}
+	p, works := toolinstall.Works(ctx, name)
+	if works {
+		c.Status, c.Message = StatusOK, p
+		return c
+	}
+	t, known := toolinstall.Find(name)
+	what := name
+	if known {
+		what = t.Package
+	}
+	c.Status = StatusWarn
+	if p != "" {
+		c.Message = fmt.Sprintf("%s does not run (%s is not installed); checks that use it are skipped", p, what)
+	} else {
+		c.Message = name + " is not installed; checks that use it are skipped"
+	}
+	onPath := func(bin string) bool { _, err := toolinstall.LookPath(bin); return err == nil }
+	switch m, ok := t.Pick(goos, onPath); {
+	case known && ok:
+		c.Install = m.Argv
+		c.Fix = fmt.Sprintf("seniorkit doctor --fix (runs `%s`)", strings.Join(m.Argv, " "))
+	case known:
+		c.Fix = fmt.Sprintf("install %s: %s", what, t.Manual)
+	default:
+		c.Fix = "install " + name
+	}
+	return c
 }
