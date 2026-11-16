@@ -34,6 +34,11 @@ const (
 	StatusConflict TaskStatus = "conflict"      // does not apply on top of earlier merges
 	StatusChecks   TaskStatus = "checks-failed" // merged result failed the checks; rolled back
 	StatusFailed   TaskStatus = "failed"
+	// StatusModel: the agent asked for a stronger model; it waits for the
+	// user to approve, reject, or skip, and never upgrades by itself.
+	StatusModel   TaskStatus = "needs-model"
+	StatusBlocked TaskStatus = "blocked" // asked again for a model the user declined
+	StatusSkipped TaskStatus = "skipped" // the user skipped it
 )
 
 // TaskRun is one task's progress.
@@ -51,6 +56,26 @@ type TaskRun struct {
 	EndedAt   time.Time  `json:"endedAt,omitzero"`
 	Tokens    int64      `json:"tokens,omitempty"`       // tokens its session used (input, output, cache writes)
 	PeakRAM   uint64     `json:"peakRamBytes,omitempty"` // the most memory its processes used at once
+
+	// Model is the tier the task runs on; ModelName is it in the agent's
+	// terms (such as Sonnet), and ModelWhy why it was chosen.
+	Model     ModelTier `json:"model,omitempty"`
+	ModelName string    `json:"modelName,omitempty"`
+	ModelWhy  string    `json:"modelWhy,omitempty"`
+	ModelID   string    `json:"modelId,omitempty"` // the model the agent was started with
+	Effort    string    `json:"effort,omitempty"`  // Codex's reasoning effort
+	// Ceiling is the strongest tier the user approved for this task: the
+	// first pick when they started it, or an upgrade they approved.
+	Ceiling  ModelTier `json:"approvedModel,omitempty"`
+	TokenUse TokenUse  `json:"tokenUse,omitzero"`
+	// Budget is the tokens the task was expected to take.
+	Budget      int64       `json:"estimatedTokens,omitempty"`
+	BudgetStops int         `json:"budgetStops,omitempty"` // times it was stopped over budget
+	BudgetFrom  int64       `json:"budgetFrom,omitempty"`  // its tokens when the user last let it go on
+	Escalation  *Escalation `json:"escalation,omitempty"`  // its latest request for a stronger model
+	Retries     int         `json:"retries,omitempty"`     // restarts after a service error
+	ResumeNote  string      `json:"resumeNote,omitempty"`  // what a paused session is told when it continues
+	Summary     string      `json:"summary,omitempty"`     // what it built, for the tasks that depend on it
 }
 
 // Capacity is how many tasks may run at once: the smaller of what the
@@ -84,6 +109,13 @@ type Report struct {
 	Updated    time.Time         `json:"updated,omitzero"`
 	Capacity   Capacity          `json:"capacity"`
 	Tokens     int64             `json:"tokens,omitempty"` // all tasks of this run
+	// Routes is the model each ready task would get, and why.
+	Routes     map[string]Route `json:"routes,omitempty"`
+	AutoModel  bool             `json:"autoModel"`  // SeniorKit picks each task's model
+	MaxModel   ModelTier        `json:"maxModel"`   // the strongest it picks by itself
+	Escalation string           `json:"escalation"` // ask or never
+	// Models are the models the user's Codex offers, from its app server.
+	Models []CodexModelInfo `json:"models,omitempty"`
 }
 
 // Options configure a run.
@@ -109,6 +141,13 @@ type Options struct {
 	Machine func(ctx context.Context) Machine
 	// Tick is how often the computer and the agents are measured; default 15s.
 	Tick time.Duration
+	// Model runs every task on this tier (--model); empty routes each task.
+	Model ModelTier
+	// ModelDecisions answer requests for a stronger model, by task id or
+	// "all" (every waiting request): approve, reject, or skip.
+	ModelDecisions map[string]string
+	// Routing replaces the project's .seniorkit/models.json (tests).
+	Routing *Routing
 }
 
 // DefaultMax bounds parallel tasks even with plenty of usage: more sessions
@@ -181,6 +220,9 @@ type runner struct {
 	runs    map[string]*TaskRun
 	workers map[string]*worker
 	usage   Usage
+	routing Routing
+	// summaries are what finished tasks built, for the tasks after them.
+	summaries map[string]string
 
 	machine     Machine
 	overhead    Overhead
@@ -199,15 +241,19 @@ type worker struct {
 	lastTick time.Time
 	slot     int
 
-	seq       int // start order: the newest has the least work to redo
-	pgid      int // the process group of Claude Code and what it started
-	peakRSS   uint64
-	curRSS    uint64  // memory its processes use now
-	curCPU    float64 // cores they use now
-	cpuSum    float64
-	cpuN      int
-	msgs      map[string]bool // assistant message ids already counted
-	relieving bool            // stopped to relieve the computer
+	seq        int // start order: the newest has the least work to redo
+	pgid       int // the process group of Claude Code and what it started
+	peakRSS    uint64
+	curRSS     uint64  // memory its processes use now
+	curCPU     float64 // cores they use now
+	cpuSum     float64
+	cpuN       int
+	msgs       map[string]bool // assistant message ids already counted
+	relieving  bool            // stopped to relieve the computer
+	overBudget bool            // stopped at the token safety limit
+	// violation is a model above the approved one an agent of the task ran.
+	violation      string
+	violationModel [2]string
 }
 
 type workerEvent struct {
@@ -218,12 +264,25 @@ type workerEvent struct {
 }
 
 func newRunner(ctx context.Context, opts Options) (*runner, error) {
+	maxFlag := opts.Max
 	if err := opts.defaults(); err != nil {
 		return nil, err
 	}
 	rp, err := openRepo(ctx, opts.Dir)
 	if err != nil {
 		return nil, err
+	}
+	var routing Routing
+	if opts.Routing != nil {
+		routing = *opts.Routing
+		if err := routing.normalize(); err != nil {
+			return nil, err
+		}
+	} else if routing, err = LoadRouting(rp.Root); err != nil {
+		return nil, err
+	}
+	if maxFlag <= 0 && routing.MaxParallel > 0 {
+		opts.Max = routing.MaxParallel
 	}
 	if c, ok := opts.Agent.(Codex); ok && c.Writable == nil {
 		c.Writable = codexWritable(ctx, rp, opts.Home)
@@ -244,10 +303,11 @@ func newRunner(ctx context.Context, opts Options) (*runner, error) {
 	base := filepath.Join(opts.CacheDir, "runs", filepath.Base(rp.Root)+"-"+hex.EncodeToString(sum[:4]))
 	r := &runner{opts: opts, repo: rp, st: st, scopes: scopes, base: base,
 		hist: LoadHistory(filepath.Join(opts.ConfigDir, "run-history.json")),
-		runs: map[string]*TaskRun{}, workers: map[string]*worker{}}
+		runs: map[string]*TaskRun{}, workers: map[string]*worker{}, routing: routing, summaries: map[string]string{}}
 	tier, source := r.tier()
 	r.report = &Report{Root: rp.Root, Branch: rp.Branch, Agent: r.opts.Agent.Name(), Tier: tier, TierSource: source, Max: opts.Max,
-		Allowed: allowedTools(scopes), Worktrees: filepath.Join(base, "worktrees"), Decisions: opts.Decisions}
+		Allowed: allowedTools(scopes), Worktrees: filepath.Join(base, "worktrees"), Decisions: opts.Decisions,
+		AutoModel: routing.AutoOn() && opts.Model == "", MaxModel: routing.Max, Escalation: routing.Escalation}
 	if r.opts.Machine == nil {
 		r.opts.Machine = func(ctx context.Context) Machine { return SampleMachine(ctx, base) }
 	}
@@ -267,10 +327,65 @@ func newRunner(ctx context.Context, opts Options) (*runner, error) {
 			}
 			if t.Status != StatusMerged {
 				r.runs[t.ID] = t
+			} else if t.Summary != "" {
+				r.summaries[t.ID] = t.Title + ": " + t.Summary
 			}
 		}
 	}
+	if err := r.applyModelDecisions(); err != nil {
+		return nil, err
+	}
 	return r, nil
+}
+
+// applyModelDecisions records the user's answers to requests for a stronger
+// model. Each answer applies to that task's request only ("all" to every
+// request waiting now), and is kept, so the user is not asked again.
+func (r *runner) applyModelDecisions() error {
+	for id, d := range r.opts.ModelDecisions {
+		var targets []*TaskRun
+		if id == "all" {
+			for _, t := range r.sortedRuns() {
+				if t.Status == StatusModel && t.Escalation != nil && t.Escalation.Decision == "" {
+					targets = append(targets, t)
+				}
+			}
+			if len(targets) == 0 {
+				return errors.New("no task is waiting for a model decision")
+			}
+		} else {
+			t := r.runs[id]
+			waiting := t != nil && (t.Escalation != nil && t.Status == StatusModel && t.Escalation.Decision == "" || t.Status == StatusBlocked)
+			if !waiting || (t.Escalation == nil && d != ModelSkip) {
+				return fmt.Errorf("%s is not waiting for a model decision; see `seniorkit run --status`", id)
+			}
+			targets = []*TaskRun{t}
+		}
+		for _, t := range targets {
+			e := t.Escalation
+			if e == nil {
+				e = &Escalation{}
+				t.Escalation = e
+			}
+			switch d {
+			case ModelApprove:
+				e.Decision = "approved"
+				t.Status, t.Model, t.ModelName, t.Ceiling = StatusModel, e.To, r.modelName(e.To), e.To
+				t.ModelWhy = "you approved it: " + e.Reason
+			case ModelReject:
+				if t.Status == StatusBlocked {
+					return fmt.Errorf("%s already declined a stronger model; approve it or skip the task", t.ID)
+				}
+				e.Decision = "rejected"
+			case ModelSkip:
+				e.Decision = "skipped"
+				t.Status, t.Message = StatusSkipped, "you skipped it; its work so far is on branch "+t.Branch
+			default:
+				return fmt.Errorf("model decision %q for %s: use approve, reject, or skip", d, t.ID)
+			}
+		}
+	}
+	return nil
 }
 
 func (r *runner) tier() (Tier, string) {
@@ -336,9 +451,86 @@ func codexWritable(ctx context.Context, rp repo, home string) []string {
 	return dirs
 }
 
+// probe reads the usage left. For Codex it first asks the app server,
+// which also lists the models the account offers and its plan; older Codex
+// versions fall back to a tiny session.
+func (r *runner) probe(ctx context.Context) {
+	c, ok := r.opts.Agent.(Codex)
+	if !ok {
+		if u, err := r.opts.Agent.Probe(ctx); err == nil {
+			r.usage = u
+		}
+		return
+	}
+	info, err := c.Discover(ctx)
+	if err == nil {
+		c.Info = info
+		r.opts.Agent = c
+		r.report.Models = info.Models
+		if t := codexTier(info.Plan); t != TierUnknown && (r.report.TierSource == "unknown" || r.report.TierSource == "detected") {
+			r.report.Tier, r.report.TierSource = t, "detected"
+		}
+		if info.UsageOK {
+			r.usage = info.Usage
+			return
+		}
+	}
+	if u, err := c.probeSession(ctx); err == nil {
+		r.usage = u
+	}
+}
+
+// choice is the concrete model (and, for Codex, reasoning effort) a tier
+// runs on, with a note when it differs from what was asked.
+func (r *runner) choice(t ModelTier) (model, effort, note string) {
+	if c, ok := r.opts.Agent.(Codex); ok {
+		ch := chooseCodex(t, r.routing, c.Info)
+		return ch.Model, ch.Effort, ch.Note
+	}
+	return r.routing.claudeModel(t), "", ""
+}
+
+func (r *runner) modelName(t ModelTier) string {
+	if t == "" {
+		return ""
+	}
+	if c, ok := r.opts.Agent.(Codex); ok {
+		return codexName(chooseCodex(t, r.routing, c.Info))
+	}
+	return r.routing.ModelName("claude", t)
+}
+
 func (r *runner) historyPath() string { return filepath.Join(r.opts.ConfigDir, "run-history.json") }
 
-func (r *runner) estimate(t Task) Cost { return r.hist.Estimate(r.report.Tier, t.Size) }
+// route is the model a task runs on: --model when the user gave it, else
+// the one it already has when it continues (an upgrade only ever comes from
+// the user's approval), else the router's pick.
+func (r *runner) route(t Task) Route {
+	agent := r.opts.Agent.Name()
+	var rt Route
+	if run := r.runs[t.ID]; run != nil && run.Model != "" && r.opts.Model == "" {
+		rt = Route{Model: run.Model, Why: run.ModelWhy, Source: "kept"}
+	} else {
+		rt = routeTask(t, r.opts.Model, r.routing)
+	}
+	rt.Name = r.modelName(rt.Model)
+	rt.ModelID, rt.Effort, rt.Note = r.choice(rt.Model)
+	rt.Tokens, _ = r.hist.EstimateTokens(agent, rt.Model, t.Size)
+	return rt
+}
+
+func (r *runner) estimate(t Task) Cost {
+	return r.hist.EstimateModel(r.opts.Agent.Name(), r.report.Tier, t.Size, r.route(t).Model)
+}
+
+// routes lists the model of every task that may start.
+func (r *runner) routes(cands []Task) map[string]Route {
+	out := map[string]Route{}
+	for _, t := range cands {
+		out[t.ID] = r.route(t)
+	}
+	return out
+}
 
 // reserve takes from the snapshot the part of each running agent's expected
 // footprint it has not used yet: an agent that just started has not loaded
@@ -429,15 +621,14 @@ func Preview(ctx context.Context, opts Options) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	if u, err := r.opts.Agent.Probe(ctx); err == nil {
-		r.usage = u
-	}
+	r.probe(ctx)
 	r.report.Usage = r.usage
 	cands := r.candidates(tasks)
 	if cands == nil {
 		cands = []Task{}
 	}
 	r.report.Ready = cands
+	r.report.Routes = r.routes(cands)
 	r.report.Estimates = map[string]Cost{}
 	for _, t := range cands {
 		r.report.Estimates[t.ID] = r.estimate(t)
@@ -464,6 +655,9 @@ func (r *runner) candidates(tasks []Task) []Task {
 		case run.Status == StatusPaused && !now.Before(run.ResetsAt):
 			out = append(out, t)
 		case run.Status == StatusDecision && r.opts.Decisions[t.ID] != "":
+			out = append(out, t)
+		case run.Status == StatusModel && run.Escalation != nil && (run.Escalation.Decision == "approved" || run.Escalation.Decision == "rejected"):
+			// Started again only after the user answered; never on silence.
 			out = append(out, t)
 		}
 	}
@@ -495,9 +689,7 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 		r.report.Active = false
 		r.save()
 	}()
-	if u, err := r.opts.Agent.Probe(ctx); err == nil {
-		r.usage = u
-	}
+	r.probe(ctx)
 	return r.report, r.loop(ctx)
 }
 
@@ -603,6 +795,7 @@ func (r *runner) startTasks(ctx context.Context, tasks []Task, events chan<- wor
 	}
 	cands := r.candidates(tasks)
 	r.report.Ready = cands
+	r.report.Routes = r.routes(cands)
 	r.report.Selection = r.selectNow(ctx, cands, running, cost)
 	for _, t := range r.report.Selection.Start {
 		if err := r.start(ctx, t, events); err != nil {
@@ -651,17 +844,50 @@ func (r *runner) start(ctx context.Context, t Task, events chan<- workerEvent) e
 	}
 	slot := r.freeSlot()
 	port := 3101 + slot
+	rt := r.route(t)
+	// The permission boundary: nothing starts above the tier the user
+	// approved. The first pick is approved by starting the run; a stronger
+	// one only by --model or an approved request.
+	switch {
+	case run.Ceiling == "":
+		run.Ceiling = rt.Model
+	case r.opts.Model != "" && r.opts.Model.Above(run.Ceiling):
+		run.Ceiling = r.opts.Model
+	}
+	if rt.Model.Above(run.Ceiling) {
+		_ = log.Close()
+		return fmt.Errorf("%s needs %s, above the %s you approved; approve it first", t.ID, rt.Name, r.modelName(run.Ceiling))
+	}
+	run.Model, run.ModelName = rt.Model, rt.Name
+	run.ModelID, run.Effort = rt.ModelID, rt.Effort
+	if run.ModelWhy == "" {
+		run.ModelWhy = rt.Why
+	}
+	if run.Budget == 0 {
+		run.Budget = rt.Tokens
+	}
 	// A paused or waiting task continues its own session, so the agents keep
 	// what they already know.
-	resume, prompt := "", buildPrompt(r.opts.Agent, t, r.opts.Decisions[t.ID], port)
-	switch {
-	case run.Status == StatusPaused && run.Session != "":
-		resume, prompt = run.Session, fmt.Sprintf("Continue the task where you stopped: the usage limit has reset. Do not ask to start again. Use port %d.", port)
-	case run.Status == StatusDecision && run.Session != "":
-		resume, prompt = run.Session, "The user decided: "+r.opts.Decisions[t.ID]+"\nContinue the task with this decision."
+	resume, prompt := "", buildPrompt(r.opts.Agent, t, r.opts.Decisions[t.ID], port, r.promptExtra(t, run))
+	if run.Session != "" {
+		switch {
+		case run.Status == StatusPaused:
+			note := run.ResumeNote
+			if note == "" {
+				note = "the usage limit has reset"
+			}
+			resume, prompt = run.Session, fmt.Sprintf("Continue the task where you stopped: %s. Do not ask to start again. Use port %d.", note, port)
+		case run.Status == StatusDecision:
+			resume, prompt = run.Session, "The user decided: "+r.opts.Decisions[t.ID]+"\nContinue the task with this decision."
+		case run.Status == StatusModel && run.Escalation != nil && run.Escalation.Decision == "approved":
+			resume, prompt = run.Session, fmt.Sprintf("The user approved %s for this task, so you now run on it. Continue where you stopped, building on what you already found and changed; do not start over. Use port %d.", run.ModelName, port)
+		case run.Status == StatusModel && run.Escalation != nil && run.Escalation.Decision == "rejected":
+			resume, prompt = run.Session, fmt.Sprintf("The user declined %s and keeps %s for this task. Continue on it where you stopped, and do not ask for a stronger model again. If you still cannot finish, stop with `NEEDS-DECISION:` saying what is missing. Use port %d.", run.Escalation.ToName, run.ModelName, port)
+		}
 	}
+	run.ResumeNote = ""
 	sess, err := r.opts.Agent.Start(ctx, SessionSpec{Dir: run.Dir, Prompt: prompt, Resume: resume, Allowed: withPort(r.report.Allowed, port),
-		Env: []string{"PORT=" + strconv.Itoa(port), "SENIORKIT_RUN=1"}, Log: log})
+		Env: []string{"PORT=" + strconv.Itoa(port), "SENIORKIT_RUN=1"}, Log: log, Model: run.Model, Routing: r.routing, Ceiling: run.Ceiling})
 	if err != nil {
 		_ = log.Close()
 		return err
@@ -674,7 +900,7 @@ func (r *runner) start(ctx context.Context, t Task, events chan<- workerEvent) e
 		w.pgid = sess.cmd.Process.Pid // its own process group (setProcessGroup)
 	}
 	r.workers[t.ID] = w
-	fmt.Fprintf(r.opts.Progress, "%s %s: started (port %d)\n", t.ID, t.Title, port)
+	fmt.Fprintf(r.opts.Progress, "%s %s: started on %s (port %d)\n", t.ID, t.Title, run.ModelName, port)
 	go func() {
 		defer func() { _ = log.Close() }()
 		for ev := range sess.Events {
@@ -727,7 +953,14 @@ func (r *runner) handle(ctx context.Context, we workerEvent) {
 		if we.ev.Tokens > 0 && (we.ev.MsgID == "" || !w.msgs[we.ev.MsgID]) {
 			w.msgs[we.ev.MsgID] = true
 			w.run.Tokens += we.ev.Tokens
+			w.run.TokenUse.add(we.ev.Detail)
 			r.report.Tokens += we.ev.Tokens
+			r.checkBudget(w)
+		}
+		if v := we.ev.Violation; v != "" && w.violation == "" {
+			fmt.Fprintf(r.opts.Progress, "%s %s: stopping, an agent started %s, which you have not approved\n", w.run.ID, w.run.Title, v)
+			w.violation, w.violationModel = v, [2]string{we.ev.ViolationModel, we.ev.ViolationEffort}
+			_ = w.sess.cmd.Cancel()
 		}
 		if we.ev.Done {
 			w.last = we.ev
@@ -742,6 +975,15 @@ func (r *runner) handle(ctx context.Context, we workerEvent) {
 		run.ResetsAt = time.Time{}
 		r.finish(run.ID, StatusPaused, "paused to keep your computer responsive; it continues in the same session when memory frees up")
 		return
+	case w.violation != "":
+		r.unapproved(run, w.violation, w.violationModel)
+		return
+	case w.overBudget:
+		run.BudgetStops++
+		run.BudgetFrom = run.Tokens
+		r.finish(run.ID, StatusDecision, fmt.Sprintf("it used %s tokens, more than %.0f times its estimate of %s, so it was stopped to protect your usage. Continue it? I recommend continuing if the task is bigger than planned (answer `continue`), or building it on its own with /seniorkit:build %s",
+			countText(run.Tokens), r.routing.TokenBudgetFactor, countText(run.Budget), run.ID))
+		return
 	case last.LimitHit || (r.usage.Rejected && (!last.Done || last.IsError)):
 		run.ResetsAt = r.resetTime()
 		r.finish(run.ID, StatusPaused, "the usage limit was reached; it continues after "+run.ResetsAt.Local().Format("Jan 2 15:04"))
@@ -755,7 +997,11 @@ func (r *runner) handle(ctx context.Context, we workerEvent) {
 			}
 			msg += "; see " + filepath.Join(r.base, "logs", run.ID+".log")
 		}
-		r.finish(run.ID, StatusFailed, short(msg))
+		r.retryOrFail(run, msg)
+		return
+	}
+	if to, reason, ok := needsModel(last.Text); ok {
+		r.escalate(run, to, reason)
 		return
 	}
 	if q := needsDecision(last.Text); q != "" {
@@ -879,8 +1125,135 @@ func (r *runner) merge(ctx context.Context, w *worker) {
 		return
 	}
 	r.recordCost(w)
+	r.hist.RecordTokens(r.opts.Agent.Name(), run.Model, run.Size, run.Tokens)
+	_ = r.hist.Save(r.historyPath())
+	run.Summary = summaryOf(w.last.Text)
+	if run.Summary != "" {
+		r.summaries[run.ID] = run.Title + ": " + run.Summary
+	}
 	r.repo.removeWorktree(ctx, run.Dir, run.Branch)
 	r.finish(run.ID, StatusMerged, "")
+}
+
+// checkBudget stops a session that used far more tokens than its task was
+// expected to take, so one runaway task cannot drain the user's usage; the
+// user then decides whether it goes on.
+func (r *runner) checkBudget(w *worker) {
+	f := r.routing.TokenBudgetFactor
+	run := w.run
+	if f <= 0 || run.Budget <= 0 || w.overBudget || w.relieving {
+		return
+	}
+	// After the user let it go on, it gets the same allowance again.
+	if limit := run.BudgetFrom + int64(f*float64(run.Budget)); run.Tokens > limit {
+		fmt.Fprintf(r.opts.Progress, "%s %s: stopping, it used %s tokens (estimate %s)\n", run.ID, run.Title, countText(run.Tokens), countText(run.Budget))
+		w.overBudget = true
+		_ = w.sess.cmd.Cancel()
+	}
+}
+
+// escalate records an agent's request for a stronger model. The task waits
+// for the user; nothing starts the stronger model until they approve.
+func (r *runner) escalate(run *TaskRun, to ModelTier, reason string) {
+	agent := r.opts.Agent.Name()
+	if reason == "" {
+		reason = "the agent says this model cannot finish the task reliably"
+	}
+	if !to.Above(run.Model) {
+		r.finish(run.ID, StatusFailed, fmt.Sprintf("it asked for %s, which is not stronger than %s, so its request was ignored: %s", r.modelName(to), run.ModelName, short(reason)))
+		return
+	}
+	if prev := run.Escalation; prev != nil && prev.Decision == "rejected" && !to.Above(prev.To) {
+		r.finish(run.ID, StatusBlocked, fmt.Sprintf("it asked again for %s, which you declined; approve it with --approve-model %s, skip it with --skip %s, or build it with /seniorkit:build %s",
+			prev.ToName, run.ID, run.ID, run.ID))
+		return
+	}
+	need, _ := r.hist.EstimateTokens(agent, to, run.Size)
+	toModel, toEffort, _ := r.choice(to)
+	e := &Escalation{From: run.Model, To: to, FromName: run.ModelName, ToName: r.modelName(to), Reason: short(reason),
+		FromModel: run.ModelID, ToModel: toModel, FromEffort: run.Effort, ToEffort: toEffort,
+		ExtraTokens: max(need-run.Tokens, need/4),
+		ExtraUsage:  r.hist.EstimateModel(agent, r.report.Tier, run.Size, to).FiveHour}
+	run.Escalation = e
+	// More reasoning on the same Codex model, when the user allowed that.
+	if _, codex := r.opts.Agent.(Codex); codex && r.routing.CodexCfg.EffortUpgrade == "auto" && toModel != "" && toModel == run.ModelID {
+		e.Decision = "approved"
+		run.Model, run.ModelName, run.Ceiling, run.ModelWhy = to, e.ToName, to, "more reasoning on the same model, allowed by "+RoutingPath
+		r.finish(run.ID, StatusModel, fmt.Sprintf("it continues on %s with %s reasoning instead of %s (same model; your settings allow that without asking)", toModel, toEffort, run.Effort))
+		return
+	}
+	if r.routing.Escalation == "never" {
+		e.Decision = "rejected"
+		r.finish(run.ID, StatusModel, fmt.Sprintf("it asked for %s (%s); your settings decline upgrades, so it continues on %s", e.ToName, e.Reason, e.FromName))
+		return
+	}
+	r.finish(run.ID, StatusModel, fmt.Sprintf("it needs a stronger model: %s → %s, because %s. That takes about %s more tokens (about %.0f%% of the five-hour window). Approve with --approve-model %s, keep %s with --reject-model %s, or skip the task with --skip %s",
+		e.FromName, e.ToName, e.Reason, countText(e.ExtraTokens), 100*e.ExtraUsage, run.ID, e.FromName, run.ID, run.ID))
+}
+
+// unapproved handles an agent that ran a model above the task's approved
+// one by itself: the task was stopped, and it becomes a request the user
+// answers like any other.
+func (r *runner) unapproved(run *TaskRun, name string, m [2]string) {
+	c, _ := r.opts.Agent.(Codex)
+	for _, t := range ModelTiers {
+		if t.Above(run.Ceiling) && codexAllowed(m[0], m[1], t, r.routing, c.Info) {
+			run.Escalation = &Escalation{From: run.Model, To: t, FromName: run.ModelName, ToName: r.modelName(t),
+				FromModel: run.ModelID, ToModel: m[0], FromEffort: run.Effort, ToEffort: m[1],
+				Reason: "an agent of this task started " + name + " by itself, above what you approved, so it was stopped"}
+			r.finish(run.ID, StatusModel, fmt.Sprintf("an agent started %s by itself, above the %s you approved, so the task was stopped. Approve %s with --approve-model %s, continue on %s with --reject-model %s, or skip it with --skip %s",
+				name, run.ModelName, run.Escalation.ToName, run.ID, run.ModelName, run.ID, run.ID))
+			return
+		}
+	}
+	r.finish(run.ID, StatusBlocked, fmt.Sprintf("an agent started %s by itself, which none of your model settings allow, so the task was stopped; skip it with --skip %s or build it with /seniorkit:build %s", name, run.ID, run.ID))
+}
+
+// retryOrFail restarts a task that failed because of the service, not the
+// work: once after a temporary error, and on the next cheaper model when its
+// model is unavailable (never a stronger one). Anything else fails.
+func (r *runner) retryOrFail(run *TaskRun, msg string) {
+	now := r.opts.Now()
+	switch kind := failureKind(msg); {
+	case kind == "model" && run.Model.lower() != "" && run.Retries < 2:
+		run.Retries++
+		from := run.ModelName
+		run.Model = run.Model.lower()
+		run.ModelName = r.modelName(run.Model)
+		run.ModelWhy = from + " was not available"
+		run.ResetsAt, run.ResumeNote = now, from+" was not available, so you now run on "+run.ModelName
+		r.finish(run.ID, StatusPaused, from+" is not available, so it starts again on "+run.ModelName+": "+short(msg))
+	case kind == "transient" && run.Retries < 1:
+		run.Retries++
+		run.ResetsAt, run.ResumeNote = now.Add(2*time.Minute), "the service had a temporary error"
+		r.finish(run.ID, StatusPaused, "a temporary error, so it tries again at "+run.ResetsAt.Local().Format("15:04")+": "+short(msg))
+	case kind == "context":
+		r.finish(run.ID, StatusFailed, "it ran out of context (the task is too big for one session); split it in the plan, a stronger model would not help: "+short(msg))
+	case kind == "sandbox":
+		r.finish(run.ID, StatusFailed, "the sandbox or a permission blocked it, and SeniorKit does not loosen that; build it with /seniorkit:build "+run.ID+": "+short(msg))
+	default:
+		r.finish(run.ID, StatusFailed, short(msg))
+	}
+}
+
+// summaryOf keeps the start of a session's final reply, for the tasks that
+// build on it.
+func summaryOf(text string) string {
+	s := strings.Join(strings.Fields(text), " ")
+	if len(s) > 400 {
+		s = s[:397] + "..."
+	}
+	return s
+}
+
+func countText(n int64) string {
+	switch {
+	case n >= 1_000_000:
+		return fmt.Sprintf("%.1fM", float64(n)/1e6)
+	case n >= 1000:
+		return fmt.Sprintf("%.0fk", float64(n)/1e3)
+	}
+	return strconv.FormatInt(n, 10)
 }
 
 func (r *runner) recordCost(w *worker) {
@@ -901,7 +1274,7 @@ func (r *runner) recordCost(w *worker) {
 	}
 	w.run.Cost = c
 	if c.FiveHour > 0 {
-		r.hist.Record(r.report.Tier, w.run.Size, c)
+		r.hist.RecordModel(r.report.Tier, w.run.Size, w.run.Model, c)
 		_ = r.hist.Save(r.historyPath())
 	}
 }
@@ -910,7 +1283,8 @@ func (r *runner) finish(id string, s TaskStatus, msg string) {
 	run := r.runs[id]
 	run.Status, run.Message, run.EndedAt = s, msg, r.opts.Now()
 	label := map[TaskStatus]string{StatusMerged: "merged", StatusPaused: "paused", StatusDecision: "needs your decision",
-		StatusConflict: "not merged", StatusChecks: "checks failed", StatusFailed: "failed"}[s]
+		StatusConflict: "not merged", StatusChecks: "checks failed", StatusFailed: "failed",
+		StatusModel: "needs a stronger model", StatusBlocked: "blocked", StatusSkipped: "skipped"}[s]
 	line := fmt.Sprintf("%s %s: %s", id, run.Title, label)
 	if msg != "" {
 		line += " (" + msg + ")"
@@ -1021,8 +1395,34 @@ func StatusOf(ctx context.Context, opts Options) (*Report, error) {
 // their worktree; the repository's local exclude file ignores it.
 const ScratchDir = ".seniorkit-tmp"
 
+// promptModel is what a session is told about its model and what was
+// built before it.
+type promptModel struct {
+	Name, Why  string
+	Stronger   []string // the tiers it may ask for, by name; none when it may not ask
+	Built      []string // summaries of the finished tasks it depends on
+	TokenGuess int64
+}
+
+func (r *runner) promptExtra(t Task, run *TaskRun) promptModel {
+	p := promptModel{Name: run.ModelName, Why: run.ModelWhy, TokenGuess: run.Budget}
+	if r.routing.Escalation != "never" {
+		for _, m := range ModelTiers {
+			if m.Above(run.Model) {
+				p.Stronger = append(p.Stronger, string(m)+" ("+r.modelName(m)+")")
+			}
+		}
+	}
+	for _, d := range t.Depends {
+		if s := r.summaries[d]; s != "" {
+			p.Built = append(p.Built, d+" "+s)
+		}
+	}
+	return p
+}
+
 // buildPrompt starts /seniorkit:build for one task, unattended.
-func buildPrompt(a Agent, t Task, decision string, port int) string {
+func buildPrompt(a Agent, t Task, decision string, port int, m promptModel) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\n\n", a.BuildCommand(t.ID))
 	b.WriteString("This task runs unattended, in its own git worktree, in parallel with other tasks; `seniorkit run` started it and merges it when you finish. ")
@@ -1042,6 +1442,27 @@ func buildPrompt(a Agent, t Task, decision string, port int) string {
 		fmt.Fprintf(&b, "Unattended commands are allowed only when each one starts with an allowed tool, so: run one simple command per Bash call (no loops, `;` chains, or `&`), "+
 			"keep a dev server running with the Bash tool's background option, write logs and scratch files only under `%s/` in this folder (git ignores it) and never in /tmp, stop what you started by its process id (`kill <pid>`), never with `pkill`, which could stop the user's own programs, "+
 			"and pass these command rules on to every agent you brief, including qa-engineer.\n", ScratchDir)
+	}
+	if len(m.Built) > 0 {
+		b.WriteString("Tasks this one builds on were just finished (read their commits with `git log -p` instead of exploring the code again):\n")
+		for _, s := range m.Built {
+			fmt.Fprintf(&b, "- %s\n", s)
+		}
+	}
+	b.WriteString("Save tokens: read docs/business.md and the project rules once and brief each agent with only the parts it needs, do not read the same file twice, and keep agent messages short.\n")
+	if m.Name != "" {
+		fmt.Fprintf(&b, "You and every agent you start run on %s", m.Name)
+		if m.Why != "" {
+			fmt.Fprintf(&b, " (chosen because: %s)", m.Why)
+		}
+		b.WriteString("; you cannot change it. ")
+		if len(m.Stronger) > 0 {
+			fmt.Fprintf(&b, "Only if this model is clearly not able to finish the task reliably (for example the design or debugging needs deeper reasoning than it manages after a real attempt), stop and end your reply with one line: `NEEDS-MODEL: <%s>: <why, and what you found so far>`; the user decides, and on a yes you continue in this session with what you already did. ",
+				strings.Join(m.Stronger, " or "))
+			b.WriteString("Do not ask for that when information is missing (use NEEDS-DECISION), when a command or service failed, or when your own change has a bug you can fix by trying again.\n")
+		} else {
+			b.WriteString("\n")
+		}
 	}
 	b.WriteString("Never push, and change only this task's files. ")
 	b.WriteString("If a decision only the user can make is still open (a business rule, a new package or paid service, an account or key), stop without guessing and end your reply with one line: `NEEDS-DECISION: <the question, with your recommended answer>`.")

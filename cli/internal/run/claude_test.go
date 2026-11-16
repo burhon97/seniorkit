@@ -63,7 +63,7 @@ func TestNeedsDecision(t *testing.T) {
 }
 
 func TestBuildPrompt(t *testing.T) {
-	p := buildPrompt(Claude{}, Task{ID: "T-3", Title: "Free times"}, "Use Better Auth", 3102)
+	p := buildPrompt(Claude{}, Task{ID: "T-3", Title: "Free times"}, "Use Better Auth", 3102, promptModel{})
 	for _, s := range []string{"/seniorkit:build T-3\n", "do not ask to start", "Decisions the user made up front: Use Better Auth", "PORT=3102 is already set", "http://localhost:3102", "one simple command per Bash call", ".seniorkit-tmp/", "including qa-engineer", "Never push", "NEEDS-DECISION:"} {
 		if !strings.Contains(p, s) {
 			t.Errorf("prompt lacks %q:\n%s", s, p)

@@ -27,13 +27,37 @@ st="$FAKE_STATE"
 util=$(cat "$st/util" 2>/dev/null || echo 0.10)
 emit() { printf '{"type":"rate_limit_event","rate_limit_info":{"status":"%s","unifiedWindows":{"five_hour":{"utilization":%s,"resetsAt":4102444800,"status":"%s"},"seven_day":{"utilization":0.10,"resetsAt":4102444800,"status":"allowed"}}}}\n' "$1" "$2" "$1"; }
 if [ "$prompt" = "Reply with OK." ]; then [ -z "$FAKE_NO_USAGE" ] && emit allowed "$util"; echo '{"type":"result","is_error":false,"result":"OK"}'; exit 0; fi
+# Never touch anything outside the test's own folder.
+root=$(cd "$(dirname "$st")" && pwd -P)
+case "$(pwd -P)" in "$root"/*) ;; *) echo "fake claude: refusing to run in $(pwd -P)" >&2; exit 3 ;; esac
 id=$(printf '%s' "$prompt" | grep -o 'T-[0-9]*' | head -1)
 [ -z "$id" ] && id=$(basename "$PWD")
 echo "{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"sess-$id\"}"
-echo "$id port=$PORT resume=$(printf '%s' "$*" | grep -c -- --resume)" >> "$st/calls"
+model=; fb=; prev=
+for a in "$@"; do case "$prev" in --model) model="$a";; --fallback-model) fb="$a";; esac; prev="$a"; done
+echo "$id port=$PORT resume=$(printf '%s' "$*" | grep -c -- --resume) model=$model fallback=$fb sub=$CLAUDE_CODE_SUBAGENT_MODEL force=$CLAUDE_CODE_SUBAGENT_MODEL_FORCE" >> "$st/calls"
+printf '%s\n' "$prompt" > "$st/prompt-$id"
 mode=$(eval echo "\${FAKE_$(echo "$id" | tr - _):-ok}")
 if [ "$mode" = decide ] && ! printf '%s' "$prompt" | grep -q "The user decided"; then
   printf '%s\n' '{"type":"result","is_error":false,"result":"Half done.\nNEEDS-DECISION: Stripe or cash? I recommend cash."}'; exit 0
+fi
+if [ "$mode" = needsmodel ] && ! printf '%s' "$prompt" | grep -q "approved\|declined"; then
+  printf '%s\n' '{"type":"result","is_error":false,"result":"Tried the slot algorithm twice.\nNEEDS-MODEL: opus: the scheduling algorithm needs deeper reasoning"}'; exit 0
+fi
+if [ "$mode" = askagain ] && ! printf '%s' "$prompt" | grep -q "approved"; then
+  printf '%s\n' '{"type":"result","is_error":false,"result":"NEEDS-MODEL: opus: still too hard"}'; exit 0
+fi
+if [ "$mode" = nomodel ] && [ "$model" = opus ]; then
+  echo '{"type":"result","is_error":true,"result":"API Error: the model claude-opus is not available on your plan"}'; exit 1
+fi
+if [ "$mode" = transient ] && [ ! -f "$st/transient-$id" ]; then
+  touch "$st/transient-$id"; echo '{"type":"result","is_error":true,"result":"API Error: 529 Overloaded"}'; exit 1
+fi
+if [ "$mode" = tokens ] && [ ! -f "$st/tokens-$id" ]; then
+  touch "$st/tokens-$id"
+  # The long sleep starts first, so the stop never lands while it is forked.
+  (sleep 1; echo '{"type":"assistant","message":{"id":"big","usage":{"input_tokens":5000000,"output_tokens":10,"cache_creation_input_tokens":0}}}') &
+  sleep 20
 fi
 if [ "$mode" = limit ] && [ ! -f "$st/limited-$id" ]; then
   touch "$st/limited-$id"; emit rejected 1; echo '{"type":"result","is_error":true,"result":"Claude AI usage limit reached"}'; exit 1
@@ -216,7 +240,7 @@ func TestRunParallelAndMerge(t *testing.T) {
 		t.Errorf("no port given: %s", calls)
 	}
 	// What the tasks cost was learned for next time.
-	if h := LoadHistory(filepath.Join(f.opts.ConfigDir, "run-history.json")); !h.Estimate(TierUnknown, "S").Measured {
+	if h := LoadHistory(filepath.Join(f.opts.ConfigDir, "run-history.json")); !h.EstimateModel("claude", TierUnknown, "S", ModelLight).Measured {
 		t.Errorf("no cost learned: %+v", h)
 	}
 }
@@ -300,11 +324,13 @@ func TestPreviewSelectsWithinUsage(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(f.state, "util"), []byte("0.55"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	f.opts.Model = ModelStandard
 	rep, err := Preview(context.Background(), f.opts)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 0.55 used, 0.25 per small task on an unknown (Pro-sized) plan: one fits.
+	// 0.55 used, 0.25 per small task on the standard model of an unknown
+	// (Pro-sized) plan: one fits.
 	if !rep.Usage.Known || len(rep.Ready) != 2 || len(rep.Selection.Start) != 1 || rep.TierSource != "unknown" {
 		t.Fatalf("preview %+v", rep)
 	}
