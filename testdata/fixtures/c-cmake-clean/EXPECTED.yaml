@@ -1,0 +1,8 @@
+# Facets detection must produce (SC1). A clean fixture plants no issues.
+facets:
+  build: [cmake]
+  format: [clang-format]
+  language: [c]
+  lint: [clang-tidy]
+  sanitizers: [asan, ubsan]
+  test: [ctest]

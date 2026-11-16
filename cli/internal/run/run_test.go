@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -470,5 +471,21 @@ func TestCriticalPressurePausesNewestAndResumes(t *testing.T) {
 	calls2, _ := os.ReadFile(filepath.Join(f.state, "calls"))
 	if !strings.Contains(string(calls2), "T-2 port=3101 resume=1") && !strings.Contains(string(calls2), "T-2 port=3102 resume=1") {
 		t.Errorf("T-2 did not continue its session: %s", calls2)
+	}
+}
+
+func TestAllowedToolsForC(t *testing.T) {
+	got := allowedTools([]detect.Workspace{{Facets: detect.Facets{
+		"language": {"c"}, "build": {"cmake", "make"}, "lint": {"clang-tidy"}, "format": {"clang-format"},
+	}}})
+	for _, want := range []string{"Bash(cc:*)", "Bash(cmake:*)", "Bash(ctest:*)", "Bash(make:*)", "Bash(clang-tidy:*)", "Bash(clang-format:*)"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("missing %s in %v", want, got)
+		}
+	}
+	for _, unwanted := range []string{"Bash(meson:*)", "Bash(cppcheck:*)"} {
+		if slices.Contains(got, unwanted) {
+			t.Errorf("unexpected %s", unwanted)
+		}
 	}
 }
