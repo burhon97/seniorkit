@@ -37,6 +37,7 @@ model=; fb=; prev=
 for a in "$@"; do case "$prev" in --model) model="$a";; --fallback-model) fb="$a";; esac; prev="$a"; done
 echo "$id port=$PORT resume=$(printf '%s' "$*" | grep -c -- --resume) model=$model fallback=$fb sub=$CLAUDE_CODE_SUBAGENT_MODEL force=$CLAUDE_CODE_SUBAGENT_MODEL_FORCE" >> "$st/calls"
 printf '%s\n' "$prompt" > "$st/prompt-$id"
+printf '%s %s\n' "$SENIORKIT_MAP" "$SENIORKIT_MAP_COMMIT" > "$st/map-$id"
 mode=$(eval echo "\${FAKE_$(echo "$id" | tr - _):-ok}")
 if [ "$mode" = decide ] && ! printf '%s' "$prompt" | grep -q "The user decided"; then
   printf '%s\n' '{"type":"result","is_error":false,"result":"Half done.\nNEEDS-DECISION: Stripe or cash? I recommend cash."}'; exit 0
@@ -149,8 +150,10 @@ func newFixture(t *testing.T, plan string) *fixture {
 		Dir: f.dir, Max: 2, Claude: Claude{Bin: filepath.Join(tmp, "claude")},
 		CacheDir: filepath.Join(tmp, "cache"), ConfigDir: filepath.Join(tmp, "config"), Home: tmp,
 		Progress: f.progress, Wait: true,
-		Now:   func() time.Time { return f.clock },
-		Sleep: func(_ context.Context, d time.Duration) error { f.clock = f.clock.Add(d); return nil },
+		// The real graphify must never run in tests; code map tests set a fake.
+		Graphify: filepath.Join(tmp, "no-graphify"),
+		Now:      func() time.Time { return f.clock },
+		Sleep:    func(_ context.Context, d time.Duration) error { f.clock = f.clock.Add(d); return nil },
 		Verify: func(context.Context, string) hook.Result {
 			f.verified++
 			return hook.Result{}
