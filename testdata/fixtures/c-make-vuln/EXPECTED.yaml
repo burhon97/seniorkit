@@ -1,0 +1,41 @@
+# Facets detection must produce (SC1) and every issue planted in this fixture (SC3, SC19).
+# The audit benchmark requires exactly these findings: check id, file, and line (0 = file-level).
+facets:
+  build: [make]
+  crypto: [openssl]
+  database: [sqlite]
+  http: [libcurl]
+  language: [c]
+findings:
+  - { check: ai.missing-agents-md, file: "", line: 0 }
+  - { check: ai.missing-claude-md, file: "", line: 0 }
+  - { check: ai.no-hooks, file: "", line: 0 }
+  - { check: c.alloc-overflow, file: "src/notesd.c", line: 39 }
+  - { check: c.alloca, file: "src/notesd.c", line: 43 }
+  - { check: c.atoi, file: "src/notesd.c", line: 70 }
+  - { check: c.chroot-no-chdir, file: "src/notesd.c", line: 48 }
+  - { check: c.command-injection, file: "src/notesd.c", line: 25 }
+  - { check: c.format-string, file: "src/notesd.c", line: 19 }
+  - { check: c.gets, file: "src/notesd.c", line: 77 }
+  - { check: c.insecure-random, file: "src/crypto.c", line: 9 }
+  - { check: c.insecure-random, file: "src/crypto.c", line: 10 }
+  - { check: c.insecure-tempfile, file: "src/notesd.c", line: 53 }
+  - { check: c.no-sanitizers, file: "", line: 0 }
+  - { check: c.no-static-analysis, file: "", line: 0 }
+  - { check: c.no-warnings, file: "", line: 0 }
+  - { check: c.scanf-unbounded, file: "src/notesd.c", line: 29 }
+  - { check: c.setid-unchecked, file: "src/notesd.c", line: 49 }
+  - { check: c.sql-injection, file: "src/notesd.c", line: 14 }
+  - { check: c.sql-injection, file: "src/notesd.c", line: 15 }
+  - { check: c.strtok, file: "src/notesd.c", line: 62 }
+  - { check: c.strtok, file: "src/notesd.c", line: 64 }
+  - { check: c.tls-no-verify, file: "src/crypto.c", line: 23 }
+  - { check: c.tls-no-verify, file: "src/crypto.c", line: 24 }
+  - { check: c.unbounded-copy, file: "src/notesd.c", line: 14 }
+  - { check: c.unbounded-copy, file: "src/notesd.c", line: 34 }
+  - { check: c.weak-cipher, file: "src/crypto.c", line: 19 }
+  - { check: c.weak-hash, file: "src/crypto.c", line: 15 }
+  - { check: c.world-writable, file: "src/notesd.c", line: 58 }
+  - { check: quality.no-ci, file: "", line: 0 }
+  - { check: quality.no-tests, file: "", line: 0 }
+  - { check: security.missing-env-example, file: "", line: 0 }

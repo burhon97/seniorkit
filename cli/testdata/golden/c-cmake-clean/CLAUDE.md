@@ -1,0 +1,65 @@
+<!-- seniorkit:begin id=intro hash=82ab49b35507 -->
+# CLAUDE.md
+
+Project guidance for Claude Code. Blocks between `seniorkit` markers are managed by
+SeniorKit (`seniorkit update`); add your own rules outside them and they are kept.
+<!-- seniorkit:end id=intro -->
+
+<!-- seniorkit:begin id=communication hash=7f01d9ae4564 -->
+## Communication
+
+- Keep replies short and clear: lead with the result, then only what the user needs to decide or do.
+- Use plain words; explain any technical term in a few words. No filler, and do not repeat the question or earlier answers.
+- Prefer a short list or table over long paragraphs; show code or command output only when it matters.
+<!-- seniorkit:end id=communication -->
+
+<!-- seniorkit:begin id=stack hash=94f543437a84 -->
+## Stack
+
+- C project built with CMake. Keep the C standard the build sets; add no compiler extensions it does not already use.
+- Public headers declare the API; `.c` files keep everything else `static`. Every header has an include guard or `#pragma once` and includes what it uses.
+- Prefer the C standard library and POSIX; ask before adding a dependency, and add it through the build, never by copying sources in.
+<!-- seniorkit:end id=stack -->
+
+<!-- seniorkit:begin id=commands hash=9d3ebf2d5ab5 -->
+## Commands
+
+- Configure: `cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug`; build: `cmake --build build`; test: `ctest --test-dir build --output-on-failure`
+- Sanitizer build: compile with `-fsanitize=address,undefined -fno-omit-frame-pointer -g` in a separate build directory and run the tests there.
+- Lint: `clang-tidy -p build <files>`. Format: `clang-format -i <files>`.
+- Before calling a task done, build with warnings on, run the tests, and fix every warning you introduced and every failure; run the sanitizer build for memory or pointer changes.
+<!-- seniorkit:end id=commands -->
+
+<!-- seniorkit:begin id=architecture hash=9116c0b86431 -->
+## Architecture
+
+- Document who owns every pointer a function returns or takes; pair each allocator with one release function (`foo_new`/`foo_free`) and make the free accept NULL.
+- Check the return value of every call that can fail (allocation, I/O, parsing, locks); return an error code or NULL and leave outputs untouched on failure.
+- Release resources on every path with a single cleanup label (`goto out`) in reverse order of acquisition; never return early past an acquired resource.
+- Pass every buffer with its size (`char *buf, size_t len`) and check lengths before copying, indexing, or doing pointer arithmetic.
+- Use `size_t` for sizes and indexes; check for overflow before multiplying or adding sizes, and never compare signed with unsigned.
+- Never rely on undefined behavior: signed overflow, out-of-bounds or misaligned access, use after free, strict-aliasing casts, or reading uninitialized memory.
+- Avoid mutable globals; pass state through a context struct. Make file-local functions and variables `static` and constant data `const`.
+- Prefer `static inline` functions and `enum` constants over macros; parenthesize every macro argument and wrap multi-statement macros in `do { } while (0)`.
+<!-- seniorkit:end id=architecture -->
+
+<!-- seniorkit:begin id=security hash=44cab673aa29 -->
+## Security
+
+- Never use `gets`, `strcpy`, `strcat`, `sprintf`, or `scanf("%s")`; use `snprintf` and `fgets` with the buffer size, and check for truncation.
+- Never pass a non-literal format string to `printf`, `fprintf`, `snprintf`, or `syslog`; write `printf("%s", s)`.
+- Treat every byte from files, sockets, argv, and the environment as hostile: validate lengths and ranges first, and parse numbers with `strtol` plus `errno` and end-pointer checks.
+- Never build shell commands for `system` or `popen`; run programs with `posix_spawn` or `execv` and an argument array.
+- Get random bytes for keys, tokens, and nonces from `getrandom` or `arc4random_buf`, never `rand()`. Compare secrets in constant time and wipe them with `explicit_bzero`.
+- Create temporary files with `mkstemp`, open files with `O_NOFOLLOW` and explicit modes (`0600` for private data), and check that resolved paths stay inside the expected directory.
+- Drop privileges early and check every `setgid`/`setuid` result; after `chroot`, `chdir("/")`.
+- Never hardcode secrets, keys, or passwords in source or headers; read them from the environment or a file with restricted permissions, and add new variables to `.env.example`.
+<!-- seniorkit:end id=security -->
+
+<!-- seniorkit:begin id=testing hash=f5067a93faed -->
+## Testing
+
+- Add a test (registered with `add_test`) for every behavior change, including NULL, empty, maximum-size, and malformed input, and each error return.
+- Run the tests under AddressSanitizer and UBSan (the build already supports it); a sanitizer report is a failing test.
+- Fuzz every parser of untrusted input with libFuzzer (`clang -fsanitize=fuzzer,address`) and keep crashing inputs as regression tests.
+<!-- seniorkit:end id=testing -->

@@ -2,7 +2,7 @@
 
 A pack teaches SeniorKit one stack: how to detect it, which rules go into `CLAUDE.md` and `AGENTS.md`, which skills and hooks to generate, and which audit checks to run. A pack is data only. Adding a stack never changes core code (see [ADR-0002](adr/0002-pack-format.md)).
 
-The shipped packs, [`packs/go`](../packs/go/pack.yaml), [`packs/typescript`](../packs/typescript/pack.yaml), [`packs/python`](../packs/python/pack.yaml), and [`packs/java`](../packs/java/pack.yaml), are the best reference. The Java pack is data only: it detects dependencies with `content_regex` on `pom.xml` and `build.gradle*`. `packs/schema/pack.schema.json` is the authoritative format, and the loader reports the file and field of every violation.
+The shipped packs, [`packs/go`](../packs/go/pack.yaml), [`packs/typescript`](../packs/typescript/pack.yaml), [`packs/python`](../packs/python/pack.yaml), [`packs/java`](../packs/java/pack.yaml), and [`packs/c`](../packs/c/pack.yaml), are the best reference. The Java and C packs are data only: they detect dependencies with `content_regex` on build files (`pom.xml`, `build.gradle*`, `CMakeLists.txt`, `Makefile`) and sources, and the C pack picks its commands with `when` conditions instead of a template helper. `packs/schema/pack.schema.json` is the authoritative format, and the loader reports the file and field of every violation.
 
 ## Layout
 

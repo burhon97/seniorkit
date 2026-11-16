@@ -1575,6 +1575,26 @@ func allowedTools(scopes []detect.Workspace) []string {
 			if f.Has("build", "gradle") {
 				add("Bash(gradle:*)", "Bash(./gradlew:*)")
 			}
+		case f.Has("language", "c"):
+			add("Bash(cc:*)", "Bash(gcc:*)", "Bash(clang:*)")
+			for _, b := range []struct {
+				build string
+				cmds  []string
+			}{
+				{"cmake", []string{"cmake", "ctest"}}, {"make", []string{"make"}},
+				{"meson", []string{"meson", "ninja"}}, {"autotools", []string{"./configure", "make"}},
+			} {
+				if f.Has("build", b.build) {
+					for _, c := range b.cmds {
+						add("Bash(" + c + ":*)")
+					}
+				}
+			}
+			for _, l := range []string{"clang-tidy", "cppcheck", "clang-format"} {
+				if f.Has("lint", l) || f.Has("format", l) {
+					add("Bash(" + l + ":*)")
+				}
+			}
 		}
 	}
 	return tools

@@ -89,6 +89,12 @@ var catalog = []Tool{
 	{Name: "pip-audit", Package: "pip-audit", Methods: []Method{brew("pip-audit"), pipx("pip-audit"), uvTool("pip-audit")},
 		Manual: "https://pypi.org/project/pip-audit/"},
 
+	{Name: "cmake", Package: "CMake", Methods: []Method{brew("cmake"), winget("Kitware.CMake")}, Manual: "https://cmake.org/download/"},
+	{Name: "ctest", Package: "CMake (ctest)", Methods: []Method{brew("cmake"), winget("Kitware.CMake")}, Manual: "https://cmake.org/download/"},
+	// Homebrew installs GNU make as gmake, so macOS gets make from the Xcode command line tools.
+	{Name: "make", Package: "make", Methods: []Method{winget("GnuWin32.Make")}, Manual: "https://www.gnu.org/software/make/"},
+	{Name: "cppcheck", Package: "Cppcheck", Methods: []Method{brew("cppcheck"), winget("Cppcheck.Cppcheck")}, Manual: "https://cppcheck.sourceforge.io/"},
+
 	{Name: "git", Package: "git", Methods: []Method{brew("git"), winget("Git.Git")}, Manual: "https://git-scm.com/downloads"},
 }
 

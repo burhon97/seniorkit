@@ -9,6 +9,22 @@ Confidence below 1 marks a heuristic check; see [scoring.md](scoring.md) for how
 
 | Check | Severity | Confidence | Pack | Finding | Fix |
 |---|---|---|---|---|---|
+| `c.alloc-overflow` | medium | 0.6 | c | Allocation size multiplied without an overflow check | Use `calloc(n, size)` or `reallocarray(p, n, size)`, which fail on overflow, or check `n > SIZE_MAX / size` before multiplying. |
+| `c.alloca` | medium | 0.7 | c | Stack allocation with alloca() | Allocate on the heap with `calloc` and check the result, or use a fixed-size buffer with a checked length; a large or input-sized `alloca` overflows the stack silently. |
+| `c.chroot-no-chdir` | medium | 0.7 | c | chroot() without chdir("/"), so the jail can be escaped | Call `chdir("/")` right after `chroot` and check both results, then drop privileges. |
+| `c.command-injection` | high | 0.8 | c | Command run through system(), popen(), or sh -c with a built string | Run the program directly with `posix_spawn` or `fork` + `execv` and an argument array, and validate every argument that comes from input against an allowlist. |
+| `c.format-string` | high | 0.8 | c | printf-family call with a non-literal format string | Pass a literal format and the data as an argument: `printf("%s", msg)`, `syslog(LOG_ERR, "%s", msg)`. |
+| `c.gets` | critical | 0.9 | c | Input read with gets(), which cannot be bounded | Use `fgets(buf, sizeof buf, stdin)` and strip the newline; `gets` was removed from C11 because every call can overflow. |
+| `c.insecure-random` | medium | 0.6 | c | Token, key, or seed from rand() or a time-based seed | Read secrets, tokens, and nonces from the OS: `getrandom`, `arc4random_buf`, or OpenSSL `RAND_bytes`; `rand()` is predictable. |
+| `c.insecure-tempfile` | medium | 0.9 | c | Temporary file name from tmpnam, tempnam, or mktemp (race) | Create and open the file in one step with `mkstemp` (or `tmpfile`), then use the returned descriptor. |
+| `c.scanf-unbounded` | high | 0.8 | c | scanf-family %s or %[ without a field width | Give every `%s` and `%[` a width one less than the buffer (`%63s` for `char buf[64]`), or read a line with `fgets` and parse it. |
+| `c.setid-unchecked` | high | 0.8 | c | Privilege drop whose return value is ignored | Check the result: `if (setgid(gid) != 0 \|\| setuid(uid) != 0) abort();`, drop the group before the user, and call `setgroups` first. |
+| `c.sql-injection` | high | 0.6 | c | SQL built from a string instead of bound parameters | Prepare the statement with placeholders and bind values: `sqlite3_prepare_v2` + `sqlite3_bind_text`, or `PQexecParams`; never format input into SQL. |
+| `c.tls-no-verify` | high | 0.9 | c | TLS certificate or host name verification is disabled | Keep `SSL_VERIFY_PEER` (and set the expected host with `SSL_set1_host`), and leave `CURLOPT_SSL_VERIFYPEER` and `CURLOPT_SSL_VERIFYHOST` at their defaults; for a private CA, load it as a trust anchor. |
+| `c.unbounded-copy` | high | 0.7 | c | String copied or formatted without a bound (strcpy, strcat, sprintf) | Use `snprintf(dst, sizeof dst, "%s", src)` and check the result for truncation, or copy with an explicit length you have checked; never `strcpy`, `strcat`, or `sprintf`. |
+| `c.weak-cipher` | high | 0.9 | c | Data encrypted with a broken cipher or ECB mode | Use an AEAD: `EVP_aes_256_gcm()` or `EVP_chacha20_poly1305()` with a fresh random nonce per message; never DES, RC4, Blowfish, or ECB. |
+| `c.weak-hash` | medium | 0.6 | c | MD5 or SHA-1 used as a hash | Use SHA-256 or better (`EVP_sha256`) for integrity, HMAC for signatures, and a password KDF (Argon2, scrypt, `PKCS5_PBKDF2_HMAC`) for passwords. |
+| `c.world-writable` | medium | 0.8 | c | File made world-writable, or the umask cleared | Use the narrowest mode (`0600` for private files, `0644` or `0755` for shared ones) and never call `umask(0)`. |
 | `go.deprecated-jwt` | high | 1.0 | go | Unmaintained JWT library with known vulnerabilities | Switch to github.com/golang-jwt/jwt/v5 and pin the accepted signing methods when parsing. |
 | `go.insecure-skip-verify` | high | 1.0 | go | TLS certificate verification is disabled | Remove InsecureSkipVerify; for a private CA, add its certificate to tls.Config.RootCAs. |
 | `go.server-no-timeouts` | medium | 1.0 | go | HTTP server without timeouts | Use an http.Server with ReadHeaderTimeout, ReadTimeout, WriteTimeout, and IdleTimeout instead of http.ListenAndServe. |
@@ -81,6 +97,11 @@ Confidence below 1 marks a heuristic check; see [scoring.md](scoring.md) for how
 
 | Check | Severity | Confidence | Pack | Finding | Fix |
 |---|---|---|---|---|---|
+| `c.atoi` | low | 0.8 | c | Number parsed with atoi/atol/atof, which cannot report errors | Parse with `strtol`/`strtoul`/`strtod`, check `errno`, the end pointer, and the range, and reject the input when any check fails. |
+| `c.no-sanitizers` | low | 1.0 | c | No build or CI job runs with AddressSanitizer or UBSan | Add a debug build with `-fsanitize=address,undefined -fno-omit-frame-pointer` and run the tests with it in CI. |
+| `c.no-static-analysis` | low | 1.0 | c | No C static analysis configured | Add a `.clang-tidy` with the `bugprone-*`, `cert-*`, and `clang-analyzer-*` checks (or run cppcheck) and fail CI on new warnings. |
+| `c.no-warnings` | low | 1.0 | c | The build does not enable compiler warnings | Compile with `-Wall -Wextra -Wpedantic` (and `-Werror` in CI), or set `warning_level` in Meson, so the compiler catches bugs before review does. |
+| `c.strtok` | low | 0.7 | c | strtok() keeps hidden global state | Use `strtok_r` (or `strsep`) so the function is reentrant and thread-safe. |
 | `go.no-linter` | low | 1.0 | go | No golangci-lint configuration | Add a .golangci.yml with gosec, errcheck, and staticcheck enabled, and run it in CI. |
 | `go.unchecked-rows-err` | low | 0.8 | go | rows.Err() not checked after iterating query results | Check rows.Err() after the loop; an iteration error otherwise looks like an empty result. |
 | `java.empty-catch` | low | 0.8 | java | Exception caught and silently ignored | Handle the exception, or log it with context and rethrow (wrapped in a domain exception); never leave a catch block empty. |

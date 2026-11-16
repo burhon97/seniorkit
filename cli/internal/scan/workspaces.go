@@ -13,11 +13,11 @@ import (
 )
 
 // packageManifests mark a directory as a package.
-var packageManifests = []string{"package.json", "go.mod", "pyproject.toml", "pom.xml", "build.gradle", "build.gradle.kts"}
+var packageManifests = []string{"package.json", "go.mod", "pyproject.toml", "pom.xml", "build.gradle", "build.gradle.kts", "CMakeLists.txt", "meson.build"}
 
-// jvmBuildFiles mark a Maven or Gradle build at the root, whose modules are
-// one build rather than separate packages.
-var jvmBuildFiles = []string{"pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"}
+// rootBuildFiles mark a Maven, Gradle, CMake, or Meson build at the root,
+// whose modules and subdirectories are one build rather than separate packages.
+var rootBuildFiles = []string{"pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts", "CMakeLists.txt", "meson.build"}
 
 // MaxWorkspaces bounds how many workspace packages one project may have.
 const MaxWorkspaces = 64
@@ -25,7 +25,8 @@ const MaxWorkspaces = 64
 // discoverWorkspaces lists the directories of a monorepo's packages: those
 // named by go.work, package.json "workspaces", pnpm-workspace.yaml, or uv's
 // [tool.uv.workspace], plus, when the root has no manifest of its own, each
-// top-level directory with a package.json, go.mod, pyproject.toml, pom.xml, or build.gradle. Only one level is followed: a package's own
+// top-level directory with a package.json, go.mod, pyproject.toml, pom.xml, build.gradle,
+// CMakeLists.txt, or meson.build. Only one level is followed: a package's own
 // workspace declarations are ignored (SPRINT_PLAN OQ9).
 func discoverWorkspaces(idx *FileIndex) ([]string, error) {
 	var dirs []string
@@ -81,7 +82,7 @@ func discoverWorkspaces(idx *FileIndex) ([]string, error) {
 		}
 	}
 
-	if idx.Manifests.PackageJSON == nil && idx.Manifests.GoMod == nil && idx.Manifests.Python == nil && !slices.ContainsFunc(jvmBuildFiles, idx.Has) {
+	if idx.Manifests.PackageJSON == nil && idx.Manifests.GoMod == nil && idx.Manifests.Python == nil && !slices.ContainsFunc(rootBuildFiles, idx.Has) {
 		for _, f := range idx.files {
 			dir, name := path.Split(f.Path)
 			if slices.Contains(packageManifests, name) && strings.Count(dir, "/") == 1 {

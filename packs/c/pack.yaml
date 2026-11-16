@@ -1,0 +1,539 @@
+# C pack: C programs and libraries built with CMake, Make, Meson, or Autotools.
+schema: 1
+id: c
+version: 0.1.0
+name: C (CMake, Make, Meson)
+detect:
+  # A build that compiles C: a CMake or Meson project that declares C or lists .c
+  # sources, a Makefile that uses $(CC) or names .c files, or Autotools' AC_PROG_CC.
+  # A C++-only build (project(x CXX), .cpp sources) does not match.
+  applies:
+    - content_regex: { files: "CMakeLists.txt", pattern: '(?:project|PROJECT)\s*\([^)]*\bC\b|LANGUAGES\s[^)]*\bC\b|\w\.c\b|C_STANDARD\b' }
+    - content_regex: { files: "meson.build", pattern: 'project\s*\([^)]*''c''|\w\.c''' }
+    - content_regex: { files: "Makefile", pattern: '(?m)\$\(CC\)|^\s*CC\s*[:?]?=|\w\.c\b' }
+    - content_regex: { files: "GNUmakefile", pattern: '(?m)\$\(CC\)|^\s*CC\s*[:?]?=|\w\.c\b' }
+    - content_regex: { files: "configure.ac", pattern: '\bAC_PROG_CC\b' }
+  facets:
+    - facet: language
+      value: c
+      any:
+        - content_regex: { files: "CMakeLists.txt", pattern: '(?:project|PROJECT)\s*\([^)]*\bC\b|LANGUAGES\s[^)]*\bC\b|\w\.c\b|C_STANDARD\b' }
+        - content_regex: { files: "meson.build", pattern: 'project\s*\([^)]*''c''|\w\.c''' }
+        - content_regex: { files: "Makefile", pattern: '(?m)\$\(CC\)|^\s*CC\s*[:?]?=|\w\.c\b' }
+        - content_regex: { files: "GNUmakefile", pattern: '(?m)\$\(CC\)|^\s*CC\s*[:?]?=|\w\.c\b' }
+        - content_regex: { files: "configure.ac", pattern: '\bAC_PROG_CC\b' }
+    - facet: build
+      value: cmake
+      any:
+        - file_exists: CMakeLists.txt
+    - facet: build
+      value: meson
+      any:
+        - file_exists: meson.build
+    - facet: build
+      value: make
+      any:
+        - file_exists: Makefile
+        - file_exists: GNUmakefile
+        - file_exists: makefile
+    - facet: build
+      value: autotools
+      any:
+        - file_exists: configure.ac
+    # Makefile targets the hooks can run.
+    - facet: make_target
+      value: test
+      any:
+        - content_regex: { files: "Makefile", pattern: '(?m)^test\s*:' }
+        - content_regex: { files: "GNUmakefile", pattern: '(?m)^test\s*:' }
+    - facet: make_target
+      value: check
+      any:
+        - content_regex: { files: "Makefile", pattern: '(?m)^check\s*:' }
+        - content_regex: { files: "GNUmakefile", pattern: '(?m)^check\s*:' }
+    - facet: test
+      value: ctest
+      any:
+        - content_regex: { files: "**/CMakeLists.txt", pattern: '\b(?:enable_testing|add_test)\s*\(' }
+    - facet: test
+      value: unity
+      any:
+        - content_regex: { files: "**/*.c", pattern: '#\s*include\s*[<"]unity\.h[>"]' }
+    - facet: test
+      value: cmocka
+      any:
+        - content_regex: { files: "**/*.c", pattern: '#\s*include\s*[<"]cmocka\.h[>"]' }
+    - facet: test
+      value: check
+      any:
+        - content_regex: { files: "**/*.c", pattern: '#\s*include\s*[<"]check\.h[>"]' }
+    - facet: test
+      value: criterion
+      any:
+        - content_regex: { files: "**/*.c", pattern: '#\s*include\s*[<"]criterion/criterion\.h[>"]' }
+    - facet: lint
+      value: clang-tidy
+      any:
+        - config_file: .clang-tidy
+        - content_regex: { files: "**/CMakeLists.txt", pattern: 'CMAKE_C_CLANG_TIDY' }
+    - facet: lint
+      value: cppcheck
+      any:
+        - content_regex: { files: "Makefile", pattern: '\bcppcheck\b' }
+        - content_regex: { files: "CMakeLists.txt", pattern: '\bcppcheck\b' }
+        - content_regex: { files: "meson.build", pattern: '\bcppcheck\b' }
+    - facet: format
+      value: clang-format
+      any:
+        - config_file: .clang-format
+    - facet: sanitizers
+      value: asan
+      any:
+        - content_regex: { files: "**/CMakeLists.txt", pattern: '-fsanitize=[\w,]*address|b_sanitize=[\w,]*address' }
+        - content_regex: { files: "**/*.cmake", pattern: '-fsanitize=[\w,]*address|b_sanitize=[\w,]*address' }
+        - content_regex: { files: "CMakePresets.json", pattern: '-fsanitize=[\w,]*address|b_sanitize=[\w,]*address' }
+        - content_regex: { files: "meson.build", pattern: '-fsanitize=[\w,]*address|b_sanitize=[\w,]*address' }
+        - content_regex: { files: "meson_options.txt", pattern: '-fsanitize=[\w,]*address|b_sanitize=[\w,]*address' }
+        - content_regex: { files: "Makefile", pattern: '-fsanitize=[\w,]*address|b_sanitize=[\w,]*address' }
+        - content_regex: { files: "**/*.mk", pattern: '-fsanitize=[\w,]*address|b_sanitize=[\w,]*address' }
+    - facet: sanitizers
+      value: ubsan
+      any:
+        - content_regex: { files: "**/CMakeLists.txt", pattern: '-fsanitize=[\w,]*undefined|b_sanitize=[\w,]*undefined' }
+        - content_regex: { files: "**/*.cmake", pattern: '-fsanitize=[\w,]*undefined|b_sanitize=[\w,]*undefined' }
+        - content_regex: { files: "CMakePresets.json", pattern: '-fsanitize=[\w,]*undefined|b_sanitize=[\w,]*undefined' }
+        - content_regex: { files: "meson.build", pattern: '-fsanitize=[\w,]*undefined|b_sanitize=[\w,]*undefined' }
+        - content_regex: { files: "meson_options.txt", pattern: '-fsanitize=[\w,]*undefined|b_sanitize=[\w,]*undefined' }
+        - content_regex: { files: "Makefile", pattern: '-fsanitize=[\w,]*undefined|b_sanitize=[\w,]*undefined' }
+        - content_regex: { files: "**/*.mk", pattern: '-fsanitize=[\w,]*undefined|b_sanitize=[\w,]*undefined' }
+    - facet: package_manager
+      value: conan
+      any:
+        - file_exists: conanfile.txt
+        - file_exists: conanfile.py
+    - facet: package_manager
+      value: vcpkg
+      any:
+        - file_exists: vcpkg.json
+    - facet: crypto
+      value: openssl
+      any:
+        - content_regex: { files: "**/*.c", pattern: '#\s*include\s*<openssl/' }
+        - content_regex: { files: "**/*.h", pattern: '#\s*include\s*<openssl/' }
+    - facet: http
+      value: libcurl
+      any:
+        - content_regex: { files: "**/*.c", pattern: '#\s*include\s*<curl/curl\.h>' }
+        - content_regex: { files: "**/*.h", pattern: '#\s*include\s*<curl/curl\.h>' }
+    - facet: database
+      value: sqlite
+      any:
+        - content_regex: { files: "**/*.c", pattern: '#\s*include\s*[<"]sqlite3\.h[>"]' }
+        - content_regex: { files: "**/*.h", pattern: '#\s*include\s*[<"]sqlite3\.h[>"]' }
+    - facet: database
+      value: postgres
+      any:
+        - content_regex: { files: "**/*.c", pattern: '#\s*include\s*[<"](?:postgresql/)?libpq-fe\.h[>"]' }
+        - content_regex: { files: "**/*.h", pattern: '#\s*include\s*[<"](?:postgresql/)?libpq-fe\.h[>"]' }
+    - facet: threads
+      value: pthreads
+      any:
+        - content_regex: { files: "**/*.c", pattern: '#\s*include\s*<(?:pthread|threads)\.h>' }
+        - content_regex: { files: "**/*.h", pattern: '#\s*include\s*<(?:pthread|threads)\.h>' }
+    - facet: deploy
+      value: docker
+      any:
+        - file_exists: Dockerfile
+# Commands the pre-commit hook runs before Claude commits (see verify in the schema).
+# CMake configures into build/ (re-running is cheap), builds, and runs CTest. A Makefile
+# next to a CMakeLists.txt is usually a wrapper around it, so Make runs only without CMake.
+# Meson and Autotools need a configure step the hook should not guess, so they get commands only.
+verify:
+  - name: cmake-configure
+    run: "cmake -S . -B build"
+    when: 'build == "cmake"'
+  - name: cmake-build
+    run: "cmake --build build"
+    when: 'build == "cmake"'
+  - name: ctest
+    run: "ctest --test-dir build --output-on-failure"
+    when: 'build == "cmake" && test == "ctest"'
+  - name: make
+    run: "make"
+    when: 'build == "make" && build != "cmake"'
+  - name: make-test
+    run: "make test"
+    when: 'build == "make" && build != "cmake" && make_target == "test"'
+  - name: make-check
+    run: "make check"
+    when: 'build == "make" && build != "cmake" && make_target == "check" && make_target != "test"'
+  - name: cppcheck
+    run: "cppcheck --error-exitcode=1 --quiet --enable=warning,portability --inline-suppr -i build ."
+    when: 'lint == "cppcheck"'
+# No dep_audit: C has no standard lockfile or advisory database a hook can query offline.
+# Every C project gets the dev and reviewer agents: C code is systems and server code.
+roles:
+  backend: ""
+# The senior skill set of each role (see skills in the schema).
+skills:
+  - id: c-memory-safety
+    template: templates/skills/c-memory-safety.md
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: c-errors-resources
+    template: templates/skills/c-errors-resources.md
+    role: backend
+  - id: c-concurrency
+    template: templates/skills/c-concurrency.md
+    when: "threads"
+    role: backend
+  - id: c-testing
+    template: templates/skills/c-testing.md
+    role: backend
+    agents: [dev, reviewer, test]
+  - id: c-security
+    template: templates/skills/c-security.md
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: c-qa
+    template: templates/skills/c-qa.md
+    role: backend
+    agents: [qa]
+# Audit checks (see checks in the schema). Patterns are RE2 over the whole file, so anchors need (?m).
+checks:
+  - id: c.gets
+    category: security
+    severity: critical
+    confidence: 0.95
+    title: Input read with gets(), which cannot be bounded
+    fix: "Use `fgets(buf, sizeof buf, stdin)` and strip the newline; `gets` was removed from C11 because every call can overflow."
+    regex:
+      files: ["**/*.c", "**/*.h"]
+      ignore_comments: true
+      pattern: '(?:^|[^\w.>])gets\s*\('
+  - id: c.unbounded-copy
+    category: security
+    severity: high
+    confidence: 0.7
+    title: String copied or formatted without a bound (strcpy, strcat, sprintf)
+    fix: "Use `snprintf(dst, sizeof dst, \"%s\", src)` and check the result for truncation, or copy with an explicit length you have checked; never `strcpy`, `strcat`, or `sprintf`."
+    regex:
+      files: ["**/*.c", "**/*.h"]
+      ignore_comments: true
+      pattern: '\b(?:strcpy|strcat|sprintf|vsprintf|wcscpy|wcscat|stpcpy)\s*\('
+  - id: c.format-string
+    category: security
+    severity: high
+    confidence: 0.8
+    title: printf-family call with a non-literal format string
+    fix: "Pass a literal format and the data as an argument: `printf(\"%s\", msg)`, `syslog(LOG_ERR, \"%s\", msg)`."
+    regex:
+      files: ["**/*.c", "**/*.h"]
+      ignore_comments: true
+      pattern: '\b(?:printf|vprintf)\s*\(\s*[A-Za-z_][\w.>\[\]-]*\s*\)|\b(?:fprintf|dprintf|syslog)\s*\(\s*[^,()"]+,\s*[A-Za-z_][\w.>\[\]-]*\s*\)|\bsnprintf\s*\(\s*[^,()"]+,\s*[^,()"]+,\s*[A-Za-z_][\w.>\[\]-]*\s*\)'
+  - id: c.command-injection
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Command run through system(), popen(), or sh -c with a built string
+    fix: "Run the program directly with `posix_spawn` or `fork` + `execv` and an argument array, and validate every argument that comes from input against an allowlist."
+    regex:
+      files: ["**/*.c", "**/*.h"]
+      ignore_comments: true
+      pattern: '\b(?:system|popen)\s*\(\s*[^")\s]|\bexecl?p?\s*\(\s*"(?:/bin/)?(?:ba)?sh"\s*,\s*"(?:ba)?sh"\s*,\s*"-c"'
+  - id: c.scanf-unbounded
+    category: security
+    severity: high
+    confidence: 0.8
+    title: scanf-family %s or %[ without a field width
+    fix: "Give every `%s` and `%[` a width one less than the buffer (`%63s` for `char buf[64]`), or read a line with `fgets` and parse it."
+    regex:
+      files: ["**/*.c", "**/*.h"]
+      ignore_comments: true
+      pattern: '\b(?:v?f?scanf|v?sscanf)\s*\([^;"]*"[^"\n]*%(?:s|\[)'
+  - id: c.sql-injection
+    category: security
+    severity: high
+    confidence: 0.6
+    title: SQL built from a string instead of bound parameters
+    fix: "Prepare the statement with placeholders and bind values: `sqlite3_prepare_v2` + `sqlite3_bind_text`, or `PQexecParams`; never format input into SQL."
+    regex:
+      files: ["**/*.c", "**/*.h"]
+      ignore_comments: true
+      pattern: '\bsqlite3_exec\s*\(\s*[^,]+,\s*[A-Za-z_][\w.>-]*\s*,|\bPQexec\s*\(\s*[^,]+,\s*[A-Za-z_][\w.>-]*\s*\)|\bmysql_query\s*\(\s*[^,]+,\s*[A-Za-z_][\w.>-]*\s*\)|\bsqlite3_v?mprintf\s*\(\s*"[^"]*''%s''|\bs?n?printf\s*\(\s*\w*(?i:sql|query)\w*\s*,[^;]*"\s*(?i:select|insert|update|delete)\b[^"]*%s'
+  - id: c.insecure-random
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: Token, key, or seed from rand() or a time-based seed
+    fix: "Read secrets, tokens, and nonces from the OS: `getrandom`, `arc4random_buf`, or OpenSSL `RAND_bytes`; `rand()` is predictable."
+    regex:
+      files: ["**/*.c", "**/*.h"]
+      ignore_comments: true
+      pattern: '\bsrand\s*\(\s*(?:\(\s*unsigned(?:\s+int)?\s*\)\s*)?time\s*\(|\b\w*(?i:token|secret|nonce|salt|passw(?:or)?d|otp|session|api_?key)\w*(?:\s*\[[^\]]*\])?\s*=[^;\n]*\b(?:rand|random|lrand48|drand48)\s*\('
+  - id: c.weak-hash
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: MD5 or SHA-1 used as a hash
+    fix: "Use SHA-256 or better (`EVP_sha256`) for integrity, HMAC for signatures, and a password KDF (Argon2, scrypt, `PKCS5_PBKDF2_HMAC`) for passwords."
+    regex:
+      files: ["**/*.c", "**/*.h"]
+      ignore_comments: true
+      pattern: '\b(?:MD4|MD5|SHA1)(?:_Init|_Update|_Final)?\s*\(|\bEVP_(?:md4|md5|sha1)\s*\(\s*\)'
+  - id: c.weak-cipher
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Data encrypted with a broken cipher or ECB mode
+    fix: "Use an AEAD: `EVP_aes_256_gcm()` or `EVP_chacha20_poly1305()` with a fresh random nonce per message; never DES, RC4, Blowfish, or ECB."
+    regex:
+      files: ["**/*.c", "**/*.h"]
+      ignore_comments: true
+      pattern: '\bEVP_(?:des_\w+|des_ede\w*|rc4\w*|rc2_\w+|bf_\w+|aes_\d+_ecb)\s*\(\s*\)|\bDES_(?:ecb|cbc|ncbc)\w*_encrypt\s*\(|\bRC4\s*\('
+  - id: c.tls-no-verify
+    category: security
+    severity: high
+    confidence: 0.9
+    title: TLS certificate or host name verification is disabled
+    fix: "Keep `SSL_VERIFY_PEER` (and set the expected host with `SSL_set1_host`), and leave `CURLOPT_SSL_VERIFYPEER` and `CURLOPT_SSL_VERIFYHOST` at their defaults; for a private CA, load it as a trust anchor."
+    regex:
+      files: ["**/*.c", "**/*.h"]
+      ignore_comments: true
+      pattern: '\bSSL_(?:CTX_)?set_verify\s*\([^;]*SSL_VERIFY_NONE|CURLOPT_SSL_VERIFY(?:PEER|HOST)\s*,\s*0L?\s*\)'
+  - id: c.insecure-tempfile
+    category: security
+    severity: medium
+    confidence: 0.9
+    title: Temporary file name from tmpnam, tempnam, or mktemp (race)
+    fix: "Create and open the file in one step with `mkstemp` (or `tmpfile`), then use the returned descriptor."
+    regex:
+      files: ["**/*.c", "**/*.h"]
+      ignore_comments: true
+      pattern: '\b(?:tmpnam|tempnam|mktemp)\s*\('
+  - id: c.alloca
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Stack allocation with alloca()
+    fix: "Allocate on the heap with `calloc` and check the result, or use a fixed-size buffer with a checked length; a large or input-sized `alloca` overflows the stack silently."
+    regex:
+      files: ["**/*.c", "**/*.h"]
+      ignore_comments: true
+      pattern: '\balloca\s*\('
+  - id: c.alloc-overflow
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: Allocation size multiplied without an overflow check
+    fix: "Use `calloc(n, size)` or `reallocarray(p, n, size)`, which fail on overflow, or check `n > SIZE_MAX / size` before multiplying."
+    regex:
+      files: ["**/*.c", "**/*.h"]
+      ignore_comments: true
+      pattern: '\bmalloc\s*\(\s*[A-Za-z_][\w.>-]*\s*\*\s*(?:sizeof\b|[A-Za-z_][\w.>-]*\s*\))|\brealloc\s*\([^,;]+,\s*[A-Za-z_][\w.>-]*\s*\*\s*(?:sizeof\b|[A-Za-z_][\w.>-]*\s*\))'
+  - id: c.setid-unchecked
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Privilege drop whose return value is ignored
+    fix: "Check the result: `if (setgid(gid) != 0 || setuid(uid) != 0) abort();`, drop the group before the user, and call `setgroups` first."
+    regex:
+      files: ["**/*.c", "**/*.h"]
+      ignore_comments: true
+      pattern: '(?m)^\s*(?:setuid|setgid|seteuid|setegid|setreuid|setregid|setresuid|setresgid|setgroups|initgroups)\s*\([^;]*\)\s*;'
+  - id: c.world-writable
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: File made world-writable, or the umask cleared
+    fix: "Use the narrowest mode (`0600` for private files, `0644` or `0755` for shared ones) and never call `umask(0)`."
+    regex:
+      files: ["**/*.c", "**/*.h"]
+      ignore_comments: true
+      pattern: '\bf?chmod\s*\([^;]*\b0?(?:777|776|766|666)\b|\bumask\s*\(\s*0+\s*\)'
+  - id: c.chroot-no-chdir
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: chroot() without chdir("/"), so the jail can be escaped
+    fix: "Call `chdir(\"/\")` right after `chroot` and check both results, then drop privileges."
+    regex:
+      files: ["**/*.c", "**/*.h"]
+      ignore_comments: true
+      pattern: '\bchroot\s*\('
+      unless: 'chdir\s*\(\s*"/"\s*\)'
+  - id: c.atoi
+    category: quality
+    severity: low
+    confidence: 0.8
+    title: Number parsed with atoi/atol/atof, which cannot report errors
+    fix: "Parse with `strtol`/`strtoul`/`strtod`, check `errno`, the end pointer, and the range, and reject the input when any check fails."
+    regex:
+      files: ["**/*.c", "**/*.h"]
+      ignore_comments: true
+      pattern: '\bato(?:i|l|ll|f)\s*\('
+  - id: c.strtok
+    category: quality
+    severity: low
+    confidence: 0.7
+    title: strtok() keeps hidden global state
+    fix: "Use `strtok_r` (or `strsep`) so the function is reentrant and thread-safe."
+    regex:
+      files: ["**/*.c", "**/*.h"]
+      ignore_comments: true
+      pattern: '\bstrtok\s*\('
+  - id: c.no-warnings
+    category: quality
+    severity: low
+    title: The build does not enable compiler warnings
+    fix: "Compile with `-Wall -Wextra -Wpedantic` (and `-Werror` in CI), or set `warning_level` in Meson, so the compiler catches bugs before review does."
+    absent_regex:
+      files: ["**/CMakeLists.txt", "**/*.cmake", "CMakePresets.json", "meson.build", "Makefile", "GNUmakefile", "makefile", "**/*.mk", "configure.ac"]
+      pattern: '-Wall\b|-Wextra\b|warning_level'
+  - id: c.no-sanitizers
+    category: quality
+    severity: low
+    title: No build or CI job runs with AddressSanitizer or UBSan
+    fix: "Add a debug build with `-fsanitize=address,undefined -fno-omit-frame-pointer` and run the tests with it in CI."
+    absent_regex:
+      files: ["**/CMakeLists.txt", "**/*.cmake", "CMakePresets.json", "meson.build", "meson_options.txt", "Makefile", "GNUmakefile", "makefile", "**/*.mk", ".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml"]
+      pattern: '-fsanitize=|b_sanitize|ENABLE_SANITIZERS|SANITIZE'
+  - id: c.no-static-analysis
+    category: quality
+    severity: low
+    title: No C static analysis configured
+    fix: "Add a `.clang-tidy` with the `bugprone-*`, `cert-*`, and `clang-analyzer-*` checks (or run cppcheck) and fail CI on new warnings."
+    when: "!lint"
+    absent_file: [".clang-tidy"]
+rules:
+  - id: c.stack.language
+    section: stack
+    level: info
+    text: "C project built with {{if has \"build\" \"cmake\"}}CMake{{else if has \"build\" \"meson\"}}Meson{{else if has \"build\" \"autotools\"}}Autotools{{else}}Make{{end}}. Keep the C standard the build sets; add no compiler extensions it does not already use."
+  - id: c.stack.layout
+    section: stack
+    level: info
+    text: "Public headers declare the API; `.c` files keep everything else `static`. Every header has an include guard or `#pragma once` and includes what it uses."
+  - id: c.stack.deps
+    section: stack
+    level: should
+    text: "Prefer the C standard library and POSIX; ask before adding a dependency, and add it through the build{{if facet \"package_manager\"}} and {{facet \"package_manager\"}}{{end}}, never by copying sources in."
+  - id: c.commands.cmake
+    section: commands
+    level: info
+    when: 'build == "cmake"'
+    text: "Configure: `cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug`; build: `cmake --build build`{{if has \"test\" \"ctest\"}}; test: `ctest --test-dir build --output-on-failure`{{end}}"
+  - id: c.commands.meson
+    section: commands
+    level: info
+    when: 'build == "meson" && build != "cmake"'
+    text: "Configure: `meson setup build`; build: `meson compile -C build`; test: `meson test -C build`"
+  - id: c.commands.make
+    section: commands
+    level: info
+    when: 'build == "make" && build != "cmake" && build != "meson"'
+    text: "Build: `{{if has \"build\" \"autotools\"}}./configure && {{end}}make`{{if has \"make_target\" \"test\"}}; test: `make test`{{else if has \"make_target\" \"check\"}}; test: `make check`{{end}}"
+  - id: c.commands.sanitize
+    section: commands
+    level: info
+    text: "Sanitizer build: compile with `-fsanitize=address,undefined -fno-omit-frame-pointer -g`{{if has \"build\" \"meson\"}} (`-Db_sanitize=address,undefined`){{end}} in a separate build directory and run the tests there."
+  - id: c.commands.lint
+    section: commands
+    level: info
+    when: "lint || format"
+    text: "{{if has \"lint\" \"clang-tidy\"}}Lint: `clang-tidy -p build <files>`. {{end}}{{if has \"lint\" \"cppcheck\"}}Lint: `cppcheck --enable=warning,portability .`. {{end}}{{if has \"format\" \"clang-format\"}}Format: `clang-format -i <files>`.{{end}}"
+  - id: c.commands.verify
+    section: commands
+    level: must
+    text: "Before calling a task done, build with warnings on, run the tests, and fix every warning you introduced and every failure; run the sanitizer build for memory or pointer changes."
+  - id: c.architecture.ownership
+    section: architecture
+    level: must
+    text: "Document who owns every pointer a function returns or takes; pair each allocator with one release function (`foo_new`/`foo_free`) and make the free accept NULL."
+  - id: c.architecture.errors
+    section: architecture
+    level: must
+    text: "Check the return value of every call that can fail (allocation, I/O, parsing, locks); return an error code or NULL and leave outputs untouched on failure."
+  - id: c.architecture.cleanup
+    section: architecture
+    level: should
+    text: "Release resources on every path with a single cleanup label (`goto out`) in reverse order of acquisition; never return early past an acquired resource."
+  - id: c.architecture.bounds
+    section: architecture
+    level: must
+    text: "Pass every buffer with its size (`char *buf, size_t len`) and check lengths before copying, indexing, or doing pointer arithmetic."
+  - id: c.architecture.integers
+    section: architecture
+    level: must
+    text: "Use `size_t` for sizes and indexes; check for overflow before multiplying or adding sizes, and never compare signed with unsigned."
+  - id: c.architecture.ub
+    section: architecture
+    level: never
+    text: "Never rely on undefined behavior: signed overflow, out-of-bounds or misaligned access, use after free, strict-aliasing casts, or reading uninitialized memory."
+  - id: c.architecture.globals
+    section: architecture
+    level: should
+    text: "Avoid mutable globals; pass state through a context struct. Make file-local functions and variables `static` and constant data `const`."
+  - id: c.architecture.macros
+    section: architecture
+    level: should
+    text: "Prefer `static inline` functions and `enum` constants over macros; parenthesize every macro argument and wrap multi-statement macros in `do { } while (0)`."
+  - id: c.architecture.threads
+    section: architecture
+    level: must
+    when: "threads"
+    text: "Guard shared state with one documented mutex or C11 atomics; never call non-reentrant functions (`strtok`, `localtime`, `rand`) from threads."
+  - id: c.security.strings
+    section: security
+    level: never
+    text: "Never use `gets`, `strcpy`, `strcat`, `sprintf`, or `scanf(\"%s\")`; use `snprintf` and `fgets` with the buffer size, and check for truncation."
+  - id: c.security.format
+    section: security
+    level: never
+    text: "Never pass a non-literal format string to `printf`, `fprintf`, `snprintf`, or `syslog`; write `printf(\"%s\", s)`."
+  - id: c.security.input
+    section: security
+    level: must
+    text: "Treat every byte from files, sockets, argv, and the environment as hostile: validate lengths and ranges first, and parse numbers with `strtol` plus `errno` and end-pointer checks."
+  - id: c.security.commands
+    section: security
+    level: never
+    text: "Never build shell commands for `system` or `popen`; run programs with `posix_spawn` or `execv` and an argument array."
+  - id: c.security.sql
+    section: security
+    level: never
+    when: "database"
+    text: "Never format input into SQL; prepare statements with placeholders and bind values ({{if has \"database\" \"sqlite\"}}`sqlite3_bind_*`{{else}}`PQexecParams`{{end}})."
+  - id: c.security.crypto
+    section: security
+    level: must
+    text: "Get random bytes for keys, tokens, and nonces from `getrandom` or `arc4random_buf`{{if has \"crypto\" \"openssl\"}} (or `RAND_bytes`){{end}}, never `rand()`. Compare secrets in constant time and wipe them with `explicit_bzero`."
+  - id: c.security.tls
+    section: security
+    level: never
+    when: "crypto || http"
+    text: "Never disable TLS certificate or host name verification (`SSL_VERIFY_NONE`, `CURLOPT_SSL_VERIFYPEER 0`); use AEAD ciphers (AES-GCM, ChaCha20-Poly1305), never DES, RC4, or ECB."
+  - id: c.security.files
+    section: security
+    level: must
+    text: "Create temporary files with `mkstemp`, open files with `O_NOFOLLOW` and explicit modes (`0600` for private data), and check that resolved paths stay inside the expected directory."
+  - id: c.security.privileges
+    section: security
+    level: must
+    text: "Drop privileges early and check every `setgid`/`setuid` result; after `chroot`, `chdir(\"/\")`."
+  - id: c.security.secrets
+    section: security
+    level: never
+    text: "Never hardcode secrets, keys, or passwords in source or headers; read them from the environment or a file with restricted permissions, and add new variables to `.env.example`."
+  - id: c.testing.unit
+    section: testing
+    level: must
+    text: "Add a test{{if has \"test\" \"ctest\"}} (registered with `add_test`){{end}} for every behavior change, including NULL, empty, maximum-size, and malformed input, and each error return."
+  - id: c.testing.sanitizers
+    section: testing
+    level: should
+    text: "Run the tests under AddressSanitizer and UBSan{{if has \"sanitizers\" \"asan\"}} (the build already supports it){{end}}; a sanitizer report is a failing test."
+  - id: c.testing.fuzz
+    section: testing
+    level: should
+    text: "Fuzz every parser of untrusted input with libFuzzer (`clang -fsanitize=fuzzer,address`) and keep crashing inputs as regression tests."

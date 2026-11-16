@@ -89,6 +89,23 @@ func TestWorkspaces(t *testing.T) {
 			},
 		},
 		{
+			name: "no root manifest: CMake and Meson packages",
+			files: map[string]string{
+				"web/package.json":        `{}`,
+				"firmware/CMakeLists.txt": "project(fw C)\n",
+				"codec/meson.build":       "project('codec', 'c')\n",
+			},
+			want: []string{"codec", "firmware", "web"},
+		},
+		{
+			name: "CMake root is one build",
+			files: map[string]string{
+				"CMakeLists.txt":     "project(app C)\nadd_subdirectory(lib)\n",
+				"lib/CMakeLists.txt": "add_library(lib lib.c)\n",
+				"web/package.json":   `{}`,
+			},
+		},
+		{
 			name: "Gradle multi-project root is one build",
 			files: map[string]string{
 				"settings.gradle.kts":      "include(\"core\")\n",
