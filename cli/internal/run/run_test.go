@@ -13,7 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/burhon97/senior-kit/cli/internal/detect"
 	"github.com/burhon97/senior-kit/cli/internal/hook"
+	skstate "github.com/burhon97/senior-kit/cli/internal/state"
 )
 
 // fakeClaude stands in for Claude Code. The probe reports the usage in
@@ -319,6 +321,37 @@ func TestRunRefusesDirtyCheckout(t *testing.T) {
 	}
 	if _, err := Run(context.Background(), f.opts); err == nil || !strings.Contains(err.Error(), "uncommitted changes") {
 		t.Fatalf("want a refusal, got %v", err)
+	}
+}
+
+func TestRunRefusesCheckoutWithoutDependencies(t *testing.T) {
+	f := newFixture(t, threeTasks)
+	state := `{"schemaVersion":1,"packs":[{"id":"typescript","version":"1"}],"facets":{"language":["typescript"],"package_manager":["npm"]},"files":{}}`
+	for name, body := range map[string]string{".seniorkit/state.json": state, "package.json": `{"name":"app"}`, "package-lock.json": "{}"} {
+		if err := os.WriteFile(filepath.Join(f.dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.git(t, "add", "-A")
+	f.git(t, "commit", "-qm", "ts")
+	_, err := Run(context.Background(), f.opts)
+	if err == nil || !strings.Contains(err.Error(), "dependencies are not installed") || !strings.Contains(err.Error(), "npm ci") {
+		t.Fatalf("want a refusal, got %v", err)
+	}
+	// No agent started, so no usage was spent.
+	if _, err := os.Stat(filepath.Join(f.state, "calls")); err == nil {
+		t.Error("an agent started")
+	}
+	// With node_modules (ignored by git, as usual) it goes ahead.
+	if err := os.MkdirAll(filepath.Join(f.dir, "node_modules"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	st, err := skstate.Load(f.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if missing := missingDeps([]detect.Workspace{{Facets: st.Facets}}, f.dir); len(missing) != 0 {
+		t.Errorf("still missing: %v", missing)
 	}
 }
 

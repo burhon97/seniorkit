@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/burhon97/senior-kit/cli/internal/detect"
@@ -225,6 +226,33 @@ func installCommand(f detect.Facets, dir string) []string {
 		return []string{"pipenv", "install", "--dev"}
 	}
 	return nil
+}
+
+// missingDeps lists the JavaScript packages of the checkout with no
+// node_modules (in the package or, for hoisted workspaces, at the root).
+// The project's checks run in the checkout after every merge, so without
+// them every task would fail to merge after its agents spent the usage.
+func missingDeps(scopes []detect.Workspace, root string) []string {
+	var out []string
+	for _, w := range scopes {
+		pkg := filepath.Join(root, filepath.FromSlash(w.Dir))
+		argv := installCommand(w.Facets, pkg)
+		if argv == nil || !slices.Contains([]string{"npm", "pnpm", "yarn", "bun"}, argv[0]) {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(pkg, "node_modules")); err == nil {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(root, "node_modules")); err == nil {
+			continue
+		}
+		cmd := strings.Join(argv, " ")
+		if w.Dir != "" {
+			cmd = "cd " + w.Dir + " && " + cmd
+		}
+		out = append(out, cmd)
+	}
+	return out
 }
 
 // install installs each package's dependencies in dir (a worktree or the
