@@ -70,6 +70,32 @@ func TestWorkspaces(t *testing.T) {
 			},
 			want: []string{"backend", "frontend"},
 		},
+		{
+			name: "no root manifest: Maven and Gradle packages",
+			files: map[string]string{
+				"web/package.json":         `{}`,
+				"api/pom.xml":              "<project/>",
+				"worker/build.gradle":      "plugins { id 'java' }\n",
+				"billing/build.gradle.kts": "plugins { java }\n",
+			},
+			want: []string{"api", "billing", "web", "worker"},
+		},
+		{
+			name: "Maven multi-module root is one build",
+			files: map[string]string{
+				"pom.xml":          "<project><modules><module>core</module></modules></project>",
+				"core/pom.xml":     "<project/>",
+				"web/package.json": `{}`,
+			},
+		},
+		{
+			name: "Gradle multi-project root is one build",
+			files: map[string]string{
+				"settings.gradle.kts":      "include(\"core\")\n",
+				"core/build.gradle.kts":    "plugins { java }\n",
+				"service/build.gradle.kts": "plugins { java }\n",
+			},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()

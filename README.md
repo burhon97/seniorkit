@@ -1,6 +1,6 @@
 # SeniorKit
 
-Make AI coding assistants (Claude Code, OpenAI Codex) produce senior-level, secure code. Supports TypeScript (React, Next.js, Node), Go, and Python (Django, FastAPI, Flask).
+Make AI coding assistants (Claude Code, OpenAI Codex) produce senior-level, secure code. Supports TypeScript (React, Next.js, Node), Go, Python (Django, FastAPI, Flask), and Java (Spring Boot, Quarkus, Micronaut with Maven or Gradle).
 
 - `seniorkit init`: detects your stack and generates a lean `CLAUDE.md`, `AGENTS.md`, and `.claude/` (agents, skills, hooks), always through a diff you approve.
 - `seniorkit update`: refreshes that config as your project changes and keeps your own rules.

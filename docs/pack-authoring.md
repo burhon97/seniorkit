@@ -2,7 +2,7 @@
 
 A pack teaches SeniorKit one stack: how to detect it, which rules go into `CLAUDE.md` and `AGENTS.md`, which skills and hooks to generate, and which audit checks to run. A pack is data only. Adding a stack never changes core code (see [ADR-0002](adr/0002-pack-format.md)).
 
-The two shipped packs, [`packs/go`](../packs/go/pack.yaml) and [`packs/typescript`](../packs/typescript/pack.yaml), are the best reference. `packs/schema/pack.schema.json` is the authoritative format, and the loader reports the file and field of every violation.
+The shipped packs, [`packs/go`](../packs/go/pack.yaml), [`packs/typescript`](../packs/typescript/pack.yaml), [`packs/python`](../packs/python/pack.yaml), and [`packs/java`](../packs/java/pack.yaml), are the best reference. The Java pack is data only: it detects dependencies with `content_regex` on `pom.xml` and `build.gradle*`. `packs/schema/pack.schema.json` is the authoritative format, and the loader reports the file and field of every violation.
 
 ## Layout
 
@@ -70,12 +70,12 @@ rules:
 - At most 40 rules per pack, each at most 240 characters and 2 lines. These limits keep the generated files under the 150-line budget, because a long `CLAUDE.md` makes the model worse.
 - Every rule must be concrete and checkable. "Write clean code" is rejected in review; "Wrap errors with `%w` and context" is accepted.
 - Rules render in declaration order within a section. Put the most important rule first.
-- `text` is a Go template with three helpers: `facet "name"` (the joined values), `has "name" "value"`, `run "script"` (the project's command for a package script, using the detected JavaScript package manager), and `py "tool args"` (a Python tool run in the project environment: `uv run`, `poetry run`, `pdm run`, `pipenv run`, or `python -m`).
+- `text` is a Go template with these helpers: `facet "name"` (the joined values), `has "name" "value"`, `run "script"` (the project's command for a package script, using the detected JavaScript package manager), `py "tool args"` (a Python tool run in the project environment: `uv run`, `poetry run`, `pdm run`, `pipenv run`, or `python -m`), and `jvm "maven args" "gradle args"` (a Java build goal with the detected tool, through `./mvnw` or `./gradlew` when the wrapper is committed, else `mvn` or `gradle`; it reads the `build` and `wrapper` facets).
 - `when` is a facet expression: `orm`, `!orm`, `framework == "next"`, `framework != "next"`, `orm in ["prisma", "drizzle"]`, combined with `&&`, `||`, and parentheses. Referencing a facet that no pack declares is a load error, so a typo cannot silently disable a rule.
 
 ### `verify` and `dep_audit`: what the hooks run
 
-`verify` lists the commands the `pre-commit` hook runs before a commit (at most 8). `run` is split on spaces and executed without a shell. `dep_audit` lists the dependency audits the `dep-audit` hook runs when a commit touches one of `files`; `format` is `govulncheck`, `npm-audit`, or `pip-audit` (its `--format json` output; any reported vulnerability blocks, since pip-audit gives no severity).
+`verify` lists the commands the `pre-commit` hook runs before a commit (at most 8). `run` is split on spaces and executed without a shell; a command starting with `./` (such as `./mvnw`) runs from the package directory. `dep_audit` lists the dependency audits the `dep-audit` hook runs when a commit touches one of `files`; `format` is `govulncheck`, `npm-audit`, or `pip-audit` (its `--format json` output; any reported vulnerability blocks, since pip-audit gives no severity).
 
 ```yaml
 verify:

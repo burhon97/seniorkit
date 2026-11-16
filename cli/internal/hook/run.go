@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -34,7 +35,17 @@ func run(ctx context.Context, dir string, argv []string, timeout time.Duration) 
 	if len(argv) == 0 {
 		return runResult{Err: errors.New("empty command")}
 	}
-	bin, err := lookPath(argv[0])
+	name := argv[0]
+	if strings.HasPrefix(name, "./") {
+		// A script in the package, like ./mvnw or ./gradlew: resolve it against
+		// dir, not the hook's own working directory.
+		abs, err := filepath.Abs(filepath.Join(dir, filepath.FromSlash(name)))
+		if err != nil {
+			return runResult{Err: err}
+		}
+		name = abs
+	}
+	bin, err := lookPath(name)
 	if err != nil {
 		return runResult{NotFound: true, Err: err}
 	}

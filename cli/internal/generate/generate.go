@@ -420,6 +420,7 @@ var frameworkFacets = []string{"framework", "router"}
 var frameworkNames = map[string]string{
 	"next": "Next.js", "react": "React", "vite": "Vite", "express": "Express", "fastify": "Fastify",
 	"django": "Django", "fastapi": "FastAPI", "flask": "Flask",
+	"spring-boot": "Spring Boot", "quarkus": "Quarkus", "micronaut": "Micronaut",
 	"chi": "chi", "gin": "Gin", "echo": "Echo", "fiber": "Fiber", "net-http": "net/http",
 }
 
