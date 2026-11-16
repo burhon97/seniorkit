@@ -55,6 +55,11 @@ func (r repo) clean(ctx context.Context) (bool, error) {
 
 func (r repo) head(ctx context.Context) (string, error) { return git(ctx, r.Root, "rev-parse", "HEAD") }
 
+// gitDir is the repository's shared git folder, the same from every worktree.
+func (r repo) gitDir(ctx context.Context) (string, error) {
+	return git(ctx, r.Root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+}
+
 // ignoreScratch adds the agents' scratch folder to the repository's local
 // exclude file (never committed), so no checkpoint picks it up.
 func (r repo) ignoreScratch(ctx context.Context, name string) error {

@@ -336,6 +336,7 @@ func printRun(w io.Writer, rep *run.Report, asJSON bool, mode string) error {
 		}
 		fmt.Fprintf(w, "Models: %s; %s.\n", models, upgrade)
 	}
+	printCodeMap(w, rep.Map)
 	if mode == "status" {
 		state := "finished"
 		if rep.Active {
@@ -406,6 +407,9 @@ func printRun(w io.Writer, rep *run.Report, asJSON bool, mode string) error {
 				}
 				fmt.Fprint(w, "]")
 			}
+			if c := t.Context; c != nil && c.Files > 0 {
+				fmt.Fprintf(w, " [code map: %d files, about %s tokens]", c.Files, humanCount(int64(c.Tokens)))
+			}
 			if t.Message != "" {
 				fmt.Fprintf(w, ": %s", t.Message)
 			}
@@ -413,6 +417,24 @@ func printRun(w io.Writer, rep *run.Report, asJSON bool, mode string) error {
 		}
 	}
 	return nil
+}
+
+// printCodeMap says whether the tasks got context from the code map. The
+// size of the code is an estimate from its length, not a measurement, and
+// says so.
+func printCodeMap(w io.Writer, m *run.MapReport) {
+	switch {
+	case m == nil:
+	case m.Source != "":
+		reuse := ""
+		if m.Reused > 0 {
+			reuse = fmt.Sprintf(", reused %d time(s)", m.Reused)
+		}
+		fmt.Fprintf(w, "Code map: Graphify %s, %d code files of commit %.7s (about %s tokens of code, estimated from its size); built %d time(s)%s, %d task lookup(s). Each task gets only its own files.\n",
+			m.Version, m.Files, m.Commit, humanCount(m.CodeTokens), m.Builds, reuse, m.Lookups)
+	case m.Fallback != "":
+		fmt.Fprintf(w, "Code map: not used (%s); the agents explore the code themselves.\n", m.Fallback)
+	}
 }
 
 func printCapacity(w io.Writer, rep *run.Report) {
