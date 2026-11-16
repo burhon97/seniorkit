@@ -30,7 +30,7 @@ with upgrade instructions instead of failing halfway. A test in `cli/test/plugin
 | `/seniorkit:init [--git-hooks]` | Detect the stack and generate CLAUDE.md, AGENTS.md, `.claude/` agents and skills, and enforcement hooks. |
 | `/seniorkit:update` | Show what changed in the stack and refresh the generated config. |
 | `/seniorkit:audit [--fail-under N]` | Score security, AI setup, and quality, then fix the top findings one at a time. |
-| `/seniorkit:doctor` | Check the CLI, config, hooks, and tools. |
+| `/seniorkit:doctor` | Check the CLI, config, hooks, and tools, and install the missing tools you approve. |
 | `/seniorkit:plan [what to plan]` | Create the task plan: an MVP for a new project, the next phase when one is done, or a plan for existing code. Saves it in your project-management tool (Jira, Notion, Trello, ...) if you agree, otherwise in `plan/`. |
 | `/seniorkit:build [T-n \| feature \| undo]` | Build the next plan task with the agent team: the dev agent builds it, test-writer tests it, reviewers and security check it, qa-engineer tests the running app. Then it ticks the task off and saves a checkpoint (a git commit); `undo` reverts the last task. |
 | `/seniorkit:run [status]` | Build several plan tasks at the same time. SeniorKit picks the tasks that don't depend on or conflict with each other and starts as many as your Claude plan and remaining usage allow, so no agent runs out halfway; it pauses at a limit and continues after the reset, and merges each finished task as one checkpoint. |

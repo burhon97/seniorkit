@@ -421,3 +421,23 @@ func TestAuditFindingsPipAudit(t *testing.T) {
 		t.Fatal("an error without JSON is a tool failure")
 	}
 }
+
+// A build wrapper without a JDK fails like a broken build; the hook treats it
+// as a missing tool instead of blocking the commit.
+func TestPreCommitSkipsWrapperWithoutJDK(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("CLAUDE_PROJECT_DIR", "")
+	orig := missingNeed
+	t.Cleanup(func() { missingNeed = orig })
+	missingNeed = func(_ context.Context, name string) string {
+		if name == "./mvnw" {
+			return "java"
+		}
+		return ""
+	}
+	wrapper := model.Command{Name: "build", Argv: []string{"./mvnw", "-B", "-q", "verify"}}
+	res := PreCommit(context.Background(), commitInput(root), Options{Checks: &Checks{Verify: []model.Command{wrapper}}})
+	if res.Blocked || len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "needs java") || !strings.Contains(res.Warnings[0], "seniorkit doctor --fix") {
+		t.Fatalf("got %+v", res)
+	}
+}

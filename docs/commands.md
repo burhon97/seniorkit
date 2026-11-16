@@ -91,7 +91,13 @@ Check that SeniorKit's config, hooks, and tools work in this project
 Checks the seniorkit binary the hooks call, the state and config files, the hooks registered in
 .claude/settings.json, whether the config is current, and the tools the checks need.
 
-Exit codes: 0 healthy (warnings allowed), 1 at least one check failed.
+--fix installs the missing tools that have a known installer on this computer (Homebrew, winget,
+go install, npm, pipx, or uv), one at a time: it shows the exact command and asks before each.
+--yes approves them without asking, and --tool limits --fix to the named tools. Nothing is ever
+installed without --fix, and a non-interactive --fix without --yes installs nothing.
+
+Exit codes: 0 healthy (warnings allowed), 1 at least one check or install failed, 3 installs
+planned but not approved (non-interactive --fix without --yes).
 
 ```text
 seniorkit doctor [flags]
@@ -101,8 +107,12 @@ Flags:
 
 ```text
   -C, --dir string           project root (default ".")
+      --fix                  install the missing tools the checks need, asking before each
       --json                 print JSON (schemas/doctor-output.v1.json)
       --min-version string   fail unless seniorkit is at least this version
+      --tool strings         with --fix: install only these tools (as doctor names them, e.g.
+                             mvn,java)
+      --yes                  with --fix: install without asking
 ```
 
 ## `seniorkit hook`

@@ -7,4 +7,7 @@ Keep every message short and in plain words: lead with the result, explain techn
 
 1. Run `seniorkit doctor --json --min-version 0.1.0`. If `seniorkit` is not found, tell the user to install it with `brew install burhon97/tap/seniorkit` or `go install github.com/burhon97/senior-kit/cli/cmd/seniorkit@latest`, and stop.
 2. Report `healthy`, then each check whose `status` is `fail` or `warn`, with its `message` and `fix`. Group failures first. Keep passing checks to a one-line count.
-3. Offer to run the fixes that are SeniorKit commands (for example `seniorkit update`). Run nothing else, and do not install tools without asking.
+3. Offer to run the fixes that are SeniorKit commands (for example `seniorkit update`). Run nothing else without asking.
+4. **Missing tools.** For each check with an `install` command, ask the user once, in one question, which to install: list each tool with what it is for in a few words (for example "Maven: builds and tests this Java project") and its exact command. Install nothing they did not approve.
+5. Run `seniorkit doctor --fix --yes --json --tool <approved tools, comma-separated>` and report each entry of `installs` (`installed` or `failed` with its `error`). If an install failed because it needs a password or a confirmation (for example a JDK installer), tell the user to run it themselves by typing `! seniorkit doctor --fix --tool <tool>` in the prompt. If a tool installed but still does not run, tell them to open a new terminal.
+6. For a missing tool with no `install` command, give its `fix` (an install link) and stop.
