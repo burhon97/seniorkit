@@ -142,8 +142,18 @@ func loadGitignore(fsys fs.FS) *gitignore.GitIgnore {
 	if err != nil {
 		return nil
 	}
-	return gitignore.CompileIgnoreLines(strings.Split(string(data), "\n")...)
+	lines := strings.Split(string(data), "\n")
+	for i, l := range lines {
+		lines[i] = gitignoreMeta.Replace(l)
+	}
+	return gitignore.CompileIgnoreLines(lines...)
 }
+
+// gitignoreMeta escapes the regexp metacharacters that go-gitignore passes
+// through unescaped (it escapes only "."), so a literal one in a pattern
+// stays literal: git's own "*+" otherwise compiles to ([^/]*)+ and ignores
+// every file.
+var gitignoreMeta = strings.NewReplacer("+", `\+`, "(", `\(`, ")", `\)`, "{", `\{`, "}", `\}`, "|", `\|`, "^", `\^`, "$", `\$`)
 
 // Root returns the absolute project root.
 func (x *FileIndex) Root() string { return x.root }

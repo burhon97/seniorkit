@@ -9,7 +9,7 @@ description: QA-test this C program as a user and an attacker would - build it w
 
 ```sh
 {{if has "build" "cmake"}}cmake -S . -B build-qa -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -g"
-cmake --build build-qa{{else if has "build" "meson"}}meson setup build-qa -Db_sanitize=address,undefined && meson compile -C build-qa{{else}}make clean && make CFLAGS="-g -fsanitize=address,undefined -fno-omit-frame-pointer" LDFLAGS="-fsanitize=address,undefined"{{end}}
+cmake --build build-qa{{else if and (has "build" "meson") (not (has "build" "make"))}}meson setup build-qa -Db_sanitize=address,undefined && meson compile -C build-qa{{else}}make clean && make CFLAGS="-g -fsanitize=address,undefined -fno-omit-frame-pointer" LDFLAGS="-fsanitize=address,undefined"{{end}}
 ```
 
 Find the binaries or the library entry points in the build output and the README. Work in a temporary directory with copies of any input files; never point the program at real user data or production services. If it is a server, start it on a free local port in the background and stop it when you finish.
@@ -37,7 +37,7 @@ Run the program for each case and record the exit code, stdout, stderr, and any 
 - Files it creates have the expected permissions (`ls -l`), and no temporary files are left behind.
 - Memory and descriptors stay flat over a long or repeated run (`ls /proc/<pid>/fd` or `lsof -p <pid>`).
 - Fuzz each input parser for a few minutes if a fuzz target exists (or ask the developers for one).
-- Run the existing suite: `{{if has "build" "cmake"}}ctest --test-dir build-qa --output-on-failure{{else if has "build" "meson"}}meson test -C build-qa{{else if has "make_target" "test"}}make test{{else if has "make_target" "check"}}make check{{else}}make{{end}}`.
+- Run the existing suite: `{{if has "build" "cmake"}}ctest --test-dir build-qa --output-on-failure{{else if and (has "build" "meson") (not (has "build" "make"))}}meson test -C build-qa{{else if has "make_target" "test"}}make test{{else if has "make_target" "check"}}make check{{else}}make{{end}}`.
 
 ## Evidence
 

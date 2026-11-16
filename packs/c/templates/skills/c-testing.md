@@ -5,7 +5,7 @@ description: Write C tests in this project - unit tests with the project's test 
 
 # Testing
 
-Runner: {{if has "test" "unity"}}Unity{{else if has "test" "cmocka"}}cmocka{{else if has "test" "check"}}Check{{else if has "test" "criterion"}}Criterion{{else if has "test" "ctest"}}CTest test executables{{else}}none detected - ask the user which framework to add before writing tests; do not invent one{{end}}. Put tests next to the existing ones (usually `tests/`), reuse their helpers, and register each new test{{if has "build" "cmake"}} with `add_test` in CMake{{else if has "build" "meson"}} with `test()` in Meson{{end}}.
+Runner: {{if has "test" "unity"}}Unity{{else if has "test" "cmocka"}}cmocka{{else if has "test" "check"}}Check{{else if has "test" "criterion"}}Criterion{{else if has "test" "ctest"}}CTest test executables{{else}}none detected - ask the user which framework to add before writing tests; do not invent one{{end}}. Put tests next to the existing ones (usually `tests/`), reuse their helpers, and register each new test{{if has "build" "cmake"}} with `add_test` in CMake{{else if and (has "build" "meson") (not (has "build" "make"))}} with `test()` in Meson{{end}}.
 
 ## What to test
 
@@ -42,5 +42,5 @@ Build it with `clang -g -fsanitize=fuzzer,address,undefined`, run it for a few m
 Break the code and confirm a test fails, then run everything:
 
 ```sh
-{{if has "build" "cmake"}}cmake --build build && ctest --test-dir build --output-on-failure{{else if has "build" "meson"}}meson test -C build{{else if has "make_target" "test"}}make test{{else if has "make_target" "check"}}make check{{else}}make{{end}}
+{{if has "build" "cmake"}}cmake --build build && ctest --test-dir build --output-on-failure{{else if and (has "build" "meson") (not (has "build" "make"))}}meson test -C build{{else if has "make_target" "test"}}make test{{else if has "make_target" "check"}}make check{{else}}make{{end}}
 ```

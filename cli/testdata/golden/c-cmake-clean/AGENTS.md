@@ -21,11 +21,11 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Prefer the C standard library and POSIX; ask before adding a dependency, and add it through the build, never by copying sources in.
 <!-- seniorkit:end id=stack -->
 
-<!-- seniorkit:begin id=commands hash=9d3ebf2d5ab5 -->
+<!-- seniorkit:begin id=commands hash=c6ee3cf3039c -->
 ## Commands
 
 - Configure: `cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug`; build: `cmake --build build`; test: `ctest --test-dir build --output-on-failure`
-- Sanitizer build: compile with `-fsanitize=address,undefined -fno-omit-frame-pointer -g` in a separate build directory and run the tests there.
+- Sanitizer build: compile with `-fsanitize=address,undefined -fno-omit-frame-pointer -g` in its own build directory and run the tests there.
 - Lint: `clang-tidy -p build <files>`. Format: `clang-format -i <files>`.
 - Before calling a task done, build with warnings on, run the tests, and fix every warning you introduced and every failure; run the sanitizer build for memory or pointer changes.
 <!-- seniorkit:end id=commands -->
