@@ -129,6 +129,10 @@ func funcs(facets map[string][]string) template.FuncMap {
 		// py runs a Python tool inside the project's environment, e.g.
 		// "uv run pytest" or "python -m pytest".
 		"py": func(cmd string) string { return pyRun(facets["package_manager"], cmd) },
+		// jvm runs a build goal with the project's Java build tool: the Maven
+		// arguments or the Gradle ones, through the wrapper when it is committed,
+		// e.g. "./mvnw verify" or "gradle check".
+		"jvm": func(maven, gradle string) string { return jvmRun(facets["build"], facets["wrapper"], maven, gradle) },
 		// facet joins a facet's values for display, e.g. "chi" or "jest, vitest".
 		"facet": func(name string) string { return strings.Join(facets[name], ", ") },
 		// has reports whether a facet holds a value.
@@ -156,6 +160,23 @@ func runScript(pms []string, script string) string {
 		}
 		return "npm run " + script
 	}
+}
+
+// jvmRun picks Gradle when the package builds only with Gradle, or with
+// both tools and only the Gradle wrapper; Maven otherwise.
+func jvmRun(builds, wrappers []string, maven, gradle string) string {
+	useGradle := slices.Contains(builds, "gradle") &&
+		(!slices.Contains(builds, "maven") || slices.Contains(wrappers, "gradlew") && !slices.Contains(wrappers, "mvnw"))
+	if useGradle {
+		if slices.Contains(wrappers, "gradlew") {
+			return "./gradlew " + gradle
+		}
+		return "gradle " + gradle
+	}
+	if slices.Contains(wrappers, "mvnw") {
+		return "./mvnw " + maven
+	}
+	return "mvn " + maven
 }
 
 // pyRunners are the Python package managers that run tools in the project

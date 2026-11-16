@@ -1,0 +1,596 @@
+# Java pack: Spring Boot, Quarkus, and Micronaut services built with Maven or Gradle.
+schema: 1
+id: java
+version: 0.1.0
+name: Java (Spring Boot, Quarkus, Micronaut)
+detect:
+  # A pom.xml is a Java build; a Gradle build counts when it applies a Java plugin
+  # or the project has Java sources (a Kotlin-only Gradle build does not).
+  applies:
+    - file_exists: pom.xml
+    - glob: "src/main/java/**/*.java"
+    - content_regex: { files: "build.gradle*", pattern: '(?m)^\s*(?:id\s*\(?\s*["''](?:java|java-library|application|org\.springframework\.boot|io\.quarkus|io\.micronaut\.application)["'']|apply\s+plugin:\s*["'']java|java\s*\{|sourceCompatibility\b)' }
+  facets:
+    - facet: language
+      value: java
+      any:
+        - file_exists: pom.xml
+        - glob: "**/*.java"
+        - content_regex: { files: "build.gradle*", pattern: '(?m)^\s*(?:id\s*\(?\s*["''](?:java|java-library|application)["'']|apply\s+plugin:\s*["'']java|java\s*\{|sourceCompatibility\b)' }
+    - facet: build
+      value: maven
+      any:
+        - file_exists: pom.xml
+    - facet: build
+      value: gradle
+      any:
+        - file_exists: build.gradle
+        - file_exists: build.gradle.kts
+    # The wrapper is used only from the package itself, where the hooks run it.
+    - facet: wrapper
+      value: mvnw
+      any:
+        - file_exists: mvnw
+    - facet: wrapper
+      value: gradlew
+      any:
+        - file_exists: gradlew
+    - facet: framework
+      value: spring-boot
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'org\.springframework\.boot' }
+        - content_regex: { files: "**/build.gradle*", pattern: 'org\.springframework\.boot' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'org\.springframework\.boot' }
+    - facet: framework
+      value: quarkus
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'io\.quarkus' }
+        - content_regex: { files: "**/build.gradle*", pattern: 'io\.quarkus' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'io\.quarkus' }
+    - facet: framework
+      value: micronaut
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'io\.micronaut' }
+        - content_regex: { files: "**/build.gradle*", pattern: 'io\.micronaut' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'io\.micronaut' }
+    - facet: web
+      value: webflux
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'spring-boot-starter-webflux\b' }
+        - content_regex: { files: "**/build.gradle*", pattern: 'spring-boot-starter-webflux\b' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'spring-boot-starter-webflux\b' }
+    - facet: orm
+      value: jpa
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'spring-boot-starter-data-jpa|hibernate-core|jakarta\.persistence-api|quarkus-hibernate-orm|micronaut-data-hibernate-jpa' }
+        - content_regex: { files: "**/build.gradle*", pattern: 'spring-boot-starter-data-jpa|hibernate-core|jakarta\.persistence-api|quarkus-hibernate-orm|micronaut-data-hibernate-jpa' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'spring-boot-starter-data-jpa|hibernate-core|jakarta\.persistence-api|quarkus-hibernate-orm|micronaut-data-hibernate-jpa' }
+    - facet: orm
+      value: jdbc
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'spring-boot-starter-(?:data-)?jdbc\b|micronaut-data-jdbc' }
+        - content_regex: { files: "**/build.gradle*", pattern: 'spring-boot-starter-(?:data-)?jdbc\b|micronaut-data-jdbc' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'spring-boot-starter-(?:data-)?jdbc\b|micronaut-data-jdbc' }
+    - facet: orm
+      value: mybatis
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'org\.mybatis' }
+        - content_regex: { files: "**/build.gradle*", pattern: 'org\.mybatis' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'org\.mybatis' }
+    - facet: orm
+      value: jooq
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'org\.jooq|spring-boot-starter-jooq' }
+        - content_regex: { files: "**/build.gradle*", pattern: 'org\.jooq|spring-boot-starter-jooq' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'org\.jooq|spring-boot-starter-jooq' }
+    - facet: migrations
+      value: flyway
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'flyway-core|quarkus-flyway|micronaut-flyway' }
+        - content_regex: { files: "**/build.gradle*", pattern: 'flyway-core|quarkus-flyway|micronaut-flyway' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'flyway-core|quarkus-flyway|micronaut-flyway' }
+    - facet: migrations
+      value: liquibase
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'liquibase-core|quarkus-liquibase|micronaut-liquibase' }
+        - content_regex: { files: "**/build.gradle*", pattern: 'liquibase-core|quarkus-liquibase|micronaut-liquibase' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'liquibase-core|quarkus-liquibase|micronaut-liquibase' }
+    - facet: database
+      value: postgres
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'org\.postgresql|quarkus-jdbc-postgresql' }
+        - content_regex: { files: "**/build.gradle*", pattern: 'org\.postgresql|quarkus-jdbc-postgresql' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'org\.postgresql|quarkus-jdbc-postgresql' }
+    - facet: database
+      value: mysql
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'mysql-connector-(?:j|java)|com\.mysql|quarkus-jdbc-mysql' }
+        - content_regex: { files: "**/build.gradle*", pattern: 'mysql-connector-(?:j|java)|com\.mysql|quarkus-jdbc-mysql' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'mysql-connector-(?:j|java)|com\.mysql|quarkus-jdbc-mysql' }
+    - facet: auth
+      value: spring-security
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'spring-boot-starter-(?:security|oauth2-resource-server)\b' }
+        - content_regex: { files: "**/build.gradle*", pattern: 'spring-boot-starter-(?:security|oauth2-resource-server)\b' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'spring-boot-starter-(?:security|oauth2-resource-server)\b' }
+    - facet: auth
+      value: jwt
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'io\.jsonwebtoken|com\.auth0|nimbus-jose-jwt|spring-boot-starter-oauth2-resource-server|smallrye-jwt|micronaut-security-jwt' }
+        - content_regex: { files: "**/build.gradle*", pattern: 'io\.jsonwebtoken|com\.auth0|nimbus-jose-jwt|spring-boot-starter-oauth2-resource-server|smallrye-jwt|micronaut-security-jwt' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'io\.jsonwebtoken|com\.auth0|nimbus-jose-jwt|spring-boot-starter-oauth2-resource-server|smallrye-jwt|micronaut-security-jwt' }
+    - facet: validation
+      value: bean-validation
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'spring-boot-starter-validation|jakarta\.validation|hibernate-validator|quarkus-hibernate-validator|micronaut-validation' }
+        - content_regex: { files: "**/build.gradle*", pattern: 'spring-boot-starter-validation|jakarta\.validation|hibernate-validator|quarkus-hibernate-validator|micronaut-validation' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'spring-boot-starter-validation|jakarta\.validation|hibernate-validator|quarkus-hibernate-validator|micronaut-validation' }
+    - facet: test
+      value: junit
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'junit-jupiter|spring-boot-starter-test|quarkus-junit5|micronaut-test-junit5|<artifactId>junit</artifactId>' }
+        - content_regex: { files: "**/build.gradle*", pattern: 'junit-jupiter|spring-boot-starter-test|quarkus-junit5|micronaut-test-junit5|junit:junit|useJUnitPlatform' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'junit-jupiter|spring-boot-starter-test|quarkus-junit5|micronaut-test-junit5' }
+    - facet: test
+      value: testcontainers
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'org\.testcontainers|spring-boot-testcontainers' }
+        - content_regex: { files: "**/build.gradle*", pattern: 'org\.testcontainers|spring-boot-testcontainers' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'org\.testcontainers|spring-boot-testcontainers' }
+    - facet: lint
+      value: checkstyle
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'maven-checkstyle-plugin' }
+        - content_regex: { files: "**/build.gradle*", pattern: '(?m)^\s*(?:id\s*\(?\s*["'']checkstyle["'']|apply\s+plugin:\s*["'']checkstyle)' }
+        - config_file: checkstyle.xml
+        - config_file: config/checkstyle/checkstyle.xml
+    - facet: lint
+      value: spotbugs
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'spotbugs-maven-plugin' }
+        - content_regex: { files: "**/build.gradle*", pattern: 'com\.github\.spotbugs' }
+    - facet: lint
+      value: pmd
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'maven-pmd-plugin' }
+        - content_regex: { files: "**/build.gradle*", pattern: '(?m)^\s*(?:id\s*\(?\s*["'']pmd["'']|apply\s+plugin:\s*["'']pmd)' }
+    - facet: lint
+      value: errorprone
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'com\.google\.errorprone' }
+        - content_regex: { files: "**/build.gradle*", pattern: 'net\.ltgt\.errorprone|com\.google\.errorprone' }
+    - facet: format
+      value: spotless
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'spotless-maven-plugin' }
+        - content_regex: { files: "**/build.gradle*", pattern: 'com\.diffplug\.spotless' }
+    - facet: deploy
+      value: docker
+      any:
+        - file_exists: Dockerfile
+    - facet: deploy
+      value: fly
+      any:
+        - file_exists: fly.toml
+# Commands the pre-commit hook runs before Claude commits (see verify in the schema).
+# Maven `verify` and Gradle `check` compile, run the tests, and run the linters bound to the build.
+verify:
+  - name: build
+    run: "{{jvm \"-B -q verify\" \"-q check\"}}"
+# No dep_audit: OWASP dependency-check needs a large NVD download, too slow for a commit hook.
+# The commands section points to it for CI instead.
+# Project sides this pack provides; each gets a <side>-dev and <side>-reviewer agent.
+roles:
+  backend: "framework || orm || database"
+# The senior skill set of each role (see skills in the schema).
+skills:
+  - id: java-api-endpoint
+    template: templates/skills/java-api-endpoint.md
+    when: "framework"
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: java-db-migration
+    template: templates/skills/java-db-migration.md
+    when: "migrations"
+    role: backend
+  - id: java-errors-observability
+    template: templates/skills/java-errors-observability.md
+    role: backend
+  - id: java-concurrency
+    template: templates/skills/java-concurrency.md
+    role: backend
+  - id: java-testing
+    template: templates/skills/java-testing.md
+    role: backend
+    agents: [dev, reviewer, test]
+  - id: java-security
+    template: templates/skills/java-security.md
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: java-api-qa
+    template: templates/skills/java-api-qa.md
+    when: "framework"
+    role: backend
+    agents: [qa]
+# Audit checks (see checks in the schema). Patterns are RE2 over the whole file, so anchors need (?m).
+checks:
+  - id: java.sql-injection
+    category: security
+    severity: high
+    confidence: 0.8
+    title: SQL or JPQL built by string concatenation or formatting
+    fix: "Use bind parameters: `PreparedStatement` with `?`, `JdbcTemplate.query(sql, mapper, args)`, or `setParameter` on JPA queries; never concatenate input into a query."
+    regex:
+      files: ["**/*.java"]
+      ignore_comments: true
+      pattern: '\.(?:executeQuery|executeUpdate|execute|executeLargeUpdate|addBatch|prepareStatement|prepareCall|createQuery|createNativeQuery|queryForList|queryForObject|queryForMap|queryForRowSet|query|update|batchUpdate)\(\s*(?:"[^"\n]*"\s*\+|String\.format\(|[A-Za-z_]\w*\s*\+\s*")'
+  - id: java.command-injection
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Command run through Runtime.exec or a shell
+    fix: "Use `new ProcessBuilder(List.of(program, arg1, ...))` without `sh -c`, and validate every argument that comes from input against an allowlist."
+    regex:
+      files: ["**/*.java"]
+      ignore_comments: true
+      pattern: '\bRuntime\.getRuntime\(\)\s*\.exec\(|\bProcessBuilder\(\s*(?:List\.of\(|Arrays\.asList\()?\s*"(?:/bin/)?(?:sh|bash|zsh|cmd(?:\.exe)?)"\s*,\s*"(?:-c|/c)"'
+  - id: java.unsafe-deserialization
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Untrusted data deserialized with Java serialization or polymorphic typing
+    fix: "Exchange JSON mapped to concrete classes instead of `ObjectInputStream`; if Java serialization is unavoidable, set an `ObjectInputFilter` allowlist. Never enable Jackson default typing."
+    regex:
+      files: ["**/*.java"]
+      ignore_comments: true
+      pattern: '\bnew\s+ObjectInputStream\(|\bnew\s+XMLDecoder\(|\.(?:enableDefaultTyping|activateDefaultTyping)\(|@JsonTypeInfo\(\s*use\s*=\s*JsonTypeInfo\.Id\.CLASS|\bnew\s+XStream\(\)'
+  - id: java.xxe
+    category: security
+    severity: high
+    confidence: 0.7
+    title: XML parser created without disabling external entities
+    fix: "On the factory, set `factory.setFeature(\"http://apache.org/xml/features/disallow-doctype-decl\", true)` (or `XMLConstants.ACCESS_EXTERNAL_DTD` to \"\") before parsing input."
+    regex:
+      files: ["**/*.java"]
+      ignore_comments: true
+      pattern: '\b(?:DocumentBuilderFactory|SAXParserFactory|XMLInputFactory|TransformerFactory|SchemaFactory)\.new(?:Default)?Instance\(|\bnew\s+SAXReader\(\)|\bnew\s+SAXBuilder\(\)'
+      unless: 'disallow-doctype-decl|ACCESS_EXTERNAL_DTD|SUPPORT_DTD|IS_SUPPORTING_EXTERNAL_ENTITIES|external-general-entities'
+  - id: java.tls-trust-all
+    category: security
+    severity: high
+    confidence: 0.9
+    title: TLS certificate or host name verification is disabled
+    fix: "Remove the trust-all `TrustManager` and host name verifier; for a private CA, load it into a trust store and pass that to the `SSLContext`."
+    regex:
+      files: ["**/*.java"]
+      ignore_comments: true
+      pattern: '\bNoopHostnameVerifier\b|\bALLOW_ALL_HOSTNAME_VERIFIER\b|\bTrustAllStrategy\b|\bInsecureTrustManagerFactory\b|setHostnameVerifier\(\s*\(\s*\w+\s*,\s*\w+\s*\)\s*->\s*true|checkServerTrusted\([^)]*\)\s*(?:throws\s+[\w.]+\s*)?\{\s*\}'
+  - id: java.weak-hash
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: MD5 or SHA-1 used as a hash
+    fix: "Hash passwords with a password encoder (`BCryptPasswordEncoder`, `Argon2PasswordEncoder`); use SHA-256 or better elsewhere, and HMAC for signatures."
+    regex:
+      files: ["**/*.java"]
+      ignore_comments: true
+      pattern: '\bMessageDigest\.getInstance\(\s*"(?i:MD5|MD4|MD2|SHA-?1|SHA)"\s*\)|\bDigestUtils\.(?:md5|sha1|sha)(?:Hex)?\(|\bnew\s+(?:Md5PasswordEncoder|ShaPasswordEncoder|MessageDigestPasswordEncoder|LdapShaPasswordEncoder)\(|\bNoOpPasswordEncoder\b'
+  - id: java.weak-cipher
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Data encrypted with a broken cipher or ECB mode
+    fix: "Use `Cipher.getInstance(\"AES/GCM/NoPadding\")` with a fresh random 12-byte IV per message; never DES, RC4, Blowfish, or ECB."
+    regex:
+      files: ["**/*.java"]
+      ignore_comments: true
+      pattern: '\bCipher\.getInstance\(\s*"(?:(?:DES|DESede|TripleDES|RC2|RC4|ARCFOUR|Blowfish)\b[^"]*|AES|AES/ECB/[^"]*)"'
+  - id: java.insecure-random
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Token or secret generated with java.util.Random
+    fix: "Use a shared `SecureRandom` for tokens, keys, salts, and one-time codes."
+    regex:
+      files: ["**/*.java"]
+      ignore_comments: true
+      pattern: '(?i)\b\w*(?:token|secret|password|apikey|api_key|nonce|otp|salt|sessionid)\w*\s*=[^=;\n]*(?:\bnew\s+Random\(|\bMath\.random\(|\bThreadLocalRandom\.current\(|\bRandomStringUtils\.random(?:Alphanumeric|Alphabetic|Numeric)?\()'
+  - id: java.jwt-weak
+    category: security
+    severity: high
+    confidence: 0.8
+    title: JWT signed or verified with a literal key, or with no signature
+    fix: "Load a long random signing key from configuration or a secret store, pin the algorithm on the parser, and never accept `none` or unsigned tokens."
+    regex:
+      files: ["**/*.java"]
+      ignore_comments: true
+      pattern: '\.(?:setSigningKey|signWith|verifyWith)\([^;\n]*"[^"\n]{0,64}"|\bAlgorithm\.(?:HMAC(?:256|384|512)\(\s*"|none\(\))|\bKeys\.hmacShaKeyFor\(\s*"|\bJwts\.parser\(\)[^;]*\.parse\(|\bunsecured\(\)'
+  - id: java.path-traversal-upload
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Uploaded file saved under the name the client sent
+    fix: "Generate the stored name yourself (a UUID plus a checked extension), resolve it against the upload directory, and reject any path that leaves it."
+    regex:
+      files: ["**/*.java"]
+      ignore_comments: true
+      pattern: '(?:Paths\.get|Path\.of|new\s+File|\.resolve|new\s+FileOutputStream)\([^;\n]*\.getOriginalFilename\(\)'
+  - id: java.open-redirect
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Redirect target built from request data
+    fix: "Redirect only to paths or hosts from an allowlist; map an input key to a known URL instead of redirecting to the input."
+    regex:
+      files: ["**/*.java"]
+      ignore_comments: true
+      pattern: '"redirect:"\s*\+|\.sendRedirect\(\s*(?:request\.getParameter\(|[A-Za-z_]\w*\s*\+)'
+  - id: java.spring-permit-all
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Spring Security permits every request
+    fix: "End the rules with `.anyRequest().authenticated()` and list the public paths explicitly with `requestMatchers(...).permitAll()`."
+    when: "framework == \"spring-boot\""
+    regex:
+      files: ["**/*.java"]
+      ignore_comments: true
+      pattern: '\.anyRequest\(\)\s*\.permitAll\(\)|\.requestMatchers\(\s*"/\*\*"\s*\)\s*\.permitAll\(\)'
+  - id: java.spring-csrf-disabled
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: CSRF protection disabled for a session-based app
+    fix: "Keep CSRF on for cookie or session authentication; disable it only for a stateless token API (`SessionCreationPolicy.STATELESS`)."
+    when: "framework == \"spring-boot\""
+    regex:
+      files: ["**/*.java"]
+      ignore_comments: true
+      pattern: '\.csrf\(\s*(?:AbstractHttpConfigurer::disable|CsrfConfigurer::disable|\w+\s*->\s*\w+\.disable\(\))\s*\)|\.csrf\(\)\s*\.disable\(\)'
+      unless: 'SessionCreationPolicy\.STATELESS'
+  - id: java.cors-any-origin
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: CORS allows any origin
+    fix: "List the allowed origins from configuration (`@CrossOrigin(origins = \"${app.cors.origins}\")` or a `CorsConfigurationSource`); never `*`, and never `*` with credentials."
+    regex:
+      files: ["**/*.java"]
+      ignore_comments: true
+      pattern: '(?m)@CrossOrigin(?:\s*\(\s*(?:(?:origins|value|originPatterns)\s*=\s*)?\{?\s*"\*"|\s*\(\s*\)|\s*$)|\.allowedOrigins?(?:Patterns)?\(\s*"\*"\s*\)|\.setAllowedOrigins?(?:Patterns)?\(\s*(?:List\.of|Arrays\.asList|Collections\.singletonList)\(\s*"\*"|\.addAllowedOrigin(?:Pattern)?\(\s*"\*"\s*\)'
+  - id: java.actuator-exposed
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Every Spring Boot Actuator endpoint is exposed over HTTP
+    fix: "Expose only what you need (`management.endpoints.web.exposure.include=health,info`) and secure the rest; `env` and `heapdump` leak secrets."
+    when: "framework == \"spring-boot\""
+    regex:
+      files: ["**/application*.properties", "**/application*.yml", "**/application*.yaml", "**/bootstrap*.yml"]
+      pattern: '(?m)management\.endpoints\.web\.exposure\.include\s*[=:]\s*["'']?\*|^\s+include:\s*["'']?\*["'']?\s*$'
+  - id: java.error-details-exposed
+    category: security
+    severity: medium
+    confidence: 0.9
+    title: Error responses include stack traces or exception details
+    fix: "Remove `server.error.include-stacktrace` and `include-exception` (the defaults are off) and return a generic message with a request id."
+    when: "framework == \"spring-boot\""
+    regex:
+      files: ["**/application*.properties", "**/application*.yml", "**/application*.yaml"]
+      pattern: 'include-stacktrace\s*[=:]\s*["'']?(?:always|on[-_]param)|include-exception\s*[=:]\s*["'']?true'
+  - id: java.datasource-password
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Database password written in the application configuration
+    fix: "Use a placeholder (`spring.datasource.password=${DB_PASSWORD}`), set the value in the environment, list the name in .env.example, and rotate the committed password."
+    regex:
+      files: ["**/application*.properties", "**/application*.yml", "**/application*.yaml"]
+      pattern: '(?m)^\s*(?:spring\.datasource\.|quarkus\.datasource\.|datasources\.default\.)?password\s*[=:][ \t]*["'']?[^\s$"''{#][^\s"'']*'
+  - id: java.vulnerable-dependency
+    category: security
+    severity: critical
+    confidence: 0.9
+    title: Dependency version with a known critical vulnerability (Log4Shell, commons-collections, Text4Shell)
+    fix: "Upgrade log4j-core to 2.17.1 or later, commons-collections to 3.2.2 or later (or commons-collections4), and commons-text to 1.10.0 or later."
+    regex:
+      files: ["**/pom.xml", "**/build.gradle*", "gradle/libs.versions.toml"]
+      pattern: '<artifactId>log4j-core</artifactId>\s*<version>2\.(?:[0-9]|1[0-6])\.|log4j-core:2\.(?:[0-9]|1[0-6])\.|<artifactId>commons-collections</artifactId>\s*<version>3\.(?:[01]\.|2(?:\.1)?<)|commons-collections:3\.(?:[01]\.|2(?:\.1)?["''])|<artifactId>commons-text</artifactId>\s*<version>1\.(?:[0-9])\.|commons-text:1\.[0-9]\.'
+  - id: java.empty-catch
+    category: quality
+    severity: low
+    confidence: 0.8
+    title: Exception caught and silently ignored
+    fix: "Handle the exception, or log it with context and rethrow (wrapped in a domain exception); never leave a catch block empty."
+    regex:
+      files: ["**/*.java"]
+      pattern: 'catch\s*\([^)]*\)\s*\{\s*\}'
+  - id: java.print-stack-trace
+    category: quality
+    severity: low
+    confidence: 0.9
+    title: Errors printed with printStackTrace or System.out instead of a logger
+    fix: "Log through SLF4J (`log.error(\"what failed\", e)`) so output is structured, leveled, and reaches the log pipeline."
+    when: "framework"
+    regex:
+      files: ["**/*.java"]
+      ignore_comments: true
+      pattern: '\.printStackTrace\(\)|\bSystem\.(?:out|err)\.print'
+  - id: java.no-linter
+    category: quality
+    severity: low
+    title: No Java static analysis configured
+    fix: "Add Checkstyle, PMD, SpotBugs (with find-sec-bugs), or Error Prone to the build so `verify` or `check` fails on new issues, and run it in CI."
+    when: "!lint"
+    absent_file: ["checkstyle.xml", "config/checkstyle/checkstyle.xml", "pmd.xml", "spotbugs-exclude.xml"]
+  - id: java.no-build-wrapper
+    category: quality
+    severity: low
+    title: No Maven or Gradle wrapper committed
+    fix: "Add the wrapper (`mvn wrapper:wrapper` or `gradle wrapper`) and commit it, so every machine and CI build with the same tool version."
+    absent_file: ["mvnw", "gradlew"]
+rules:
+  - id: java.stack.spring-boot
+    section: stack
+    level: info
+    when: "framework == \"spring-boot\""
+    text: "Spring Boot service{{if has \"web\" \"webflux\"}} on WebFlux (reactive){{end}}: controllers, services, and repositories per domain package; configuration in `application.yml` or `application.properties`."
+  - id: java.stack.quarkus
+    section: stack
+    level: info
+    when: "framework == \"quarkus\""
+    text: "Quarkus service: JAX-RS resources, CDI beans, configuration in `application.properties`."
+  - id: java.stack.micronaut
+    section: stack
+    level: info
+    when: "framework == \"micronaut\""
+    text: "Micronaut service: controllers and beans with compile-time dependency injection; configuration in `application.yml`."
+  - id: java.stack.data
+    section: stack
+    level: info
+    when: "orm"
+    text: "Database access: {{if has \"orm\" \"jpa\"}}JPA (Hibernate){{else}}{{facet \"orm\"}}{{end}}{{if has \"database\" \"postgres\"}} on PostgreSQL{{else if has \"database\" \"mysql\"}} on MySQL{{end}}."
+  - id: java.stack.migrations
+    section: stack
+    level: must
+    when: "migrations"
+    text: "Change the schema only with a new {{if has \"migrations\" \"flyway\"}}Flyway migration in `db/migration`{{else}}Liquibase changeset{{end}}; never edit an applied one or let Hibernate change the schema."
+  - id: java.stack.build
+    section: stack
+    level: info
+    text: "Build: {{if has \"build\" \"gradle\"}}Gradle{{else}}Maven{{end}}. Add dependencies to the build file with an explicit version or the platform BOM; never copy jars into the repository."
+  - id: java.commands.build
+    section: commands
+    level: info
+    text: "Build and test: `{{jvm \"verify\" \"check\"}}`; one test class: `{{jvm \"test -Dtest=ClassName\" \"test --tests ClassName\"}}`"
+  - id: java.commands.run
+    section: commands
+    level: info
+    when: "framework"
+    text: "Run locally: `{{if has \"framework\" \"spring-boot\"}}{{jvm \"spring-boot:run\" \"bootRun\"}}{{else if has \"framework\" \"quarkus\"}}{{jvm \"quarkus:dev\" \"quarkusDev\"}}{{else}}{{jvm \"mn:run\" \"run\"}}{{end}}`"
+  - id: java.commands.format
+    section: commands
+    level: info
+    when: "format == \"spotless\""
+    text: "Format: `{{jvm \"spotless:apply\" \"spotlessApply\"}}`"
+  - id: java.commands.vuln
+    section: commands
+    level: info
+    text: "Vulnerabilities: OWASP dependency-check (`{{jvm \"org.owasp:dependency-check-maven:check\" \"dependencyCheckAnalyze\"}}`) in CI."
+  - id: java.commands.verify
+    section: commands
+    level: must
+    text: "Before calling a task done, run the build and test command above and fix every compiler warning you introduced and every failure."
+  - id: java.architecture.layers
+    section: architecture
+    level: must
+    when: "framework"
+    text: "Keep controllers thin: validate input, call a service, map the result to a response DTO. Business logic lives in services; database access in repositories."
+  - id: java.architecture.dto
+    section: architecture
+    level: never
+    when: "orm == \"jpa\""
+    text: "Never return JPA entities from controllers or bind request bodies to them; use records as request and response DTOs."
+  - id: java.architecture.injection
+    section: architecture
+    level: must
+    when: "framework"
+    text: "Use constructor injection with `final` fields; never field injection (`@Autowired` on a field) or static access to beans."
+  - id: java.architecture.transactions
+    section: architecture
+    level: must
+    when: "orm"
+    text: "Put `@Transactional` on service methods that write, never on controllers; no remote calls inside a transaction."
+  - id: java.architecture.reactive
+    section: architecture
+    level: never
+    when: "web == \"webflux\""
+    text: "Never block inside a reactive pipeline (`.block()`, JDBC, `Thread.sleep`, blocking HTTP clients); use reactive drivers or `Schedulers.boundedElastic()`."
+  - id: java.architecture.errors
+    section: architecture
+    level: never
+    text: "Never swallow exceptions or catch `Exception`/`Throwable` without rethrowing; throw domain exceptions and map them to HTTP responses in one `@ControllerAdvice` or exception mapper."
+  - id: java.architecture.null
+    section: architecture
+    level: should
+    text: "Return `Optional` instead of `null` from lookups; prefer immutable records and `List.copyOf` over mutable shared state."
+  - id: java.architecture.config
+    section: architecture
+    level: must
+    text: "Read configuration through typed properties (`@ConfigurationProperties` or `@ConfigMapping`) with placeholders for the environment; add every new variable to `.env.example`."
+  - id: java.architecture.logging
+    section: architecture
+    level: should
+    text: "Log with SLF4J placeholders (`log.info(\"saved {}\", id)`), never `System.out` or `printStackTrace`; never log secrets, tokens, passwords, or full request bodies."
+  - id: java.architecture.dependencies
+    section: architecture
+    level: should
+    text: "Prefer the JDK and the framework's starters; ask before adding a dependency."
+  - id: java.security.sql
+    section: security
+    level: never
+    text: "Never concatenate or `String.format` input into SQL or JPQL; use bind parameters (`?`, `:name`, `setParameter`) or derived repository queries."
+  - id: java.security.input
+    section: security
+    level: must
+    when: "framework"
+    text: "Validate every request body and parameter with Bean Validation (`@Valid` on the parameter, constraints like `@NotBlank` and `@Size` on the DTO)."
+  - id: java.security.authz
+    section: security
+    level: must
+    when: "auth == \"spring-security\""
+    text: "Deny by default: end the security rules with `.anyRequest().authenticated()` and check resource ownership in the service (`@PreAuthorize` or an explicit check), not only the role."
+  - id: java.security.passwords
+    section: security
+    level: must
+    text: "Hash passwords with a password encoder (`BCryptPasswordEncoder` or `Argon2PasswordEncoder`); generate tokens with `SecureRandom`, never `Random`."
+  - id: java.security.deserialize
+    section: security
+    level: never
+    text: "Never deserialize untrusted data with `ObjectInputStream` or Jackson default typing; parse XML with DTDs and external entities disabled."
+  - id: java.security.commands
+    section: security
+    level: never
+    text: "Never pass input to `Runtime.exec` or `sh -c`; use `ProcessBuilder` with an argument list and an allowlist."
+  - id: java.security.http
+    section: security
+    level: must
+    text: "Set connect and read timeouts on every outbound HTTP client, and never disable certificate or host name verification."
+  - id: java.security.secrets
+    section: security
+    level: never
+    text: "Never hardcode secrets or passwords in code or `application*` files; use `${ENV_VAR}` placeholders."
+  - id: java.security.actuator
+    section: security
+    level: must
+    when: "framework == \"spring-boot\""
+    text: "Expose only `health` and `info` Actuator endpoints publicly; never `include=*` or error responses with stack traces."
+  - id: java.security.jwt
+    section: security
+    level: must
+    when: "auth == \"jwt\""
+    text: "Verify JWTs with a pinned algorithm and a key from configuration, and validate expiry, issuer, and audience."
+  - id: java.security.paths
+    section: security
+    level: must
+    text: "Resolve user-supplied file names against a base directory with `normalize()` and reject any path that does not `startsWith` it; never store uploads under the client's file name."
+  - id: java.testing.junit
+    section: testing
+    level: must
+    when: "test == \"junit\""
+    text: "Write JUnit 5 tests for every behavior change, including invalid-input and unauthorized cases; name them for the behavior."
+  - id: java.testing.slices
+    section: testing
+    level: should
+    when: "framework == \"spring-boot\""
+    text: "Test controllers with `@WebMvcTest` and `MockMvc`{{if has \"web\" \"webflux\"}} (or `WebTestClient`){{end}}, repositories with `@DataJpaTest`; use `@SpringBootTest` only for end-to-end flows."
+  - id: java.testing.database
+    section: testing
+    level: should
+    when: "orm"
+    text: "Test database code against the real engine{{if has \"test\" \"testcontainers\"}} with Testcontainers{{end}}, not H2 or mocks of repositories."
+  - id: java.testing.assertions
+    section: testing
+    level: should
+    when: "test == \"junit\""
+    text: "Use AssertJ assertions and Mockito only at boundaries (external APIs, clock); never mock the class under test."

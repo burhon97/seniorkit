@@ -1,0 +1,10 @@
+# Facets detection must produce (SC1). A clean fixture plants no issues.
+facets:
+  build: [gradle]
+  format: [spotless]
+  framework: [quarkus]
+  language: [java]
+  lint: [errorprone]
+  test: [junit]
+  validation: [bean-validation]
+  wrapper: [gradlew]

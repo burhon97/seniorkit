@@ -40,6 +40,7 @@ const (
 	exitGateFailed  = 4               // SC15
 	baselineSource  = "go-api-vuln"   // SC15 base project
 	minPythonTypes  = 12              // SC17
+	minJavaTypes    = 15              // SC18
 	propertyTest    = "TestPropertyUserTextPreserved"
 )
 
@@ -115,6 +116,7 @@ func main() {
 		{"SC14", "SARIF output validates against the 2.1.0 schema, without code"},
 		{"SC15", "baselines gate only new findings, and survive moved lines"},
 		{"SC17", fmt.Sprintf("Python fixtures meet SC1-SC4 and SC14 with >= %d Python issue types", minPythonTypes)},
+		{"SC18", fmt.Sprintf("Java fixtures meet SC1-SC4 and SC14 with >= %d Java issue types", minJavaTypes)},
 	} {
 		sc[c[0]] = &result{id: c[0], title: c[1]}
 	}
@@ -189,7 +191,8 @@ func main() {
 		}
 	}
 	sc["SC3"].notef("%d issue types", len(issueTypes))
-	checkPython(sc, names, issueTypes)
+	checkStack(sc, sc["SC17"], "Python", "python", minPythonTypes, names, issueTypes)
+	checkStack(sc, sc["SC18"], "Java", "java", minJavaTypes, names, issueTypes)
 	if len(issueTypes) < minIssueTypes {
 		sc["SC3"].failf("vulnerable fixtures exercise %d issue types", len(issueTypes))
 	}
@@ -198,7 +201,7 @@ func main() {
 	checkBaseline(sc["SC15"], work)
 
 	failed := 0
-	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7", "SC8", "SC11", "SC14", "SC15", "SC17"} {
+	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7", "SC8", "SC11", "SC14", "SC15", "SC17", "SC18"} {
 		r := sc[id]
 		status := "PASS"
 		if len(r.fails) > 0 {
@@ -367,39 +370,40 @@ func checkSARIF(r *result, schema *jsonschema.Schema, name, dir string) {
 	}
 }
 
-// checkPython is SC17: the Python fixtures pass the per-fixture criteria
-// (their failures carry the fixture name) and exercise the Python checks.
-func checkPython(sc map[string]*result, names []string, issueTypes map[string]bool) {
-	r := sc["SC17"]
-	var py []string
+// checkStack is SC17 (Python) and SC18 (Java): the stack's fixtures pass the
+// per-fixture criteria (their failures carry the fixture name) and exercise
+// at least minTypes of the pack's checks. lang is the language facet value
+// and the pack id that prefixes its check ids.
+func checkStack(sc map[string]*result, r *result, name, lang string, minTypes int, names []string, issueTypes map[string]bool) {
+	var fixtures []string
 	for _, n := range names {
 		exp, err := readExpected(n)
 		if err != nil {
 			fatal(err)
 		}
-		if slices.Contains(exp.Facets["language"], "python") {
-			py = append(py, n)
+		if slices.Contains(exp.Facets["language"], lang) {
+			fixtures = append(fixtures, n)
 		}
 	}
-	if len(py) == 0 {
-		r.failf("no Python fixtures")
+	if len(fixtures) == 0 {
+		r.failf("no %s fixtures", name)
 	}
 	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC14"} {
 		for _, f := range sc[id].fails {
-			if slices.ContainsFunc(py, func(n string) bool { return strings.HasPrefix(f, n+":") || strings.HasPrefix(f, n+" ") }) {
+			if slices.ContainsFunc(fixtures, func(n string) bool { return strings.HasPrefix(f, n+":") || strings.HasPrefix(f, n+" ") }) {
 				r.failf("%s: %s", id, f)
 			}
 		}
 	}
 	n := 0
 	for id := range issueTypes {
-		if strings.HasPrefix(id, "python.") {
+		if strings.HasPrefix(id, lang+".") {
 			n++
 		}
 	}
-	r.notef("%d fixtures, %d Python issue types", len(py), n)
-	if n < minPythonTypes {
-		r.failf("vulnerable fixtures exercise %d Python issue types", n)
+	r.notef("%d fixtures, %d %s issue types", len(fixtures), n, name)
+	if n < minTypes {
+		r.failf("vulnerable fixtures exercise %d %s issue types", n, name)
 	}
 }
 

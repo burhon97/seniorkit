@@ -1567,6 +1567,14 @@ func allowedTools(scopes []detect.Workspace) []string {
 					add("Bash(" + l + ":*)")
 				}
 			}
+		case f.Has("language", "java"):
+			add("Bash(java:*)")
+			if f.Has("build", "maven") {
+				add("Bash(mvn:*)", "Bash(./mvnw:*)")
+			}
+			if f.Has("build", "gradle") {
+				add("Bash(gradle:*)", "Bash(./gradlew:*)")
+			}
 		}
 	}
 	return tools

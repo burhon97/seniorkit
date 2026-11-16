@@ -1,0 +1,14 @@
+# Facets detection must produce (SC1). A clean fixture plants no issues.
+facets:
+  auth: [jwt, spring-security]
+  build: [maven]
+  database: [postgres]
+  deploy: [docker]
+  framework: [spring-boot]
+  language: [java]
+  lint: [checkstyle]
+  migrations: [flyway]
+  orm: [jpa]
+  test: [junit, testcontainers]
+  validation: [bean-validation]
+  wrapper: [mvnw]
