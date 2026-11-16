@@ -489,3 +489,25 @@ func TestAllowedToolsForC(t *testing.T) {
 		}
 	}
 }
+
+func TestAllowedToolsForCpp(t *testing.T) {
+	got := allowedTools([]detect.Workspace{{Facets: detect.Facets{
+		"language": {"cpp"}, "build": {"cmake"}, "lint": {"cppcheck"},
+	}}})
+	for _, want := range []string{"Bash(c++:*)", "Bash(clang++:*)", "Bash(cmake:*)", "Bash(ctest:*)", "Bash(cppcheck:*)"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("missing %s in %v", want, got)
+		}
+	}
+	for _, unwanted := range []string{"Bash(cc:*)", "Bash(make:*)"} {
+		if slices.Contains(got, unwanted) {
+			t.Errorf("unexpected %s", unwanted)
+		}
+	}
+	mixed := allowedTools([]detect.Workspace{{Facets: detect.Facets{"language": {"c", "cpp"}, "build": {"make"}}}})
+	for _, want := range []string{"Bash(cc:*)", "Bash(c++:*)", "Bash(make:*)"} {
+		if !slices.Contains(mixed, want) {
+			t.Errorf("mixed C/C++: missing %s in %v", want, mixed)
+		}
+	}
+}

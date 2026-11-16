@@ -192,3 +192,71 @@ func TestDetectRootOnlyIsNotAMonorepo(t *testing.T) {
 		t.Fatalf("got %+v, want a single-package result", res)
 	}
 }
+
+// The C and C++ packs split by what the build compiles: a C++-only build gets
+// only the C++ pack, a C-only build only the C pack, and a mixed build both.
+func TestCAndCppPacksSplitByLanguage(t *testing.T) {
+	packs, err := pack.LoadAll(pack.Embedded())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name  string
+		files map[string]string
+		want  []string
+	}{
+		{"cmake c++", map[string]string{"CMakeLists.txt": "project(fmt CXX)\nset(CMAKE_CXX_STANDARD 20)\n", "src/format.cc": ""}, []string{"cpp"}},
+		{"cmake c", map[string]string{"CMakeLists.txt": "project(kv LANGUAGES C)\nadd_library(kv kv.c)\n"}, []string{"c"}},
+		{"cmake mixed", map[string]string{"CMakeLists.txt": "project(x LANGUAGES C CXX)\n"}, []string{"c", "cpp"}},
+		{"cmake default languages, c++ sources", map[string]string{"CMakeLists.txt": "project(app)\nadd_executable(app main.cpp)\n"}, []string{"cpp"}},
+		{"make c++", map[string]string{"Makefile": "CXX ?= c++\napp: main.cc\n\t$(CXX) -o app main.cc\n"}, []string{"cpp"}},
+		{"make c", map[string]string{"Makefile": "app: main.c\n\t$(CC) -o app main.c\n"}, []string{"c"}},
+		{"meson c++", map[string]string{"meson.build": "project('x', 'cpp')\n"}, []string{"cpp"}},
+		{"autotools c++", map[string]string{"configure.ac": "AC_INIT([x], [1])\nAC_PROG_CXX\n"}, []string{"cpp"}},
+		{"task-runner makefile", map[string]string{"Makefile": "lint:\n\tnpm run lint\n"}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			res, err := Detect(project(t, tt.files), packs)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, p := range res.Packs {
+				if p.ID == "c" || p.ID == "cpp" {
+					got = append(got, p.ID)
+				}
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("packs = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestCppFacets(t *testing.T) {
+	packs, err := pack.LoadAll(pack.Embedded())
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := Detect(project(t, map[string]string{
+		"CMakeLists.txt":     "project(app CXX)\ntarget_compile_features(app PUBLIC cxx_std_23)\nfind_package(Qt6 REQUIRED)\nfind_package(GTest)\ngtest_discover_tests(t)\n",
+		"src/net.cpp":        "#include <boost/beast/http.hpp>\n#include <pqxx/pqxx>\n#include <mutex>\n",
+		"tests/net_test.cpp": "#include <catch2/catch_test_macros.hpp>\n",
+		"conanfile.txt":      "[requires]\n",
+		".clang-format":      "BasedOnStyle: LLVM\n",
+	}), packs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]string{
+		"language": {"cpp"}, "build": {"cmake"}, "cxx_standard": {"cxx23"}, "framework": {"qt"},
+		"test": {"catch2", "ctest", "gtest"}, "http": {"boost-beast"}, "database": {"postgres"},
+		"threads": {"std-thread"}, "package_manager": {"conan"}, "format": {"clang-format"},
+	}
+	for f, vs := range want {
+		if got := res.Facets[f]; !reflect.DeepEqual(got, vs) {
+			t.Errorf("%s = %v, want %v", f, got, vs)
+		}
+	}
+}

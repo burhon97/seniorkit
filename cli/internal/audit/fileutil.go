@@ -5,6 +5,7 @@ import (
 	"context"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/burhon97/senior-kit/cli/internal/scan"
@@ -17,6 +18,13 @@ func IsTestFile(p string) bool {
 	if strings.HasSuffix(base, "_test.go") || strings.Contains(base, ".test.") || strings.Contains(base, ".spec.") ||
 		strings.HasSuffix(base, ".py") && (strings.HasPrefix(base, "test_") || strings.HasSuffix(base, "_test.py") || base == "conftest.py") {
 		return true
+	}
+	// C and C++: foo_test.cc and foo_unittest.cpp (GoogleTest style), test_foo.c.
+	if ext := path.Ext(base); slices.Contains([]string{".c", ".cc", ".cpp", ".cxx"}, ext) {
+		stem := strings.TrimSuffix(base, ext)
+		if strings.HasSuffix(stem, "_test") || strings.HasSuffix(stem, "_unittest") || strings.HasPrefix(stem, "test_") {
+			return true
+		}
 	}
 	for _, dir := range []string{"__tests__", "testdata", "fixtures", "e2e", "tests", "test"} {
 		if strings.HasPrefix(p, dir+"/") || strings.Contains(p, "/"+dir+"/") {

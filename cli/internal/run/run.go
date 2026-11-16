@@ -1575,8 +1575,13 @@ func allowedTools(scopes []detect.Workspace) []string {
 			if f.Has("build", "gradle") {
 				add("Bash(gradle:*)", "Bash(./gradlew:*)")
 			}
-		case f.Has("language", "c"):
-			add("Bash(cc:*)", "Bash(gcc:*)", "Bash(clang:*)")
+		case f.Has("language", "c") || f.Has("language", "cpp"):
+			if f.Has("language", "c") {
+				add("Bash(cc:*)", "Bash(gcc:*)", "Bash(clang:*)")
+			}
+			if f.Has("language", "cpp") {
+				add("Bash(c++:*)", "Bash(g++:*)", "Bash(clang++:*)")
+			}
 			for _, b := range []struct {
 				build string
 				cmds  []string

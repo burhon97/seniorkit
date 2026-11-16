@@ -1,0 +1,684 @@
+# C++ pack: C++ programs and libraries built with CMake, Make, Meson, or Autotools.
+schema: 1
+id: cpp
+version: 0.1.0
+name: C++ (CMake, Make, Meson)
+detect:
+  # A build that compiles C++: a CMake or Meson project that declares C++ or lists C++
+  # sources, a Makefile that uses $(CXX) or names C++ files, or Autotools' AC_PROG_CXX.
+  # A C-only build does not match; a mixed build matches this pack and the C pack.
+  applies:
+    - content_regex: { files: "CMakeLists.txt", pattern: '(?:project|PROJECT)\s*\([^)]*\bCXX\b|LANGUAGES\s[^)]*\bCXX\b|\w\.(?:cpp|cc|cxx)\b|CMAKE_CXX_STANDARD\b|\bcxx_std_\d' }
+    - content_regex: { files: "meson.build", pattern: 'project\s*\([^)]*''cpp''|\w\.(?:cpp|cc|cxx)''' }
+    - content_regex: { files: "Makefile", pattern: '(?m)\$\(CXX\)|^\s*CXX\s*[:?]?=|\w\.(?:cpp|cc|cxx)\b' }
+    - content_regex: { files: "GNUmakefile", pattern: '(?m)\$\(CXX\)|^\s*CXX\s*[:?]?=|\w\.(?:cpp|cc|cxx)\b' }
+    - content_regex: { files: "src/Makefile", pattern: '(?m)\$\(CXX\)|^\s*CXX\s*[:?]?=|\w\.(?:cpp|cc|cxx)\b' }
+    - content_regex: { files: "configure.ac", pattern: '\bAC_PROG_CXX\b' }
+    - glob: "*.cpp"
+    - glob: "*.cc"
+    - glob: "src/*.cpp"
+    - glob: "src/*.cc"
+  facets:
+    - facet: language
+      value: cpp
+      any:
+        - content_regex: { files: "CMakeLists.txt", pattern: '(?:project|PROJECT)\s*\([^)]*\bCXX\b|LANGUAGES\s[^)]*\bCXX\b|\w\.(?:cpp|cc|cxx)\b|CMAKE_CXX_STANDARD\b|\bcxx_std_\d' }
+        - content_regex: { files: "meson.build", pattern: 'project\s*\([^)]*''cpp''|\w\.(?:cpp|cc|cxx)''' }
+        - content_regex: { files: "Makefile", pattern: '(?m)\$\(CXX\)|^\s*CXX\s*[:?]?=|\w\.(?:cpp|cc|cxx)\b' }
+        - content_regex: { files: "GNUmakefile", pattern: '(?m)\$\(CXX\)|^\s*CXX\s*[:?]?=|\w\.(?:cpp|cc|cxx)\b' }
+        - content_regex: { files: "src/Makefile", pattern: '(?m)\$\(CXX\)|^\s*CXX\s*[:?]?=|\w\.(?:cpp|cc|cxx)\b' }
+        - content_regex: { files: "configure.ac", pattern: '\bAC_PROG_CXX\b' }
+        - glob: "*.cpp"
+        - glob: "*.cc"
+        - glob: "src/*.cpp"
+        - glob: "src/*.cc"
+    - facet: build
+      value: cmake
+      any:
+        - file_exists: CMakeLists.txt
+    - facet: build
+      value: meson
+      any:
+        - file_exists: meson.build
+    - facet: build
+      value: make
+      any:
+        - file_exists: Makefile
+        - file_exists: GNUmakefile
+        - file_exists: makefile
+    - facet: build
+      value: autotools
+      any:
+        - file_exists: configure.ac
+    - facet: make_target
+      value: test
+      any:
+        - content_regex: { files: "Makefile", pattern: '(?m)^test\s*:' }
+        - content_regex: { files: "GNUmakefile", pattern: '(?m)^test\s*:' }
+    - facet: make_target
+      value: check
+      any:
+        - content_regex: { files: "Makefile", pattern: '(?m)^check\s*:' }
+        - content_regex: { files: "GNUmakefile", pattern: '(?m)^check\s*:' }
+    # The C++ standard the build sets; the newest one wins in the rules.
+    - facet: cxx_standard
+      value: cxx17
+      any:
+        - content_regex: { files: "**/CMakeLists.txt", pattern: 'CMAKE_CXX_STANDARD\s+17\b|\bcxx_std_17\b|CXX_STANDARD\s+17\b' }
+        - content_regex: { files: "meson.build", pattern: 'cpp_std=(?:c|gnu)\+\+(?:17|1z)\b' }
+        - content_regex: { files: "Makefile", pattern: '-std=(?:c|gnu)\+\+(?:17|1z)\b' }
+    - facet: cxx_standard
+      value: cxx20
+      any:
+        - content_regex: { files: "**/CMakeLists.txt", pattern: 'CMAKE_CXX_STANDARD\s+20\b|\bcxx_std_20\b|CXX_STANDARD\s+20\b' }
+        - content_regex: { files: "meson.build", pattern: 'cpp_std=(?:c|gnu)\+\+(?:20|2a)\b' }
+        - content_regex: { files: "Makefile", pattern: '-std=(?:c|gnu)\+\+(?:20|2a)\b' }
+    - facet: cxx_standard
+      value: cxx23
+      any:
+        - content_regex: { files: "**/CMakeLists.txt", pattern: 'CMAKE_CXX_STANDARD\s+2[36]\b|\bcxx_std_2[36]\b|CXX_STANDARD\s+2[36]\b' }
+        - content_regex: { files: "meson.build", pattern: 'cpp_std=(?:c|gnu)\+\+(?:23|2b|26|2c)\b' }
+        - content_regex: { files: "Makefile", pattern: '-std=(?:c|gnu)\+\+(?:23|2b|26|2c)\b' }
+    - facet: test
+      value: ctest
+      any:
+        - content_regex: { files: "**/CMakeLists.txt", pattern: '\b(?:enable_testing|add_test|gtest_discover_tests|catch_discover_tests|doctest_discover_tests)\s*\(' }
+    - facet: test
+      value: gtest
+      any:
+        - content_regex: { files: "**/CMakeLists.txt", pattern: '\bGTest::|\bgtest_discover_tests\s*\(|find_package\s*\(\s*GTest\b|googletest' }
+        - content_regex: { files: "meson.build", pattern: 'dependency\s*\(\s*''gtest' }
+        - content_regex: { files: "**/*.cpp", pattern: '#\s*include\s*[<"]gtest/gtest\.h[>"]' }
+        - content_regex: { files: "**/*.cc", pattern: '#\s*include\s*[<"]gtest/gtest\.h[>"]' }
+    - facet: test
+      value: catch2
+      any:
+        - content_regex: { files: "**/CMakeLists.txt", pattern: '\bCatch2::|find_package\s*\(\s*Catch2\b' }
+        - content_regex: { files: "**/*.cpp", pattern: '#\s*include\s*[<"]catch2/' }
+        - content_regex: { files: "**/*.cc", pattern: '#\s*include\s*[<"]catch2/' }
+    - facet: test
+      value: doctest
+      any:
+        - content_regex: { files: "**/CMakeLists.txt", pattern: '\bdoctest::|find_package\s*\(\s*doctest\b' }
+        - content_regex: { files: "**/*.cpp", pattern: '#\s*include\s*[<"](?:doctest/)?doctest\.h[>"]' }
+        - content_regex: { files: "**/*.cc", pattern: '#\s*include\s*[<"](?:doctest/)?doctest\.h[>"]' }
+    - facet: test
+      value: boost-test
+      any:
+        - content_regex: { files: "**/*.cpp", pattern: '#\s*include\s*<boost/test/' }
+        - content_regex: { files: "**/*.cc", pattern: '#\s*include\s*<boost/test/' }
+    - facet: framework
+      value: qt
+      any:
+        - content_regex: { files: "**/CMakeLists.txt", pattern: 'find_package\s*\(\s*Qt[56]\b|\bQt[56]::' }
+        - content_regex: { files: "meson.build", pattern: 'import\s*\(\s*''qt[56]''' }
+        - glob: "*.pro"
+    - facet: lint
+      value: clang-tidy
+      any:
+        - config_file: .clang-tidy
+        - content_regex: { files: "**/CMakeLists.txt", pattern: 'CMAKE_CXX_CLANG_TIDY' }
+    - facet: lint
+      value: cppcheck
+      any:
+        - content_regex: { files: "Makefile", pattern: '\bcppcheck\b' }
+        - content_regex: { files: "CMakeLists.txt", pattern: '\bcppcheck\b' }
+        - content_regex: { files: "meson.build", pattern: '\bcppcheck\b' }
+    - facet: format
+      value: clang-format
+      any:
+        - config_file: .clang-format
+    - facet: sanitizers
+      value: asan
+      any:
+        - content_regex: { files: "**/CMakeLists.txt", pattern: '-fsanitize=[\w,]*address|b_sanitize=[\w,]*address' }
+        - content_regex: { files: "**/*.cmake", pattern: '-fsanitize=[\w,]*address|b_sanitize=[\w,]*address' }
+        - content_regex: { files: "CMakePresets.json", pattern: '-fsanitize=[\w,]*address|b_sanitize=[\w,]*address' }
+        - content_regex: { files: "meson.build", pattern: '-fsanitize=[\w,]*address|b_sanitize=[\w,]*address' }
+        - content_regex: { files: "meson_options.txt", pattern: '-fsanitize=[\w,]*address|b_sanitize=[\w,]*address' }
+        - content_regex: { files: "Makefile", pattern: '-fsanitize=[\w,]*address|b_sanitize=[\w,]*address' }
+        - content_regex: { files: "**/*.mk", pattern: '-fsanitize=[\w,]*address|b_sanitize=[\w,]*address' }
+    - facet: sanitizers
+      value: ubsan
+      any:
+        - content_regex: { files: "**/CMakeLists.txt", pattern: '-fsanitize=[\w,]*undefined|b_sanitize=[\w,]*undefined' }
+        - content_regex: { files: "**/*.cmake", pattern: '-fsanitize=[\w,]*undefined|b_sanitize=[\w,]*undefined' }
+        - content_regex: { files: "CMakePresets.json", pattern: '-fsanitize=[\w,]*undefined|b_sanitize=[\w,]*undefined' }
+        - content_regex: { files: "meson.build", pattern: '-fsanitize=[\w,]*undefined|b_sanitize=[\w,]*undefined' }
+        - content_regex: { files: "meson_options.txt", pattern: '-fsanitize=[\w,]*undefined|b_sanitize=[\w,]*undefined' }
+        - content_regex: { files: "Makefile", pattern: '-fsanitize=[\w,]*undefined|b_sanitize=[\w,]*undefined' }
+        - content_regex: { files: "**/*.mk", pattern: '-fsanitize=[\w,]*undefined|b_sanitize=[\w,]*undefined' }
+    - facet: package_manager
+      value: conan
+      any:
+        - file_exists: conanfile.txt
+        - file_exists: conanfile.py
+    - facet: package_manager
+      value: vcpkg
+      any:
+        - file_exists: vcpkg.json
+    - facet: crypto
+      value: openssl
+      any:
+        - content_regex: { files: "**/*.cpp", pattern: '#\s*include\s*<openssl/' }
+        - content_regex: { files: "**/*.cc", pattern: '#\s*include\s*<openssl/' }
+        - content_regex: { files: "**/*.hpp", pattern: '#\s*include\s*<openssl/' }
+    - facet: http
+      value: libcurl
+      any:
+        - content_regex: { files: "**/*.cpp", pattern: '#\s*include\s*<curl/curl\.h>' }
+        - content_regex: { files: "**/*.cc", pattern: '#\s*include\s*<curl/curl\.h>' }
+        - content_regex: { files: "**/*.hpp", pattern: '#\s*include\s*<curl/curl\.h>' }
+    - facet: http
+      value: cpr
+      any:
+        - content_regex: { files: "**/*.cpp", pattern: '#\s*include\s*<cpr/' }
+        - content_regex: { files: "**/*.cc", pattern: '#\s*include\s*<cpr/' }
+    - facet: http
+      value: boost-beast
+      any:
+        - content_regex: { files: "**/*.cpp", pattern: '#\s*include\s*<boost/beast' }
+        - content_regex: { files: "**/*.cc", pattern: '#\s*include\s*<boost/beast' }
+        - content_regex: { files: "**/*.hpp", pattern: '#\s*include\s*<boost/beast' }
+    - facet: database
+      value: sqlite
+      any:
+        - content_regex: { files: "**/*.cpp", pattern: '#\s*include\s*[<"](?:sqlite3\.h|SQLiteCpp/)' }
+        - content_regex: { files: "**/*.cc", pattern: '#\s*include\s*[<"](?:sqlite3\.h|SQLiteCpp/)' }
+        - content_regex: { files: "**/*.hpp", pattern: '#\s*include\s*[<"](?:sqlite3\.h|SQLiteCpp/)' }
+    - facet: database
+      value: postgres
+      any:
+        - content_regex: { files: "**/*.cpp", pattern: '#\s*include\s*[<"](?:(?:postgresql/)?libpq-fe\.h|pqxx/)' }
+        - content_regex: { files: "**/*.cc", pattern: '#\s*include\s*[<"](?:(?:postgresql/)?libpq-fe\.h|pqxx/)' }
+        - content_regex: { files: "**/*.hpp", pattern: '#\s*include\s*[<"](?:(?:postgresql/)?libpq-fe\.h|pqxx/)' }
+    - facet: threads
+      value: std-thread
+      any:
+        - content_regex: { files: "**/*.cpp", pattern: '#\s*include\s*<(?:thread|mutex|shared_mutex|atomic|future|condition_variable|pthread\.h)>' }
+        - content_regex: { files: "**/*.cc", pattern: '#\s*include\s*<(?:thread|mutex|shared_mutex|atomic|future|condition_variable|pthread\.h)>' }
+        - content_regex: { files: "**/*.hpp", pattern: '#\s*include\s*<(?:thread|mutex|shared_mutex|atomic|future|condition_variable|pthread\.h)>' }
+        - content_regex: { files: "**/*.h", pattern: '#\s*include\s*<(?:thread|mutex|shared_mutex|atomic|future|condition_variable)>' }
+    - facet: deploy
+      value: docker
+      any:
+        - file_exists: Dockerfile
+# Commands the pre-commit hook runs before Claude commits. They match the C pack's; in a
+# mixed C and C++ project the C pack's run, so each step here skips when C is detected.
+verify:
+  - name: cmake-configure
+    run: "cmake -S . -B build"
+    when: 'build == "cmake" && language != "c"'
+  - name: cmake-build
+    run: "cmake --build build"
+    when: 'build == "cmake" && language != "c"'
+  - name: ctest
+    run: "ctest --test-dir build --output-on-failure"
+    when: 'build == "cmake" && test == "ctest" && language != "c"'
+  - name: make
+    run: "make"
+    when: 'build == "make" && build != "cmake" && language != "c"'
+  - name: make-test
+    run: "make test"
+    when: 'build == "make" && build != "cmake" && make_target == "test" && language != "c"'
+  - name: make-check
+    run: "make check"
+    when: 'build == "make" && build != "cmake" && make_target == "check" && make_target != "test" && language != "c"'
+  - name: cppcheck
+    run: "cppcheck --error-exitcode=1 --quiet --enable=warning,portability --inline-suppr -i build ."
+    when: 'lint == "cppcheck" && language != "c"'
+# No dep_audit: Conan and vcpkg have no offline advisory database a hook can query.
+roles:
+  backend: ""
+skills:
+  - id: cpp-memory-safety
+    template: templates/skills/cpp-memory-safety.md
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: cpp-errors-resources
+    template: templates/skills/cpp-errors-resources.md
+    role: backend
+  - id: cpp-concurrency
+    template: templates/skills/cpp-concurrency.md
+    when: "threads"
+    role: backend
+  - id: cpp-testing
+    template: templates/skills/cpp-testing.md
+    role: backend
+    agents: [dev, reviewer, test]
+  - id: cpp-security
+    template: templates/skills/cpp-security.md
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: cpp-qa
+    template: templates/skills/cpp-qa.md
+    role: backend
+    agents: [qa]
+# Audit checks. Source checks read C++ files and C++ headers (.hpp, .hh, .hxx); plain .h
+# headers belong to the C pack's checks, so a mixed project is not reported twice.
+# Docs, examples, benchmarks, and vendored code are not the project's code and are skipped.
+# Line anchors use [ \t]*, not \s*, which would span blank lines and report the wrong line.
+checks:
+  - id: cpp.gets
+    category: security
+    severity: critical
+    confidence: 0.95
+    title: Input read with gets(), which cannot be bounded
+    fix: "Read a line with `std::getline(std::cin, line)` into a `std::string`; `gets` was removed from C++14 because every call can overflow."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '(?m)(?:^|[^\w.>\n])(?:std::)?gets\s*\('
+  - id: cpp.unbounded-copy
+    category: security
+    severity: high
+    confidence: 0.7
+    title: C string copied or formatted without a bound (strcpy, strcat, sprintf)
+    fix: "Use `std::string` (or `std::format`/`snprintf` with the buffer size, checking for truncation); never `strcpy`, `strcat`, or `sprintf` into a fixed buffer."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '(?m)(?:^|[^\w.>\n])(?:std::)?(?:strcpy|strcat|sprintf|vsprintf|wcscpy|wcscat|stpcpy)\s*\('
+  - id: cpp.format-string
+    category: security
+    severity: high
+    confidence: 0.8
+    title: printf-family call with a non-literal format string
+    fix: "Pass a literal format and the data as an argument: `std::printf(\"%s\", msg.c_str())`, or use `std::format`/`fmt::format`, which check formats at compile time."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '\b(?:printf|vprintf)\s*\(\s*[A-Z0-9_]*[a-z][\w.>\[\]-]*(?:\.c_str\(\s*\))?\s*\)|\b(?:fprintf|dprintf|syslog)\s*\(\s*[^,()"]+,\s*[A-Z0-9_]*[a-z][\w.>\[\]-]*(?:\.c_str\(\s*\))?\s*\)|\bsnprintf\s*\(\s*[^,()"]+,\s*[^,()"]+,\s*[A-Z0-9_]*[a-z][\w.>\[\]-]*(?:\.c_str\(\s*\))?\s*\)|\b(?:fmt::runtime|std::vformat)\s*\(\s*[a-z]\w*'
+  - id: cpp.command-injection
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Command run through system() or popen() with a built string
+    fix: "Run the program directly with `posix_spawn` or `fork` + `execv` and an argument array (or a process library such as Boost.Process with separate arguments), and validate arguments against an allowlist."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '(?m)(?:^|[^\w.>\n])(?:std::)?(?:system|popen)\s*\(\s*(?:[A-Za-z_][\w.>\[\]-]*(?:\.c_str\(\s*\)|\.data\(\s*\))?\s*[,)]|\(?[^;"]*"[^"]*"\s*\+)'
+  - id: cpp.sql-injection
+    category: security
+    severity: high
+    confidence: 0.6
+    title: SQL built from a string instead of bound parameters
+    fix: "Prepare the statement with placeholders and bind values: `sqlite3_prepare_v2` + `sqlite3_bind_text`, `PQexecParams`, or `pqxx::work::exec_params`; never concatenate input into SQL."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '\bsqlite3_exec\s*\(\s*[^,]+,\s*[A-Za-z_][\w.>-]*(?:\.c_str\(\s*\))?\s*,|\bPQexec\s*\(\s*[^,]+,\s*[A-Za-z_][\w.>-]*(?:\.c_str\(\s*\))?\s*\)|\bmysql_query\s*\(\s*[^,]+,\s*[A-Za-z_][\w.>-]*(?:\.c_str\(\s*\))?\s*\)|"\s*(?i:select\s[^"]*\bfrom|insert\s+into|update\s+\w+\s+set|delete\s+from)\b[^"]*"\s*\+'
+  - id: cpp.insecure-random
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: Token, key, or secret generated with rand() or a standard engine
+    fix: "Read secrets, tokens, and nonces from the OS: `getrandom`, `arc4random_buf`, or OpenSSL `RAND_bytes`; `rand()`, `std::mt19937`, and `std::default_random_engine` are predictable."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '\b\w*(?i:token|secret|nonce|salt|passw(?:or)?d|otp|session|api_?key)\w*(?:\s*\[[^\]]*\])?\s*(?:=|\+=)[^;\n]*\b(?:rand|random|lrand48|drand48)\s*\(|\b\w*(?i:token|secret|nonce|salt|session|key)\w*\s*(?:=|\+=)[^;\n]*\b(?:mt19937(?:_64)?|default_random_engine|minstd_rand0?)\b'
+  - id: cpp.weak-hash
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: MD5 or SHA-1 used as a hash
+    fix: "Use SHA-256 or better (`EVP_sha256`) for integrity, HMAC for signatures, and a password KDF (Argon2, scrypt, `PKCS5_PBKDF2_HMAC`) for passwords."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '\b(?:MD4|MD5|SHA1)(?:_Init|_Update|_Final)?\(|\bEVP_(?:md4|md5|sha1)\s*\(\s*\)|QCryptographicHash::(?:Md4|Md5|Sha1)\b'
+  - id: cpp.weak-cipher
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Data encrypted with a broken cipher or ECB mode
+    fix: "Use an AEAD: `EVP_aes_256_gcm()` or `EVP_chacha20_poly1305()` with a fresh random nonce per message; never DES, RC4, Blowfish, or ECB."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '\bEVP_(?:des_\w+|des_ede\w*|rc4\w*|rc2_\w+|bf_\w+|aes_\d+_ecb)\s*\(\s*\)|\bDES_(?:ecb|cbc|ncbc)\w*_encrypt\s*\(|\bRC4\s*\('
+  - id: cpp.tls-no-verify
+    category: security
+    severity: high
+    confidence: 0.7
+    title: TLS certificate or host name verification is disabled
+    fix: "Keep peer verification on (`SSL_VERIFY_PEER`, `ssl::verify_peer` with `ssl::host_name_verification`, libcurl and cpr defaults) and load a private CA as a trust anchor. A server that does not ask for client certificates may use verify-none: suppress it there with a reason."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '\bSSL_(?:CTX_)?set_verify\s*\([^;?]*SSL_VERIFY_NONE|CURLOPT_SSL_VERIFY(?:PEER|HOST)\s*,\s*0L?\s*\)|\bset_verify_mode\s*\([^;?]*verify_none|\bVerifySsl\s*[({]\s*false\s*[)}]'
+  - id: cpp.insecure-tempfile
+    category: security
+    severity: medium
+    confidence: 0.9
+    title: Temporary file name from tmpnam, tempnam, or mktemp (race)
+    fix: "Create and open the file in one step with `mkstemp` (or `std::tmpfile`), then use the returned descriptor or stream."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '\b(?:tmpnam|tempnam|mktemp)\s*\('
+  - id: cpp.alloca
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Stack allocation with alloca()
+    fix: "Use `std::vector` or `std::unique_ptr<T[]>` sized after a length check, or a fixed-size `std::array`; a large or input-sized `alloca` overflows the stack silently."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '(?:=|\(|\breturn)\s*(?:\([^()]*\)\s*|static_cast<[^>]*>\s*\(\s*)?alloca\s*\('
+  - id: cpp.setid-unchecked
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Privilege drop whose return value is ignored
+    fix: "Check the result: `if (setgid(gid) != 0 || setuid(uid) != 0) std::abort();`, drop the group before the user, and call `setgroups` first."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '(?m)^[ \t]*(?:::)?(?:setuid|setgid|seteuid|setegid|setreuid|setregid|setresuid|setresgid|setgroups|initgroups)\s*\([^;()]*(?:\([^;()]*\)[^;()]*)*\)\s*;'
+  - id: cpp.world-writable
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: File made world-writable, or the umask cleared
+    fix: "Use the narrowest mode (`0600` or `perms::owner_read | perms::owner_write` for private files) and never call `umask(0)` or grant `perms::all` or `others_write`."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '(?m)\bf?chmod\s*\([^;]*\b0?(?:777|776|766|666)\b|^[ \t]*(?:::)?umask\s*\(\s*0+\s*\)\s*;|\bpermissions\s*\([^;]*perms::(?:all|others_write|others_all)\b'
+  - id: cpp.dangling-view
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: string_view or span bound to a temporary that is destroyed at once
+    fix: "Keep the owning `std::string` (or container) alive in a named variable and view that, or store a `std::string` instead of a view."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '\b(?:std::)?(?:w|u8|u16|u32)?string_view\s+\w+\s*(?:=\s*|\{\s*)(?:std::(?:to_string|string)\s*\(|[^;{}]*\.str\(\s*\)\s*[;}]|[^;"{}]*"[^"]*"s\b|[^;{}]*\+\s*std::string\b)'
+  - id: cpp.raw-delete
+    category: quality
+    severity: low
+    confidence: 0.7
+    title: Memory released with a manual delete
+    fix: "Own the object with `std::unique_ptr` (`std::make_unique`) or a container, so it is freed on every path, including exceptions; keep `delete` only inside a RAII class."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '(?m)^[ \t]*delete\s*(?:\[\s*\]\s*)?[A-Za-z_(*]'
+  - id: cpp.auto-ptr
+    category: quality
+    severity: medium
+    confidence: 0.95
+    title: std::auto_ptr, removed in C++17, is used
+    fix: "Replace `std::auto_ptr` with `std::unique_ptr` and make ownership transfers explicit with `std::move`."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '\bstd::auto_ptr\s*<'
+  - id: cpp.using-namespace-header
+    category: quality
+    severity: low
+    confidence: 0.9
+    title: using namespace at file scope in a header
+    fix: "Qualify names in headers (`std::string`) or put a `using` declaration inside a function; a header-level `using namespace` leaks into every file that includes it."
+    regex:
+      files: ["**/*.hpp", "**/*.hh", "**/*.hxx", "**/*.h"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '(?m)^using\s+namespace\s+[\w:]+\s*;'
+  - id: cpp.swallowed-exception
+    category: quality
+    severity: low
+    confidence: 0.8
+    title: Exception caught and silently ignored
+    fix: "Handle the error, log it with context and rethrow (`throw;`), or let it propagate; an empty `catch` hides failures."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '\bcatch\s*\([^)]*\)\s*\{\s*\}'
+  - id: cpp.throw-pointer
+    category: quality
+    severity: low
+    confidence: 0.9
+    title: Exception thrown by pointer with throw new
+    fix: "Throw by value (`throw std::runtime_error(\"...\")`) and catch by const reference; a thrown pointer leaks and is not caught by `catch (const std::exception&)`."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '\bthrow\s+new\b'
+  - id: cpp.manual-lock
+    category: quality
+    severity: low
+    confidence: 0.7
+    title: Mutex locked by hand instead of with a scoped guard
+    fix: "Lock with `std::scoped_lock lock(mu);` (or `std::lock_guard`/`std::unique_lock`) so the mutex is released on every path, including exceptions."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '(?m)^[ \t]*[\w.>-]*(?i:mu|mtx|mutex)\w*\s*(?:\.|->)\s*lock\s*\(\s*\)\s*;'
+  - id: cpp.detached-thread
+    category: quality
+    severity: low
+    confidence: 0.6
+    title: Thread detached, so nothing owns or joins it
+    fix: "Keep the thread in a `std::jthread` (or join it) with a stop token, so it ends before the data it uses is destroyed."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '(?:\.|->)detach\s*\(\s*\)\s*;'
+  - id: cpp.atoi
+    category: quality
+    severity: low
+    confidence: 0.8
+    title: Number parsed with atoi/atol/atof, which cannot report errors
+    fix: "Parse with `std::from_chars` (check `ec` and that `ptr` reached the end) or `std::stoi` inside a `try`, and reject out-of-range input."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '\bato(?:i|l|ll|f)\s*\('
+  - id: cpp.strtok
+    category: quality
+    severity: low
+    confidence: 0.7
+    title: strtok() keeps hidden global state
+    fix: "Split with `std::string_view::find` or `std::views::split`, or `strtok_r` in C-style code, so the function is reentrant and thread-safe."
+    regex:
+      files: ["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**", "vendor/**", "**/bench/**", "**/benchmarks/**", "**/benchmark/**"]
+      ignore_comments: true
+      pattern: '\bstrtok\s*\('
+  # Build hygiene. In a mixed C and C++ project the C pack's checks report these once.
+  - id: cpp.no-warnings
+    category: quality
+    severity: low
+    title: The build does not enable compiler warnings
+    fix: "Compile with `-Wall -Wextra -Wpedantic` (and `-Werror` in CI), or set `warning_level` in Meson, so the compiler catches bugs before review does."
+    when: 'language != "c"'
+    absent_regex:
+      files: ["**/CMakeLists.txt", "**/*.cmake", "CMakePresets.json", "**/meson.build", "**/Makefile", "**/GNUmakefile", "**/makefile", "**/*.mk", "configure.ac", "**/Makefile.am", "*.pro"]
+      pattern: '-Wall\b|-Wextra\b|warning_level|/W4\b'
+  - id: cpp.no-sanitizers
+    category: quality
+    severity: low
+    title: No build or CI job runs with AddressSanitizer or UBSan
+    fix: "Add a debug build with `-fsanitize=address,undefined -fno-omit-frame-pointer` and run the tests with it in CI."
+    when: 'language != "c"'
+    absent_regex:
+      files: ["**/CMakeLists.txt", "**/*.cmake", "CMakePresets.json", "**/meson.build", "meson_options.txt", "**/Makefile", "**/GNUmakefile", "**/makefile", "**/*.mk", "configure.ac", "**/Makefile.am", ".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml"]
+      pattern: '-fsanitize=|b_sanitize|ENABLE_SANITIZERS|SANITIZE'
+  - id: cpp.no-static-analysis
+    category: quality
+    severity: low
+    title: No C++ static analysis configured
+    fix: "Add a `.clang-tidy` with the `bugprone-*`, `cppcoreguidelines-*`, `modernize-*`, and `clang-analyzer-*` checks (or run cppcheck) and fail CI on new warnings."
+    when: '!lint && language != "c"'
+    absent_file: [".clang-tidy"]
+rules:
+  - id: cpp.stack.language
+    section: stack
+    level: info
+    text: "C++ project built with {{if has \"build\" \"cmake\"}}CMake{{else if has \"build\" \"meson\"}}Meson{{else if has \"build\" \"autotools\"}}Autotools{{else}}Make{{end}}. Keep the C++ standard the build sets; add no compiler extensions it does not use."
+  - id: cpp.stack.layout
+    section: stack
+    level: info
+    text: "Headers declare the API inside the project namespace; implementation details go in `.cpp` files or an anonymous namespace. Every header has `#pragma once` or a guard and includes what it uses."
+  - id: cpp.stack.deps
+    section: stack
+    level: should
+    text: "Prefer the standard library{{if has \"framework\" \"qt\"}} and Qt{{end}}; ask before adding a dependency, and add it through the build{{if facet \"package_manager\"}} and {{facet \"package_manager\"}}{{end}}, never by copying sources in."
+  - id: cpp.commands.cmake
+    section: commands
+    level: info
+    when: 'build == "cmake" && language != "c"'
+    text: "Configure: `cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug`; build: `cmake --build build`{{if has \"test\" \"ctest\"}}; test: `ctest --test-dir build --output-on-failure`{{end}}"
+  - id: cpp.commands.meson
+    section: commands
+    level: info
+    when: 'build == "meson" && build != "cmake" && build != "make" && language != "c"'
+    text: "Configure: `meson setup build`; build: `meson compile -C build`; test: `meson test -C build`"
+  - id: cpp.commands.make
+    section: commands
+    level: info
+    when: 'build == "make" && build != "cmake" && language != "c"'
+    text: "Build: `make`{{if has \"make_target\" \"test\"}}; test: `make test`{{else if has \"make_target\" \"check\"}}; test: `make check`{{end}}"
+  - id: cpp.commands.autotools
+    section: commands
+    level: info
+    when: 'build == "autotools" && build != "make" && build != "cmake" && build != "meson" && language != "c"'
+    text: "Build: `autoreconf -fi && ./configure && make`; test: `make check`"
+  - id: cpp.commands.sanitize
+    section: commands
+    level: info
+    when: 'language != "c"'
+    text: "Sanitizer build: compile with `-fsanitize=address,undefined -fno-omit-frame-pointer -g`{{if and (has \"build\" \"meson\") (not (has \"build\" \"make\"))}} (`-Db_sanitize=address,undefined`){{end}} in its own build directory and run the tests there."
+  - id: cpp.commands.lint
+    section: commands
+    level: info
+    when: '(lint || format) && language != "c"'
+    text: "{{if has \"lint\" \"clang-tidy\"}}Lint: `clang-tidy -p build <files>`. {{end}}{{if has \"lint\" \"cppcheck\"}}Lint: `cppcheck --enable=warning,portability .`. {{end}}{{if has \"format\" \"clang-format\"}}Format: `clang-format -i <files>`.{{end}}"
+  - id: cpp.commands.verify
+    section: commands
+    level: must
+    when: 'language != "c"'
+    text: "Before calling a task done, build with warnings on, run the tests, and fix every warning you introduced and every failure; run the sanitizer build for memory, lifetime, or pointer changes."
+  - id: cpp.architecture.raii
+    section: architecture
+    level: must
+    text: "Own every resource with RAII (`std::unique_ptr`, containers, scoped guards); no owning raw pointers and no `new`/`delete` outside a RAII class{{if has \"framework\" \"qt\"}} (a `QObject` may be owned by its parent){{end}}."
+  - id: cpp.architecture.rule-of-zero
+    section: architecture
+    level: should
+    text: "Follow the rule of zero; a class that manages a resource defines or deletes all five special members, and its move operations and destructor are `noexcept`."
+  - id: cpp.architecture.interfaces
+    section: architecture
+    level: should
+    text: "Take read-only inputs by `const&` (or `std::string_view`/`std::span` when the standard has them), sinks by value and `std::move`; make everything `const` that can be, and one-argument constructors `explicit`."
+  - id: cpp.architecture.errors
+    section: architecture
+    level: must
+    text: "Follow the project's error style (exceptions{{if has \"cxx_standard\" \"cxx23\"}}, `std::expected`{{end}} or error codes) and never mix it per module; check every C API result, and never let an exception escape a destructor or a C callback."
+  - id: cpp.architecture.lifetimes
+    section: architecture
+    level: must
+    text: "Never keep a reference, pointer, iterator, or view past the life of what it points to: no views of temporaries, no references to locals returned, and no iterators kept across a container insert or erase."
+  - id: cpp.architecture.integers
+    section: architecture
+    level: must
+    text: "Use `std::size_t` for sizes and indexes, check arithmetic on sizes for overflow, avoid narrowing conversions (brace-initialize), and never compare signed with unsigned."
+  - id: cpp.architecture.ub
+    section: architecture
+    level: never
+    text: "Never rely on undefined behavior: signed overflow, out-of-bounds access, use after free or move, `reinterpret_cast` type punning (use `std::memcpy` or `std::bit_cast`), or reading uninitialized members."
+  - id: cpp.architecture.casts
+    section: architecture
+    level: should
+    text: "Use C++ casts (`static_cast`, never C-style casts); prefer `enum class`, `constexpr`, and templates or `inline` functions over macros."
+  - id: cpp.architecture.headers
+    section: architecture
+    level: never
+    text: "Never write `using namespace` at file scope in a header; keep headers free of mutable globals (use `inline constexpr` constants)."
+  - id: cpp.architecture.threads
+    section: architecture
+    level: must
+    when: "threads"
+    text: "Guard shared state with one documented mutex and `std::scoped_lock`, or `std::atomic`; own threads with `std::jthread` or join them, and never detach a thread that touches shared data."
+  - id: cpp.architecture.qt
+    section: architecture
+    level: should
+    when: 'framework == "qt"'
+    text: "Give every `QObject` a parent or a smart-pointer owner, touch widgets only from the GUI thread, and connect signals with the function-pointer syntax."
+  - id: cpp.security.strings
+    section: security
+    level: never
+    text: "Never use `gets`, `strcpy`, `strcat`, `sprintf`, or `scanf(\"%s\")`; use `std::string`, `std::getline`, and bounds-checked access (`.at()`) for indexes from input."
+  - id: cpp.security.format
+    section: security
+    level: never
+    text: "Never pass a non-literal format string to `printf`-family calls, `syslog`, or `fmt::runtime`/`std::vformat`; use a literal format{{if or (has \"cxx_standard\" \"cxx20\") (has \"cxx_standard\" \"cxx23\")}} or `std::format`{{end}}."
+  - id: cpp.security.input
+    section: security
+    level: must
+    text: "Treat every byte from files, sockets, argv, and the environment as hostile: validate sizes and ranges before allocating or indexing, and parse numbers with `std::from_chars` and its error result."
+  - id: cpp.security.commands
+    section: security
+    level: never
+    text: "Never build shell commands for `system` or `popen`; run programs with `posix_spawn` or `execv` and an argument array."
+  - id: cpp.security.sql
+    section: security
+    level: never
+    when: "database"
+    text: "Never concatenate input into SQL; prepare statements with placeholders and bind values ({{if has \"database\" \"sqlite\"}}`sqlite3_bind_*`{{else}}`exec_params` or `PQexecParams`{{end}})."
+  - id: cpp.security.crypto
+    section: security
+    level: must
+    text: "Get random bytes for keys, tokens, and nonces from the OS (`getrandom`{{if has \"crypto\" \"openssl\"}}, `RAND_bytes`{{end}}), never `rand()`, `std::mt19937`, or `std::random_device` alone; compare secrets in constant time."
+  - id: cpp.security.tls
+    section: security
+    level: never
+    when: "crypto || http"
+    text: "Never disable TLS certificate or host name verification (`SSL_VERIFY_NONE`, `verify_none`, `CURLOPT_SSL_VERIFYPEER 0`, `VerifySsl{false}`); use AEAD ciphers, never DES, RC4, or ECB."
+  - id: cpp.security.files
+    section: security
+    level: must
+    text: "Create temporary files with `mkstemp`, give files explicit narrow permissions, and check that a `std::filesystem::weakly_canonical` path from input stays inside the expected directory."
+  - id: cpp.security.secrets
+    section: security
+    level: never
+    text: "Never hardcode secrets, keys, or passwords in source or headers; read them from the environment or a file with restricted permissions, and add new variables to `.env.example`."
+  - id: cpp.testing.unit
+    section: testing
+    level: must
+    text: "Add a test{{if has \"test\" \"ctest\"}} (registered with CTest){{end}} for every behavior change, including empty, maximum-size, and malformed input, and each error or exception path."
+  - id: cpp.testing.sanitizers
+    section: testing
+    level: should
+    text: "Run the tests under AddressSanitizer and UBSan{{if has \"sanitizers\" \"asan\"}} (the build already supports it){{end}}{{if facet \"threads\"}}, and ThreadSanitizer for concurrent code{{end}}; a sanitizer report is a failing test."
+  - id: cpp.testing.fuzz
+    section: testing
+    level: should
+    text: "Fuzz every parser of untrusted input with libFuzzer (`clang++ -fsanitize=fuzzer,address`) and keep crashing inputs as regression tests."

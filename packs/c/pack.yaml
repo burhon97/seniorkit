@@ -1,7 +1,7 @@
 # C pack: C programs and libraries built with CMake, Make, Meson, or Autotools.
 schema: 1
 id: c
-version: 0.1.4
+version: 0.1.5
 name: C (CMake, Make, Meson)
 detect:
   # A build that compiles C: a CMake or Meson project that declares C or lists .c
@@ -360,7 +360,7 @@ checks:
       files: ["**/*.c", "**/*.h"]
       exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**"]
       ignore_comments: true
-      pattern: '(?m)^\s*(?:setuid|setgid|seteuid|setegid|setreuid|setregid|setresuid|setresgid|setgroups|initgroups)\s*\([^;()]*(?:\([^;()]*\)[^;()]*)*\)\s*;'
+      pattern: '(?m)^[ \t]*(?:setuid|setgid|seteuid|setegid|setreuid|setregid|setresuid|setresgid|setgroups|initgroups)\s*\([^;()]*(?:\([^;()]*\)[^;()]*)*\)\s*;'
   - id: c.world-writable
     category: security
     severity: medium
@@ -371,7 +371,7 @@ checks:
       files: ["**/*.c", "**/*.h"]
       exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**"]
       ignore_comments: true
-      pattern: '(?m)\bf?chmod\s*\([^;]*\b0?(?:777|776|766|666)\b|^\s*umask\s*\(\s*0+\s*\)\s*;'
+      pattern: '(?m)\bf?chmod\s*\([^;]*\b0?(?:777|776|766|666)\b|^[ \t]*umask\s*\(\s*0+\s*\)\s*;'
   - id: c.chroot-no-chdir
     category: security
     severity: medium

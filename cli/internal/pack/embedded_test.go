@@ -11,7 +11,7 @@ func TestIDsEmbedded(t *testing.T) {
 	if err != nil {
 		t.Fatalf("IDs: %v", err)
 	}
-	want := []string{"c", "go", "java", "python", "typescript"}
+	want := []string{"c", "cpp", "go", "java", "python", "typescript"}
 	if !slices.Equal(ids, want) {
 		t.Fatalf("got %v, want %v", ids, want)
 	}

@@ -1,0 +1,45 @@
+# Facets detection must produce (SC1) and every issue planted in this fixture (SC3, SC20).
+# The audit benchmark requires exactly these findings: check id, file, and line (0 = file-level).
+facets:
+  build: [make]
+  crypto: [openssl]
+  cxx_standard: [cxx17]
+  database: [sqlite]
+  http: [libcurl]
+  language: [cpp]
+  threads: [std-thread]
+findings:
+  - { check: ai.missing-agents-md, file: "", line: 0 }
+  - { check: ai.missing-claude-md, file: "", line: 0 }
+  - { check: ai.no-hooks, file: "", line: 0 }
+  - { check: cpp.alloca, file: "src/server.cpp", line: 42 }
+  - { check: cpp.atoi, file: "src/server.cpp", line: 58 }
+  - { check: cpp.auto-ptr, file: "src/server.cpp", line: 68 }
+  - { check: cpp.command-injection, file: "src/server.cpp", line: 27 }
+  - { check: cpp.dangling-view, file: "src/server.cpp", line: 37 }
+  - { check: cpp.detached-thread, file: "src/server.cpp", line: 78 }
+  - { check: cpp.format-string, file: "src/server.cpp", line: 23 }
+  - { check: cpp.gets, file: "src/server.cpp", line: 76 }
+  - { check: cpp.insecure-random, file: "src/crypto.cpp", line: 10 }
+  - { check: cpp.insecure-tempfile, file: "src/server.cpp", line: 53 }
+  - { check: cpp.manual-lock, file: "src/server.cpp", line: 66 }
+  - { check: cpp.no-sanitizers, file: "", line: 0 }
+  - { check: cpp.no-static-analysis, file: "", line: 0 }
+  - { check: cpp.no-warnings, file: "", line: 0 }
+  - { check: cpp.raw-delete, file: "src/server.cpp", line: 71 }
+  - { check: cpp.setid-unchecked, file: "src/server.cpp", line: 47 }
+  - { check: cpp.sql-injection, file: "src/server.cpp", line: 18 }
+  - { check: cpp.sql-injection, file: "src/server.cpp", line: 19 }
+  - { check: cpp.strtok, file: "src/server.cpp", line: 57 }
+  - { check: cpp.strtok, file: "src/server.cpp", line: 57 }
+  - { check: cpp.swallowed-exception, file: "src/server.cpp", line: 69 }
+  - { check: cpp.throw-pointer, file: "src/server.cpp", line: 60 }
+  - { check: cpp.tls-no-verify, file: "src/crypto.cpp", line: 23 }
+  - { check: cpp.tls-no-verify, file: "src/crypto.cpp", line: 24 }
+  - { check: cpp.unbounded-copy, file: "src/server.cpp", line: 32 }
+  - { check: cpp.using-namespace-header, file: "include/store.hpp", line: 7 }
+  - { check: cpp.weak-cipher, file: "src/crypto.cpp", line: 19 }
+  - { check: cpp.weak-hash, file: "src/crypto.cpp", line: 15 }
+  - { check: cpp.world-writable, file: "src/server.cpp", line: 51 }
+  - { check: quality.no-ci, file: "", line: 0 }
+  - { check: quality.no-tests, file: "", line: 0 }
