@@ -56,7 +56,7 @@ var stop = map[string]bool{
 	"shows": true, "show": true, "has": true, "have": true, "are": true, "can": true, "not": true, "all": true, "each": true,
 	"new": true, "add": true, "make": true, "use": true, "uses": true, "user": true, "users": true, "should": true, "must": true,
 	"done": true, "why": true, "after": true, "before": true, "only": true, "they": true, "their": true, "them": true, "its": true,
-	"one": true, "two": true, "three": true, "about": true, "want": true, "without": true, "nothing": true,
+	"one": true, "two": true, "three": true, "want": true, "without": true, "nothing": true,
 	"anywhere": true, "there": true, "what": true, "which": true, "who": true, "how": true, "same": true, "few": true, "short": true,
 	"site": true, "style": true, "via": true, "any": true, "every": true, "set": true, "get": true, "you": true, "our": true,
 }
@@ -156,11 +156,27 @@ func (m *Map) Select(q Query) Package {
 		pkg.Note = "the code map has no code files"
 		return pkg
 	}
-	// How rare each word is: a word in every file scores zero.
+	// How strongly each task word matches each file: the same word counts
+	// fully, a word the other starts with (nav for navigation, auth for
+	// authentication) half; a match in the path counts twice.
+	strength := map[string]map[string]float64{}
 	df := map[string]int{}
-	for _, f := range files {
-		for t := range f.words {
-			df[t]++
+	for _, t := range pkg.Terms {
+		strength[t] = map[string]float64{}
+		for p, f := range files {
+			if m := match(f, t); m > 0 {
+				strength[t][p] = m
+				df[t]++
+			}
+		}
+	}
+	// How rare each word is: a word in most files (page, app, index) does not
+	// point at any of them, so it counts only when no other word matches.
+	common := func(t string) bool { return len(files) >= 4 && df[t]*2 >= len(files) }
+	useful := 0
+	for _, t := range pkg.Terms {
+		if df[t] > 0 && !common(t) {
+			useful++
 		}
 	}
 	idf := func(t string) float64 { return math.Log(float64(len(files)+1) / float64(df[t]+1)) }
@@ -173,14 +189,11 @@ func (m *Map) Select(q Query) Package {
 	for _, f := range files {
 		s := scored{f: f}
 		for _, t := range pkg.Terms {
-			if !f.words[t] {
+			m := strength[t][f.path]
+			if m == 0 || (useful > 0 && common(t)) {
 				continue
 			}
-			w := idf(t)
-			if f.pathW[t] {
-				w *= 2
-			}
-			s.score += w
+			s.score += m * idf(t)
 			s.matches = append(s.matches, t)
 		}
 		if s.score > 0 && !IsTest(f.path) {
@@ -345,6 +358,30 @@ func symbolList(nodes []Node, ts []string, limit int) []string {
 		names = append(names, s.text)
 	}
 	return names
+}
+
+// match is how strongly task word t matches file f: 2 or 1 for the word in
+// its path or its symbols, half that when one word starts the other (each
+// at least three letters), 0 for no match.
+func match(f *fileInfo, t string) float64 {
+	if f.pathW[t] {
+		return 2
+	}
+	if f.words[t] {
+		return 1
+	}
+	best := 0.0
+	for w := range f.words {
+		if w == t || (!strings.HasPrefix(t, w) && !strings.HasPrefix(w, t)) {
+			continue
+		}
+		m := 0.5
+		if f.pathW[w] {
+			m = 1
+		}
+		best = max(best, m)
+	}
+	return best
 }
 
 func stem(p string) string {

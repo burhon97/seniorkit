@@ -693,6 +693,9 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 	if ok, err := r.repo.clean(ctx); err != nil || !ok {
 		return nil, errors.New("the checkout has uncommitted changes: save them as a checkpoint first, so every task starts from a saved state")
 	}
+	if missing := missingDeps(r.scopes, r.repo.Root); len(missing) > 0 {
+		return nil, fmt.Errorf("the project's dependencies are not installed in %s, so the checks after each merge cannot run: install them first (%s)", r.repo.Root, strings.Join(missing, "; "))
+	}
 	unlock, err := r.lock()
 	if err != nil {
 		return nil, err

@@ -137,6 +137,36 @@ func TestDifferentTasksGetDifferentContext(t *testing.T) {
 	}
 }
 
+// A Next.js app: page.tsx in every route, and the menu in site-nav.tsx.
+const pages = `{"nodes":[
+ {"id":"home","label":"Home()","source_file":"src/app/page.tsx"},
+ {"id":"about","label":"About()","source_file":"src/app/about/page.tsx"},
+ {"id":"contact","label":"ContactPage()","source_file":"src/app/contact/page.tsx"},
+ {"id":"menu","label":"MenuPage()","source_file":"src/app/menu/page.tsx"},
+ {"id":"privacy","label":"PrivacyPage()","source_file":"src/app/privacy/page.tsx"},
+ {"id":"nav","label":"SiteNav()","source_file":"src/app/site-nav.tsx"},
+ {"id":"layout","label":"RootLayout()","source_file":"src/app/layout.tsx"}
+],"links":[{"source":"layout","target":"nav","relation":"calls"}]}`
+
+func TestSelectIgnoresCommonWordsAndMatchesShortNames(t *testing.T) {
+	g, err := Parse([]byte(pages))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &Map{Graph: g}
+	pkg := m.Select(Query{Text: "Clearer current page in the site navigation"})
+	if got := paths(pkg, RoleTask); !slices.Equal(got, []string{"src/app/site-nav.tsx"}) {
+		t.Errorf("task files %v, want only the navigation", got)
+	}
+	if got := paths(pkg, RoleUsedBy); !slices.Equal(got, []string{"src/app/layout.tsx"}) {
+		t.Errorf("used by %v", got)
+	}
+	// A common word still counts when it is the only one that matches.
+	if got := paths(m.Select(Query{Text: "every page"}), RoleTask); len(got) == 0 {
+		t.Error("nothing found for a common word alone")
+	}
+}
+
 func TestSelectBudget(t *testing.T) {
 	m := appMap(t)
 	full := m.Select(Query{Text: "login password"})
