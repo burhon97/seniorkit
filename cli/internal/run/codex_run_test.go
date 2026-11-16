@@ -76,6 +76,8 @@ id=$(printf '%s' "$prompt" | grep -o 'T-[0-9]*' | head -1)
 thread="th-$id"
 echo "{\"type\":\"thread.started\",\"thread_id\":\"$thread\"}"
 echo "$id port=$PORT resume=$resume dirs=$dirs skill=$(printf '%s' "$prompt" | grep -c 'seniorkit-build') model=$model effort=$effort sub=$sub" >> "$st/calls"
+[ -z "$resume" ] && printf '%s\n' "$prompt" > "$st/prompt-$id"
+printf '%s %s\n' "$SENIORKIT_MAP" "$SENIORKIT_MAP_COMMIT" > "$st/map-$id"
 mode=$(eval echo "\${FAKE_$(echo "$id" | tr - _):-ok}")
 if [ "$mode" = rogue ] && [ -z "$resume" ]; then
   # A spawned agent picks a bigger model by itself; its own session log says so.

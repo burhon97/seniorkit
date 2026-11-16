@@ -54,6 +54,36 @@ Flags:
   -y, --yes                     with --upload: do not ask for confirmation
 ```
 
+## `seniorkit context`
+
+Find the files, symbols, and dependencies a task needs, from the project's code map
+
+Looks the words up in SeniorKit's code map of the project, built by Graphify
+(pip install graphifyy) from the code's structure, and prints the files that match, the files
+they use, the files that use them, and their tests, within a token budget.
+
+The map is of the last commit: SeniorKit builds it from a copy of the commit's tracked files
+in its cache, with Graphify's --code-only mode (local parsing, no AI calls), and rebuilds only
+the files that changed. Env files and keys are never mapped, and nothing is written to the
+project. In a task started by `seniorkit run` it reads that run's map.
+
+The map shows names and links, not the code: read a file before changing it.
+Settings: .seniorkit/context.json ({"graphify": "auto" or "off", "budget": 1500, "maxFiles": 6}).
+
+Exit codes: 0 done (also when nothing matched), 1 no map (Graphify missing, off, or failed).
+
+```text
+seniorkit context "<what you look for>" [flags]
+```
+
+Flags:
+
+```text
+      --budget int   the most tokens to print (default 1500, or budget in .seniorkit/context.json)
+  -C, --dir string   project root or worktree (default ".")
+      --json         print JSON
+```
+
 ## `seniorkit doctor`
 
 Check that SeniorKit's config, hooks, and tools work in this project
