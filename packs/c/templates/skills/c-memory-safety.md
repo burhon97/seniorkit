@@ -32,7 +32,7 @@ Build and run the tests with the sanitizers on:
 
 ```sh
 {{if has "build" "cmake"}}cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
-cmake --build build-asan && ctest --test-dir build-asan --output-on-failure{{else if has "build" "meson"}}meson setup build-asan -Db_sanitize=address,undefined && meson test -C build-asan{{else}}make clean && make CFLAGS="-g -fsanitize=address,undefined -fno-omit-frame-pointer" LDFLAGS="-fsanitize=address,undefined"{{if has "make_target" "test"}} test{{else if has "make_target" "check"}} check{{end}}{{end}}
+cmake --build build-asan && ctest --test-dir build-asan --output-on-failure{{else if and (has "build" "meson") (not (has "build" "make"))}}meson setup build-asan -Db_sanitize=address,undefined && meson test -C build-asan{{else}}make clean && make CFLAGS="-g -fsanitize=address,undefined -fno-omit-frame-pointer" LDFLAGS="-fsanitize=address,undefined"{{if has "make_target" "test"}} test{{else if has "make_target" "check"}} check{{end}}{{end}}
 ```
 
 Any sanitizer report is a failure to fix, not to suppress. Run Valgrind (`valgrind --leak-check=full --error-exitcode=1`) where sanitizers are unavailable.

@@ -49,6 +49,26 @@ func TestScanSkipsIgnoredAndVendoredDirs(t *testing.T) {
 	}
 }
 
+// Regexp metacharacters in .gitignore are literal: git's own .gitignore has
+// "*+", which must not ignore every file.
+func TestScanGitignoreMetacharactersAreLiteral(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, ".gitignore", "*+\n(tmp)\nlog{1}\n")
+	write(t, root, "main.c", "x")
+	write(t, root, "a+", "x")
+	write(t, root, "(tmp)", "x")
+	write(t, root, "log{1}", "x")
+
+	idx, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{".gitignore", "main.c"}
+	if got := paths(idx); !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
 // Virtualenvs are skipped even without a .gitignore (uv init skips writing one
 // inside an existing git repo), by name or by their pyvenv.cfg marker.
 func TestScanSkipsPythonVirtualenvs(t *testing.T) {

@@ -1,7 +1,7 @@
 # C pack: C programs and libraries built with CMake, Make, Meson, or Autotools.
 schema: 1
 id: c
-version: 0.1.0
+version: 0.1.4
 name: C (CMake, Make, Meson)
 detect:
   # A build that compiles C: a CMake or Meson project that declares C or lists .c
@@ -13,6 +13,9 @@ detect:
     - content_regex: { files: "Makefile", pattern: '(?m)\$\(CC\)|^\s*CC\s*[:?]?=|\w\.c\b' }
     - content_regex: { files: "GNUmakefile", pattern: '(?m)\$\(CC\)|^\s*CC\s*[:?]?=|\w\.c\b' }
     - content_regex: { files: "configure.ac", pattern: '\bAC_PROG_CC\b' }
+    - content_regex: { files: "src/Makefile", pattern: '(?m)\$\(CC\)|^\s*CC\s*[:?]?=|\w\.c\b' }
+    - glob: "*.c"
+    - glob: "src/*.c"
   facets:
     - facet: language
       value: c
@@ -22,6 +25,9 @@ detect:
         - content_regex: { files: "Makefile", pattern: '(?m)\$\(CC\)|^\s*CC\s*[:?]?=|\w\.c\b' }
         - content_regex: { files: "GNUmakefile", pattern: '(?m)\$\(CC\)|^\s*CC\s*[:?]?=|\w\.c\b' }
         - content_regex: { files: "configure.ac", pattern: '\bAC_PROG_CC\b' }
+        - content_regex: { files: "src/Makefile", pattern: '(?m)\$\(CC\)|^\s*CC\s*[:?]?=|\w\.c\b' }
+        - glob: "*.c"
+        - glob: "src/*.c"
     - facet: build
       value: cmake
       any:
@@ -209,6 +215,7 @@ checks:
     fix: "Use `fgets(buf, sizeof buf, stdin)` and strip the newline; `gets` was removed from C11 because every call can overflow."
     regex:
       files: ["**/*.c", "**/*.h"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**"]
       ignore_comments: true
       pattern: '(?:^|[^\w.>])gets\s*\('
   - id: c.unbounded-copy
@@ -219,6 +226,7 @@ checks:
     fix: "Use `snprintf(dst, sizeof dst, \"%s\", src)` and check the result for truncation, or copy with an explicit length you have checked; never `strcpy`, `strcat`, or `sprintf`."
     regex:
       files: ["**/*.c", "**/*.h"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**"]
       ignore_comments: true
       pattern: '\b(?:strcpy|strcat|sprintf|vsprintf|wcscpy|wcscat|stpcpy)\s*\('
   - id: c.format-string
@@ -229,8 +237,9 @@ checks:
     fix: "Pass a literal format and the data as an argument: `printf(\"%s\", msg)`, `syslog(LOG_ERR, \"%s\", msg)`."
     regex:
       files: ["**/*.c", "**/*.h"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**"]
       ignore_comments: true
-      pattern: '\b(?:printf|vprintf)\s*\(\s*[A-Za-z_][\w.>\[\]-]*\s*\)|\b(?:fprintf|dprintf|syslog)\s*\(\s*[^,()"]+,\s*[A-Za-z_][\w.>\[\]-]*\s*\)|\bsnprintf\s*\(\s*[^,()"]+,\s*[^,()"]+,\s*[A-Za-z_][\w.>\[\]-]*\s*\)'
+      pattern: '\b(?:printf|vprintf)\s*\(\s*[A-Z0-9_]*[a-z][\w.>\[\]-]*\s*\)|\b(?:fprintf|dprintf|syslog)\s*\(\s*[^,()"]+,\s*[A-Z0-9_]*[a-z][\w.>\[\]-]*\s*\)|\bsnprintf\s*\(\s*[^,()"]+,\s*[^,()"]+,\s*[A-Z0-9_]*[a-z][\w.>\[\]-]*\s*\)'
   - id: c.command-injection
     category: security
     severity: high
@@ -239,8 +248,9 @@ checks:
     fix: "Run the program directly with `posix_spawn` or `fork` + `execv` and an argument array, and validate every argument that comes from input against an allowlist."
     regex:
       files: ["**/*.c", "**/*.h"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**"]
       ignore_comments: true
-      pattern: '\b(?:system|popen)\s*\(\s*[^")\s]|\bexecl?p?\s*\(\s*"(?:/bin/)?(?:ba)?sh"\s*,\s*"(?:ba)?sh"\s*,\s*"-c"'
+      pattern: '\b(?:system|popen)\s*\(\s*[A-Za-z_][\w.>\[\]-]*\s*[,)]|\bexecl?p?\s*\(\s*"(?:/bin/)?(?:ba)?sh"\s*,\s*"(?:ba)?sh"\s*,\s*"-c"'
   - id: c.scanf-unbounded
     category: security
     severity: high
@@ -249,6 +259,7 @@ checks:
     fix: "Give every `%s` and `%[` a width one less than the buffer (`%63s` for `char buf[64]`), or read a line with `fgets` and parse it."
     regex:
       files: ["**/*.c", "**/*.h"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**"]
       ignore_comments: true
       pattern: '\b(?:v?f?scanf|v?sscanf)\s*\([^;"]*"[^"\n]*%(?:s|\[)'
   - id: c.sql-injection
@@ -259,18 +270,20 @@ checks:
     fix: "Prepare the statement with placeholders and bind values: `sqlite3_prepare_v2` + `sqlite3_bind_text`, or `PQexecParams`; never format input into SQL."
     regex:
       files: ["**/*.c", "**/*.h"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**"]
       ignore_comments: true
       pattern: '\bsqlite3_exec\s*\(\s*[^,]+,\s*[A-Za-z_][\w.>-]*\s*,|\bPQexec\s*\(\s*[^,]+,\s*[A-Za-z_][\w.>-]*\s*\)|\bmysql_query\s*\(\s*[^,]+,\s*[A-Za-z_][\w.>-]*\s*\)|\bsqlite3_v?mprintf\s*\(\s*"[^"]*''%s''|\bs?n?printf\s*\(\s*\w*(?i:sql|query)\w*\s*,[^;]*"\s*(?i:select|insert|update|delete)\b[^"]*%s'
   - id: c.insecure-random
     category: security
     severity: medium
     confidence: 0.6
-    title: Token, key, or seed from rand() or a time-based seed
+    title: Token, key, or secret generated with rand()
     fix: "Read secrets, tokens, and nonces from the OS: `getrandom`, `arc4random_buf`, or OpenSSL `RAND_bytes`; `rand()` is predictable."
     regex:
       files: ["**/*.c", "**/*.h"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**"]
       ignore_comments: true
-      pattern: '\bsrand\s*\(\s*(?:\(\s*unsigned(?:\s+int)?\s*\)\s*)?time\s*\(|\b\w*(?i:token|secret|nonce|salt|passw(?:or)?d|otp|session|api_?key)\w*(?:\s*\[[^\]]*\])?\s*=[^;\n]*\b(?:rand|random|lrand48|drand48)\s*\('
+      pattern: '\b\w*(?i:token|secret|nonce|salt|passw(?:or)?d|otp|session|api_?key)\w*(?:\s*\[[^\]]*\])?\s*=[^;\n]*\b(?:rand|random|lrand48|drand48)\s*\('
   - id: c.weak-hash
     category: security
     severity: medium
@@ -279,8 +292,9 @@ checks:
     fix: "Use SHA-256 or better (`EVP_sha256`) for integrity, HMAC for signatures, and a password KDF (Argon2, scrypt, `PKCS5_PBKDF2_HMAC`) for passwords."
     regex:
       files: ["**/*.c", "**/*.h"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**"]
       ignore_comments: true
-      pattern: '\b(?:MD4|MD5|SHA1)(?:_Init|_Update|_Final)?\s*\(|\bEVP_(?:md4|md5|sha1)\s*\(\s*\)'
+      pattern: '\b(?:MD4|MD5|SHA1)(?:_Init|_Update|_Final)?\(|\bEVP_(?:md4|md5|sha1)\s*\(\s*\)'
   - id: c.weak-cipher
     category: security
     severity: high
@@ -289,18 +303,20 @@ checks:
     fix: "Use an AEAD: `EVP_aes_256_gcm()` or `EVP_chacha20_poly1305()` with a fresh random nonce per message; never DES, RC4, Blowfish, or ECB."
     regex:
       files: ["**/*.c", "**/*.h"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**"]
       ignore_comments: true
       pattern: '\bEVP_(?:des_\w+|des_ede\w*|rc4\w*|rc2_\w+|bf_\w+|aes_\d+_ecb)\s*\(\s*\)|\bDES_(?:ecb|cbc|ncbc)\w*_encrypt\s*\(|\bRC4\s*\('
   - id: c.tls-no-verify
     category: security
     severity: high
-    confidence: 0.9
+    confidence: 0.7
     title: TLS certificate or host name verification is disabled
-    fix: "Keep `SSL_VERIFY_PEER` (and set the expected host with `SSL_set1_host`), and leave `CURLOPT_SSL_VERIFYPEER` and `CURLOPT_SSL_VERIFYHOST` at their defaults; for a private CA, load it as a trust anchor."
+    fix: "Keep `SSL_VERIFY_PEER` with `SSL_set1_host`, and leave the `CURLOPT_SSL_VERIFY*` options at their defaults; load a private CA as a trust anchor. A server that does not ask for client certificates may use `SSL_VERIFY_NONE`: suppress it there with a reason."
     regex:
       files: ["**/*.c", "**/*.h"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**"]
       ignore_comments: true
-      pattern: '\bSSL_(?:CTX_)?set_verify\s*\([^;]*SSL_VERIFY_NONE|CURLOPT_SSL_VERIFY(?:PEER|HOST)\s*,\s*0L?\s*\)'
+      pattern: '\bSSL_(?:CTX_)?set_verify\s*\([^;?]*SSL_VERIFY_NONE|CURLOPT_SSL_VERIFY(?:PEER|HOST)\s*,\s*0L?\s*\)'
   - id: c.insecure-tempfile
     category: security
     severity: medium
@@ -309,6 +325,7 @@ checks:
     fix: "Create and open the file in one step with `mkstemp` (or `tmpfile`), then use the returned descriptor."
     regex:
       files: ["**/*.c", "**/*.h"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**"]
       ignore_comments: true
       pattern: '\b(?:tmpnam|tempnam|mktemp)\s*\('
   - id: c.alloca
@@ -319,18 +336,20 @@ checks:
     fix: "Allocate on the heap with `calloc` and check the result, or use a fixed-size buffer with a checked length; a large or input-sized `alloca` overflows the stack silently."
     regex:
       files: ["**/*.c", "**/*.h"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**"]
       ignore_comments: true
-      pattern: '\balloca\s*\('
+      pattern: '(?:=|\(|\breturn)\s*(?:\([^()]*\)\s*)?alloca\s*\('
   - id: c.alloc-overflow
     category: security
-    severity: medium
+    severity: low
     confidence: 0.6
     title: Allocation size multiplied without an overflow check
     fix: "Use `calloc(n, size)` or `reallocarray(p, n, size)`, which fail on overflow, or check `n > SIZE_MAX / size` before multiplying."
     regex:
       files: ["**/*.c", "**/*.h"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**"]
       ignore_comments: true
-      pattern: '\bmalloc\s*\(\s*[A-Za-z_][\w.>-]*\s*\*\s*(?:sizeof\b|[A-Za-z_][\w.>-]*\s*\))|\brealloc\s*\([^,;]+,\s*[A-Za-z_][\w.>-]*\s*\*\s*(?:sizeof\b|[A-Za-z_][\w.>-]*\s*\))'
+      pattern: '\bmalloc\s*\(\s*[A-Za-z_][\w.>-]*\s*\*\s*sizeof\b|\brealloc\s*\([^,;]+,\s*[A-Za-z_][\w.>-]*\s*\*\s*sizeof\b'
   - id: c.setid-unchecked
     category: security
     severity: high
@@ -339,8 +358,9 @@ checks:
     fix: "Check the result: `if (setgid(gid) != 0 || setuid(uid) != 0) abort();`, drop the group before the user, and call `setgroups` first."
     regex:
       files: ["**/*.c", "**/*.h"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**"]
       ignore_comments: true
-      pattern: '(?m)^\s*(?:setuid|setgid|seteuid|setegid|setreuid|setregid|setresuid|setresgid|setgroups|initgroups)\s*\([^;]*\)\s*;'
+      pattern: '(?m)^\s*(?:setuid|setgid|seteuid|setegid|setreuid|setregid|setresuid|setresgid|setgroups|initgroups)\s*\([^;()]*(?:\([^;()]*\)[^;()]*)*\)\s*;'
   - id: c.world-writable
     category: security
     severity: medium
@@ -349,8 +369,9 @@ checks:
     fix: "Use the narrowest mode (`0600` for private files, `0644` or `0755` for shared ones) and never call `umask(0)`."
     regex:
       files: ["**/*.c", "**/*.h"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**"]
       ignore_comments: true
-      pattern: '\bf?chmod\s*\([^;]*\b0?(?:777|776|766|666)\b|\bumask\s*\(\s*0+\s*\)'
+      pattern: '(?m)\bf?chmod\s*\([^;]*\b0?(?:777|776|766|666)\b|^\s*umask\s*\(\s*0+\s*\)\s*;'
   - id: c.chroot-no-chdir
     category: security
     severity: medium
@@ -359,6 +380,7 @@ checks:
     fix: "Call `chdir(\"/\")` right after `chroot` and check both results, then drop privileges."
     regex:
       files: ["**/*.c", "**/*.h"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**"]
       ignore_comments: true
       pattern: '\bchroot\s*\('
       unless: 'chdir\s*\(\s*"/"\s*\)'
@@ -370,6 +392,7 @@ checks:
     fix: "Parse with `strtol`/`strtoul`/`strtod`, check `errno`, the end pointer, and the range, and reject the input when any check fails."
     regex:
       files: ["**/*.c", "**/*.h"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**"]
       ignore_comments: true
       pattern: '\bato(?:i|l|ll|f)\s*\('
   - id: c.strtok
@@ -380,6 +403,7 @@ checks:
     fix: "Use `strtok_r` (or `strsep`) so the function is reentrant and thread-safe."
     regex:
       files: ["**/*.c", "**/*.h"]
+      exclude: ["docs/**", "doc/**", "**/examples/**", "**/example/**", "deps/**", "third_party/**", "thirdparty/**", "3rdparty/**", "external/**", "extern/**", "contrib/**"]
       ignore_comments: true
       pattern: '\bstrtok\s*\('
   - id: c.no-warnings
@@ -388,7 +412,7 @@ checks:
     title: The build does not enable compiler warnings
     fix: "Compile with `-Wall -Wextra -Wpedantic` (and `-Werror` in CI), or set `warning_level` in Meson, so the compiler catches bugs before review does."
     absent_regex:
-      files: ["**/CMakeLists.txt", "**/*.cmake", "CMakePresets.json", "meson.build", "Makefile", "GNUmakefile", "makefile", "**/*.mk", "configure.ac"]
+      files: ["**/CMakeLists.txt", "**/*.cmake", "CMakePresets.json", "**/meson.build", "**/Makefile", "**/GNUmakefile", "**/makefile", "**/*.mk", "configure.ac", "**/Makefile.am"]
       pattern: '-Wall\b|-Wextra\b|warning_level'
   - id: c.no-sanitizers
     category: quality
@@ -396,7 +420,7 @@ checks:
     title: No build or CI job runs with AddressSanitizer or UBSan
     fix: "Add a debug build with `-fsanitize=address,undefined -fno-omit-frame-pointer` and run the tests with it in CI."
     absent_regex:
-      files: ["**/CMakeLists.txt", "**/*.cmake", "CMakePresets.json", "meson.build", "meson_options.txt", "Makefile", "GNUmakefile", "makefile", "**/*.mk", ".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml"]
+      files: ["**/CMakeLists.txt", "**/*.cmake", "CMakePresets.json", "**/meson.build", "meson_options.txt", "**/Makefile", "**/GNUmakefile", "**/makefile", "**/*.mk", "configure.ac", "**/Makefile.am", ".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml"]
       pattern: '-fsanitize=|b_sanitize|ENABLE_SANITIZERS|SANITIZE'
   - id: c.no-static-analysis
     category: quality
@@ -426,17 +450,22 @@ rules:
   - id: c.commands.meson
     section: commands
     level: info
-    when: 'build == "meson" && build != "cmake"'
+    when: 'build == "meson" && build != "cmake" && build != "make"'
     text: "Configure: `meson setup build`; build: `meson compile -C build`; test: `meson test -C build`"
   - id: c.commands.make
     section: commands
     level: info
-    when: 'build == "make" && build != "cmake" && build != "meson"'
-    text: "Build: `{{if has \"build\" \"autotools\"}}./configure && {{end}}make`{{if has \"make_target\" \"test\"}}; test: `make test`{{else if has \"make_target\" \"check\"}}; test: `make check`{{end}}"
+    when: 'build == "make" && build != "cmake"'
+    text: "Build: `make`{{if has \"make_target\" \"test\"}}; test: `make test`{{else if has \"make_target\" \"check\"}}; test: `make check`{{end}}"
+  - id: c.commands.autotools
+    section: commands
+    level: info
+    when: 'build == "autotools" && build != "make" && build != "cmake" && build != "meson"'
+    text: "Build: `autoreconf -fi && ./configure && make`; test: `make check`"
   - id: c.commands.sanitize
     section: commands
     level: info
-    text: "Sanitizer build: compile with `-fsanitize=address,undefined -fno-omit-frame-pointer -g`{{if has \"build\" \"meson\"}} (`-Db_sanitize=address,undefined`){{end}} in a separate build directory and run the tests there."
+    text: "Sanitizer build: compile with `-fsanitize=address,undefined -fno-omit-frame-pointer -g`{{if and (has \"build\" \"meson\") (not (has \"build\" \"make\"))}} (`-Db_sanitize=address,undefined`){{end}} in its own build directory and run the tests there."
   - id: c.commands.lint
     section: commands
     level: info

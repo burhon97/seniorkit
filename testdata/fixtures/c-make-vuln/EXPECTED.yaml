@@ -17,7 +17,6 @@ findings:
   - { check: c.command-injection, file: "src/notesd.c", line: 25 }
   - { check: c.format-string, file: "src/notesd.c", line: 19 }
   - { check: c.gets, file: "src/notesd.c", line: 77 }
-  - { check: c.insecure-random, file: "src/crypto.c", line: 9 }
   - { check: c.insecure-random, file: "src/crypto.c", line: 10 }
   - { check: c.insecure-tempfile, file: "src/notesd.c", line: 53 }
   - { check: c.no-sanitizers, file: "", line: 0 }
