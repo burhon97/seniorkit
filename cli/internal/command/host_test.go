@@ -203,3 +203,21 @@ func TestChooseRunAgent(t *testing.T) {
 		t.Error("--agent both must be refused for a run")
 	}
 }
+
+func TestRunModelFlags(t *testing.T) {
+	dir := goProject(t)
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--model", "gpt9"}, "unknown --model"},
+		{[]string{"--approve-model", "3"}, "use a task id"},
+		{[]string{"--approve-model", "T-3", "--skip", "T-3"}, "two model answers"},
+		{[]string{"--max", "-1"}, "--max must be"},
+	} {
+		_, err := execute(t, "", append([]string{"run", "-C", dir}, c.args...)...)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%v: %v, want %q", c.args, err, c.want)
+		}
+	}
+}

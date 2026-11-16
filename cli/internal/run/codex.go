@@ -26,6 +26,9 @@ type Codex struct {
 	// Writable are extra folders the sandbox lets the session write: the
 	// repository's .git (commits from a worktree) and package caches.
 	Writable []string
+	// Info is what the app server reported (models, usage, plan); nil
+	// before discovery or on Codex versions without it.
+	Info *CodexInfo
 }
 
 // Name is the agent's id.
@@ -65,6 +68,17 @@ func (c Codex) args(s SessionSpec) []string {
 		"-c", "approval_policy=\"never\"", "-c", "sandbox_workspace_write.network_access=true"}
 	for _, d := range c.Writable {
 		args = append(args, "--add-dir", d)
+	}
+	if s.Model != "" {
+		// The session's model and effort, and the same as the default for
+		// the agents it spawns; the run also watches what they use.
+		ch := chooseCodex(s.Model, s.Routing, c.Info)
+		if ch.Model != "" {
+			args = append(args, "--model", ch.Model, "-c", fmt.Sprintf("agents.default_subagent_model=%q", ch.Model))
+		}
+		if ch.Effort != "" {
+			args = append(args, "-c", fmt.Sprintf("model_reasoning_effort=%q", ch.Effort), "-c", fmt.Sprintf("agents.default_subagent_reasoning_effort=%q", ch.Effort))
+		}
 	}
 	if s.Resume != "" {
 		args = append(args, "resume", s.Resume)
@@ -112,9 +126,22 @@ func (c Codex) Start(ctx context.Context, s SessionSpec) (*Session, error) {
 		defer tick.Stop()
 		var thread, last string
 		var final *Event
+		started := time.Now()
+		flagged := map[[2]string]bool{}
 		usage := func() {
 			if u, ok := c.threadUsage(thread); ok {
 				events <- Event{SessionID: thread, Usage: &u}
+			}
+			// Any agent of this task on a model above what the user
+			// approved is reported, and the run stops the task.
+			if s.Model == "" {
+				return
+			}
+			for _, m := range c.codexAgentModels(s.Dir, started) {
+				if !flagged[m] && !codexAllowed(m[0], m[1], s.Ceiling, s.Routing, c.Info) {
+					flagged[m] = true
+					events <- Event{SessionID: thread, Violation: codexName(CodexChoice{Model: m[0], Effort: m[1]}), ViolationModel: m[0], ViolationEffort: m[1]}
+				}
 			}
 		}
 		for done := false; !done; {
@@ -174,9 +201,10 @@ func parseCodexEvent(line []byte) (Event, bool) {
 		Type     string `json:"type"`
 		ThreadID string `json:"thread_id"`
 		Usage    *struct {
-			Input  int64 `json:"input_tokens"`
-			Cached int64 `json:"cached_input_tokens"`
-			Output int64 `json:"output_tokens"`
+			Input     int64 `json:"input_tokens"`
+			Cached    int64 `json:"cached_input_tokens"`
+			Output    int64 `json:"output_tokens"`
+			Reasoning int64 `json:"reasoning_output_tokens"`
 		} `json:"usage"`
 		Item *struct {
 			Type string `json:"type"`
@@ -202,6 +230,7 @@ func parseCodexEvent(line []byte) (Event, bool) {
 		if raw.Usage != nil {
 			// Uncached input and output: what the session added.
 			ev.Tokens = max(0, raw.Usage.Input-raw.Usage.Cached) + raw.Usage.Output
+			ev.Detail = TokenUse{Input: raw.Usage.Input, CachedInput: raw.Usage.Cached, Output: raw.Usage.Output, Reasoning: raw.Usage.Reasoning}
 		}
 		return ev, true
 	case "turn.failed", "error":
@@ -214,9 +243,17 @@ func parseCodexEvent(line []byte) (Event, bool) {
 	return Event{}, false
 }
 
-// Probe runs the smallest session (one reply, read-only, in an empty
-// folder) and reads the usage from its log.
+// Probe reads the usage from the Codex app server, which costs no tokens;
+// on Codex versions without it, it runs the smallest session (one reply,
+// read-only, in an empty folder) and reads the usage from its log.
 func (c Codex) Probe(ctx context.Context) (Usage, error) {
+	if info, err := c.Discover(ctx); err == nil && info.UsageOK {
+		return info.Usage, nil
+	}
+	return c.probeSession(ctx)
+}
+
+func (c Codex) probeSession(ctx context.Context) (Usage, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	dir, err := os.MkdirTemp("", "seniorkit-probe")
@@ -265,6 +302,7 @@ type codexWindow struct {
 	UsedPercent   float64 `json:"used_percent"`
 	WindowMinutes int64   `json:"window_minutes"`
 	ResetsAt      int64   `json:"resets_at"`
+	missing       bool
 }
 
 type codexLimits struct {
@@ -306,11 +344,25 @@ func lastRateLimits(data []byte) (Usage, bool) {
 	if at.IsZero() {
 		at = time.Now()
 	}
-	u := Usage{Known: true, At: at, Rejected: found.Reached != nil && *found.Reached != ""}
+	var windows []codexWindow
+	for _, w := range []*codexWindow{found.Primary, found.Secondary} {
+		if w == nil {
+			w = &codexWindow{missing: true}
+		}
+		windows = append(windows, *w)
+	}
+	u := usageFrom(windows, found.Reached != nil && *found.Reached != "", at)
+	u.Source = "codex session log"
+	return u, true
+}
+
+// usageFrom turns Codex's primary and secondary windows into the usage.
+func usageFrom(windows []codexWindow, reached bool, at time.Time) Usage {
+	u := Usage{Known: true, At: at, Rejected: reached}
 	// Windows are told apart by length (the primary one is not always the
 	// five-hour window); unknown lengths keep primary and secondary.
-	for i, w := range []*codexWindow{found.Primary, found.Secondary} {
-		if w == nil {
+	for i, w := range windows {
+		if w.missing {
 			continue
 		}
 		used := w.UsedPercent / 100
@@ -322,7 +374,7 @@ func lastRateLimits(data []byte) (Usage, bool) {
 		}
 		u.Rejected = u.Rejected || w.UsedPercent >= 100
 	}
-	return u, true
+	return u
 }
 
 func findKey(v any, key string) any {

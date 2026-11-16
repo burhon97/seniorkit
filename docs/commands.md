@@ -230,7 +230,20 @@ a task really costs on your plan and keeps a reserve free. A task that reaches a
 and continues in the same session after the reset; with --no-wait the run stops instead.
 Nothing is pushed.
 
-Without --yes it only shows what it would start (one tiny AI call checks the usage).
+Each task runs on the cheapest model that can do it: Claude Code's Haiku for simple, bounded
+work (docs, copy, styling), Sonnet for ordinary features, fixes, and tests, and Opus for
+architecture, security, money, data migrations, and hard debugging. In Codex, SeniorKit reads
+the models your account offers and the reasoning levels each supports from Codex's app server,
+runs light tasks on a smaller model when there is one, and picks low, medium, or high reasoning
+(always one the model supports). The plan's Model line, rules in .seniorkit/models.json, and
+--model change the pick. Every subagent of a task runs on the task's model; in Codex, the run
+also stops a task whose agent starts a stronger model by itself. An agent that finds its model
+is not enough asks for a stronger one and waits: it continues on the stronger model only after
+you approve with --approve-model, and never on silence. --reject-model keeps its model, --skip
+skips the task.
+
+Without --yes it only shows what it would start (Claude Code: one tiny AI call checks the usage;
+Codex: its app server reports it without using tokens).
 
 Exit codes: 0 done, 1 error, 3 tasks would start (not confirmed).
 
@@ -241,25 +254,35 @@ seniorkit run [flags]
 Flags:
 
 ```text
-      --agent string          the AI tool that runs the tasks: claude or codex (default: the
-                              project's, or the one SeniorKit runs in)
-      --decide stringArray    an answer for a task that needs a decision, as T-3="text"
-                              (repeatable)
-  -C, --dir string            project root (default ".")
-      --dry-run               show what would start, without starting anything
-      --json                  print the report as JSON
-      --max int               the most tasks to run at once (default 4)
-      --max-cpu int           the share of all CPU cores, in percent, that may be busy before
-                              no more agents start (default 75)
-      --min-free-disk float   GB of disk always left free (default 5)
-      --min-free-ram float    GB of memory always left free (default: the larger of 2 GB and
-                              15% of the RAM)
-      --no-wait               stop instead of waiting when a usage limit blocks the next task
-      --plan string           your Claude or Codex plan, when SeniorKit cannot detect it: pro,
-                              max5, max20, team, team-premium, enterprise, api, codex-plus,
-                              codex-pro, codex-business, codex-enterprise (remembered)
-      --status                show the progress of the current or last run
-  -y, --yes                   start the tasks
+      --agent string                the AI tool that runs the tasks: claude or codex (default:
+                                    the project's, or the one SeniorKit runs in)
+      --approve-model stringArray   approve the stronger model a task asked for, by task id or
+                                    all (repeatable)
+      --decide stringArray          an answer for a task that needs a decision, as T-3="text"
+                                    (repeatable)
+  -C, --dir string                  project root (default ".")
+      --dry-run                     show what would start, without starting anything
+      --json                        print the report as JSON
+      --max int                     the most tasks to run at once (default 4, or maxParallel
+                                    in .seniorkit/models.json)
+      --max-cpu int                 the share of all CPU cores, in percent, that may be busy
+                                    before no more agents start (default 75)
+      --min-free-disk float         GB of disk always left free (default 5)
+      --min-free-ram float          GB of memory always left free (default: the larger of 2 GB
+                                    and 15% of the RAM)
+      --model string                run every task on this model: haiku, sonnet, or opus
+                                    (Codex: low, medium, or high reasoning); default: chosen
+                                    per task
+      --no-wait                     stop instead of waiting when a usage limit blocks the next task
+      --plan string                 your Claude or Codex plan, when SeniorKit cannot detect
+                                    it: pro, max5, max20, team, team-premium, enterprise, api,
+                                    codex-plus, codex-pro, codex-business, codex-enterprise
+                                    (remembered)
+      --reject-model stringArray    decline a task's request for a stronger model; it
+                                    continues on its model (repeatable)
+      --skip stringArray            skip a task that asked for a stronger model (repeatable)
+      --status                      show the progress of the current or last run
+  -y, --yes                         start the tasks
 ```
 
 ## `seniorkit setup`

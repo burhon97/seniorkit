@@ -21,6 +21,9 @@ type Usage struct {
 	SevenDayResets time.Time `json:"sevenDayResets,omitzero"`
 	Rejected       bool      `json:"rejected,omitempty"` // a limit is reached right now
 	At             time.Time `json:"at,omitzero"`
+	// Source is where the numbers came from: "claude" (its rate limit
+	// events), "codex" (its app server), or "codex session log".
+	Source string `json:"source,omitempty"`
 }
 
 // Tier is the user's Claude plan, used only to guess task costs before
@@ -104,7 +107,9 @@ type History struct {
 	Tier Tier `json:"tier,omitempty"` // the Claude plan the user named, when detection failed
 	// CodexTier is the Codex plan the user named.
 	CodexTier Tier              `json:"codexTier,omitempty"`
-	Costs     map[string][]Cost `json:"costs,omitempty"` // key: tier/size
+	Costs     map[string][]Cost `json:"costs,omitempty"` // key: tier/size, or tier/size/model
+	// Tokens are the tokens past tasks took, key: agent/model/size.
+	Tokens map[string][]int64 `json:"tokens,omitempty"`
 	// Overhead is what one agent took on this computer, learned from runs.
 	Overhead Overhead `json:"overhead,omitzero"`
 }
@@ -115,13 +120,16 @@ func historyKey(t Tier, size string) string { return string(t) + "/" + size }
 
 // LoadHistory reads the history file; a missing or broken file is empty.
 func LoadHistory(path string) *History {
-	h := &History{Costs: map[string][]Cost{}}
+	h := &History{Costs: map[string][]Cost{}, Tokens: map[string][]int64{}}
 	data, err := os.ReadFile(path) //nolint:gosec // G304: SeniorKit's own file in the user's config dir
 	if err == nil {
 		_ = json.Unmarshal(data, h)
 	}
 	if h.Costs == nil {
 		h.Costs = map[string][]Cost{}
+	}
+	if h.Tokens == nil {
+		h.Tokens = map[string][]int64{}
 	}
 	return h
 }
@@ -158,13 +166,7 @@ func (h *History) Estimate(t Tier, size string) Cost {
 		size = "M"
 	}
 	if past := h.Costs[historyKey(t, size)]; len(past) > 0 {
-		var c Cost
-		for _, p := range past {
-			c.FiveHour += p.FiveHour
-			c.SevenDay += p.SevenDay
-		}
-		n := float64(len(past))
-		return Cost{FiveHour: 1.2 * c.FiveHour / n, SevenDay: 1.2 * c.SevenDay / n, Measured: true}
+		return meanCost(past)
 	}
 	scale := windowScale[t]
 	if scale == 0 {
@@ -173,6 +175,78 @@ func (h *History) Estimate(t Tier, size string) Cost {
 	five := proCost[size] / scale
 	// A week holds several five-hour windows; guess eight until measured.
 	return Cost{FiveHour: five, SevenDay: five / 8}
+}
+
+// EstimateModel is the expected cost of a task on one model tier: what such
+// tasks took on that tier, else the tier-less measurements (taken on the
+// standard tier) or the plan guess, scaled by how fast the tier uses the
+// windows.
+func (h *History) EstimateModel(agent string, t Tier, size string, m ModelTier) Cost {
+	if m == "" {
+		return h.Estimate(t, size)
+	}
+	if size == "" {
+		size = "M"
+	}
+	if past := h.Costs[historyKey(t, size)+"/"+string(m)]; len(past) > 0 {
+		return meanCost(past)
+	}
+	c := h.Estimate(t, size)
+	w := weight(agent, m)
+	return Cost{FiveHour: c.FiveHour * w, SevenDay: c.SevenDay * w, Measured: c.Measured}
+}
+
+// RecordModel adds a measured cost for one model tier.
+func (h *History) RecordModel(t Tier, size string, m ModelTier, c Cost) {
+	if m == "" {
+		h.Record(t, size, c)
+		return
+	}
+	if size == "" {
+		size = "M"
+	}
+	h.Record(t, size+"/"+string(m), c)
+}
+
+func meanCost(past []Cost) Cost {
+	var c Cost
+	for _, p := range past {
+		c.FiveHour += p.FiveHour
+		c.SevenDay += p.SevenDay
+	}
+	n := float64(len(past))
+	return Cost{FiveHour: 1.2 * c.FiveHour / n, SevenDay: 1.2 * c.SevenDay / n, Measured: true}
+}
+
+// EstimateTokens is the tokens a task is expected to take: the mean of the
+// last measured tasks of its agent, tier, and size, else a first guess.
+func (h *History) EstimateTokens(agent string, m ModelTier, size string) (int64, bool) {
+	if size == "" {
+		size = "M"
+	}
+	if past := h.Tokens[agent+"/"+string(m)+"/"+size]; len(past) > 0 {
+		var sum int64
+		for _, p := range past {
+			sum += p
+		}
+		return sum / int64(len(past)), true
+	}
+	return tokenGuess[size], false
+}
+
+// RecordTokens adds what a finished task took.
+func (h *History) RecordTokens(agent string, m ModelTier, size string, tokens int64) {
+	if tokens <= 0 {
+		return
+	}
+	if size == "" {
+		size = "M"
+	}
+	k := agent + "/" + string(m) + "/" + size
+	h.Tokens[k] = append(h.Tokens[k], tokens)
+	if n := len(h.Tokens[k]); n > historySize {
+		h.Tokens[k] = h.Tokens[k][n-historySize:]
+	}
 }
 
 // Reserve is the share of each window kept free, so the user's own Claude

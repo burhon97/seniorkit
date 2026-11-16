@@ -18,7 +18,8 @@ func TestParseCodexEvent(t *testing.T) {
 		{`{"type":"thread.started","thread_id":"0199a"}`, Event{SessionID: "0199a"}, true},
 		{`{"type":"item.completed","item":{"id":"i","type":"agent_message","text":"Done."}}`, Event{Text: "Done."}, true},
 		{`{"type":"item.completed","item":{"id":"i","type":"reasoning","text":"hmm"}}`, Event{}, false},
-		{`{"type":"turn.completed","usage":{"input_tokens":1000,"cached_input_tokens":400,"output_tokens":50}}`, Event{Done: true, Tokens: 650}, true},
+		{`{"type":"turn.completed","usage":{"input_tokens":1000,"cached_input_tokens":400,"output_tokens":50,"reasoning_output_tokens":30}}`,
+			Event{Done: true, Tokens: 650, Detail: TokenUse{Input: 1000, CachedInput: 400, Output: 50, Reasoning: 30}}, true},
 		{`{"type":"turn.failed","error":{"message":"You've hit your usage limit. Upgrade to Pro or try again at 3:05 PM."}}`, Event{Done: true, IsError: true, LimitHit: true, Text: "You've hit your usage limit. Upgrade to Pro or try again at 3:05 PM."}, true},
 		{`{"type":"error","message":"stream disconnected"}`, Event{Done: true, IsError: true, Text: "stream disconnected"}, true},
 		{`{"type":"turn.started"}`, Event{}, false},
@@ -107,7 +108,7 @@ func TestCodexArgs(t *testing.T) {
 	if i := slices.Index(resume, "resume"); i < 0 || resume[i+1] != "0199a" || resume[len(resume)-1] != "Continue." || slices.Index(resume, "--sandbox") > i {
 		t.Errorf("resume args %v", resume)
 	}
-	if p := buildPrompt(Codex{}, Task{ID: "T-2"}, "", 3101); !strings.HasPrefix(p, "$seniorkit-build T-2") || strings.Contains(p, "Bash tool's background option") {
+	if p := buildPrompt(Codex{}, Task{ID: "T-2"}, "", 3101, promptModel{}); !strings.HasPrefix(p, "$seniorkit-build T-2") || strings.Contains(p, "Bash tool's background option") {
 		t.Errorf("codex prompt:\n%s", p)
 	}
 }
