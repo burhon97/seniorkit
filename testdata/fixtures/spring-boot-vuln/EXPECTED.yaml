@@ -1,0 +1,38 @@
+# Facets detection must produce (SC1) and every issue planted in this fixture (SC3, SC18).
+# The audit benchmark requires exactly these findings: check id, file, and line (0 = file-level).
+facets:
+  auth: [jwt, spring-security]
+  build: [maven]
+  database: [mysql]
+  framework: [spring-boot]
+  language: [java]
+  orm: [jdbc]
+findings:
+  - { check: ai.missing-agents-md, file: "", line: 0 }
+  - { check: ai.missing-claude-md, file: "", line: 0 }
+  - { check: ai.no-hooks, file: "", line: 0 }
+  - { check: java.actuator-exposed, file: "src/main/resources/application.properties", line: 4 }
+  - { check: java.command-injection, file: "src/main/java/com/example/shop/ShopController.java", line: 39 }
+  - { check: java.cors-any-origin, file: "src/main/java/com/example/shop/ShopController.java", line: 24 }
+  - { check: java.datasource-password, file: "src/main/resources/application.properties", line: 3 }
+  - { check: java.empty-catch, file: "src/main/java/com/example/shop/ShopController.java", line: 91 }
+  - { check: java.error-details-exposed, file: "src/main/resources/application.properties", line: 5 }
+  - { check: java.insecure-random, file: "src/main/java/com/example/shop/ShopController.java", line: 76 }
+  - { check: java.jwt-weak, file: "src/main/java/com/example/shop/ShopController.java", line: 81 }
+  - { check: java.no-build-wrapper, file: "", line: 0 }
+  - { check: java.no-linter, file: "", line: 0 }
+  - { check: java.open-redirect, file: "src/main/java/com/example/shop/ShopController.java", line: 62 }
+  - { check: java.path-traversal-upload, file: "src/main/java/com/example/shop/ShopController.java", line: 56 }
+  - { check: java.print-stack-trace, file: "src/main/java/com/example/shop/ShopController.java", line: 99 }
+  - { check: java.spring-csrf-disabled, file: "src/main/java/com/example/shop/SecurityConfig.java", line: 14 }
+  - { check: java.spring-permit-all, file: "src/main/java/com/example/shop/SecurityConfig.java", line: 15 }
+  - { check: java.sql-injection, file: "src/main/java/com/example/shop/ShopController.java", line: 34 }
+  - { check: java.tls-trust-all, file: "src/main/java/com/example/shop/PartnerClient.java", line: 9 }
+  - { check: java.unsafe-deserialization, file: "src/main/java/com/example/shop/ShopController.java", line: 45 }
+  - { check: java.vulnerable-dependency, file: "pom.xml", line: 36 }
+  - { check: java.weak-cipher, file: "src/main/java/com/example/shop/ShopController.java", line: 70 }
+  - { check: java.weak-hash, file: "src/main/java/com/example/shop/ShopController.java", line: 66 }
+  - { check: java.xxe, file: "src/main/java/com/example/shop/ShopController.java", line: 51 }
+  - { check: quality.no-ci, file: "", line: 0 }
+  - { check: quality.no-tests, file: "", line: 0 }
+  - { check: security.missing-env-example, file: "", line: 0 }

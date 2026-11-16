@@ -24,6 +24,8 @@ func TestStackLabelNamesDetectedFrameworks(t *testing.T) {
 		{"python", map[string][]string{"framework": {"react", "fastapi"}}, "Python (FastAPI)"},
 		{"go", map[string][]string{"router": {"chi"}}, "Go (chi)"},
 		{"go", nil, "Go"},
+		{"java", map[string][]string{"framework": {"spring-boot", "fastapi"}}, "Java (Spring Boot)"},
+		{"java", nil, "Java"},
 	}
 	for _, tt := range tests {
 		if got := stackLabel(packs, tt.id, tt.facets); got != tt.want {

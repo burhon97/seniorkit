@@ -1,0 +1,3 @@
+#!/bin/sh
+# Gradle wrapper stub for the fixture; a real project commits the generated script.
+exec gradle "$@"

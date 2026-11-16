@@ -149,3 +149,35 @@ func TestRenderPyHelper(t *testing.T) {
 		}
 	}
 }
+
+func TestRenderJvmHelper(t *testing.T) {
+	m, err := New([]*pack.Pack{testPack("a", []string{"build", "wrapper"},
+		pack.Rule{ID: "a.commands.build", Section: "commands", Text: "Build: `{{jvm \"verify\" \"check\"}}`"},
+	)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := m.Select([]string{"a"}, nil, TargetClaude)[0]
+	for _, tc := range []struct{ build, wrapper, want string }{
+		{"maven", "mvnw", "Build: `./mvnw verify`"},
+		{"maven", "", "Build: `mvn verify`"},
+		{"gradle", "gradlew", "Build: `./gradlew check`"},
+		{"gradle", "", "Build: `gradle check`"},
+		{"gradle,maven", "", "Build: `mvn verify`"},             // both builds: Maven unless only Gradle has a wrapper
+		{"gradle,maven", "gradlew", "Build: `./gradlew check`"}, // the committed wrapper decides
+		{"gradle,maven", "gradlew,mvnw", "Build: `./mvnw verify`"},
+		{"", "", "Build: `mvn verify`"},
+	} {
+		facets := map[string][]string{}
+		if tc.build != "" {
+			facets["build"] = strings.Split(tc.build, ",")
+		}
+		if tc.wrapper != "" {
+			facets["wrapper"] = strings.Split(tc.wrapper, ",")
+		}
+		got, err := r.Render(Data{Facets: facets})
+		if err != nil || got != tc.want {
+			t.Errorf("build %q wrapper %q: got %q, want %q (%v)", tc.build, tc.wrapper, got, tc.want, err)
+		}
+	}
+}
