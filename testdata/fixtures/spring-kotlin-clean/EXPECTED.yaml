@@ -1,0 +1,12 @@
+# Facets that detection must produce for this fixture (golden: SC1).
+facets:
+  auth: [spring-security]
+  build: [gradle]
+  database: [postgres]
+  framework: [spring-boot]
+  language: [kotlin]
+  lint: [detekt]
+  migrations: [flyway]
+  orm: [jpa]
+  test: [junit5, mockk, testcontainers]
+  wrapper: [gradlew]

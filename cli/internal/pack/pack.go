@@ -41,7 +41,11 @@ type Pack struct {
 const (
 	RoleFrontend = "frontend"
 	RoleBackend  = "backend"
+	RoleMobile   = "mobile"
 )
+
+// Roles lists every side in the order their agents are rendered.
+var Roles = []string{RoleFrontend, RoleBackend, RoleMobile}
 
 // Agent kinds a skill can be given to.
 const (

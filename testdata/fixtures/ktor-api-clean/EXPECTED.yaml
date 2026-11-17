@@ -1,0 +1,11 @@
+# Facets that detection must produce for this fixture (golden: SC1).
+facets:
+  auth: [ktor-auth]
+  build: [gradle]
+  database: [postgres]
+  framework: [ktor]
+  language: [kotlin]
+  lint: [ktlint]
+  orm: [exposed]
+  test: [kotlin-test]
+  wrapper: [gradlew]

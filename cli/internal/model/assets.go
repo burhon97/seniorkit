@@ -135,7 +135,7 @@ func NewAssets(packs []*pack.Pack) (*Assets, error) {
 			}
 			a.skills = append(a.skills, skillEntry{c, s.ID, s.Role, s.AgentKinds()})
 		}
-		for _, role := range []string{pack.RoleFrontend, pack.RoleBackend} {
+		for _, role := range pack.Roles {
 			when, ok := p.Roles[role]
 			if !ok {
 				continue
@@ -229,10 +229,10 @@ func (a *Assets) Skills(applied []string, d Data) ([]Skill, error) {
 }
 
 // Roles returns the project sides the applied packs provide for these
-// facets, frontend before backend.
+// facets, in pack.Roles order (frontend, backend, mobile).
 func (a *Assets) Roles(applied []string, facets map[string][]string) []string {
 	var out []string
-	for _, role := range []string{pack.RoleFrontend, pack.RoleBackend} {
+	for _, role := range pack.Roles {
 		for _, r := range a.roles {
 			if r.role == role && slices.Contains(applied, r.pack) && r.when.Eval(facets) {
 				out = append(out, role)
