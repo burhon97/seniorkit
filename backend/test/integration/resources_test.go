@@ -243,7 +243,8 @@ func TestPackRegistry(t *testing.T) {
 	if fmt.Sprintf("%x", sum) != p.Sha256 {
 		t.Fatal("listed checksum does not match the archive")
 	}
-	c.expect(http.StatusNotFound, "GET", "/v1/packs/rust/versions", nil)
+	// A valid id that no pack uses (a real stack name breaks once its pack ships, as rust did).
+	c.expect(http.StatusNotFound, "GET", "/v1/packs/nosuchpack/versions", nil)
 	c.expect(http.StatusNotFound, "GET", "/v1/packs/"+p.ID+"/versions/9.9.9/download", nil)
 	for _, bad := range []string{"/v1/packs/..%2F..%2Fetc/versions", "/v1/packs/Go/versions", "/v1/packs/go/versions/1.0/download", "/v1/packs/go/versions/..%2F1.0.0/download"} {
 		if r := c.do("GET", bad, nil); r.StatusCode != http.StatusBadRequest && r.StatusCode != http.StatusNotFound {
