@@ -1,0 +1,952 @@
+# Rust pack: crates and workspaces built with Cargo (web services, CLIs, libraries, desktop, embedded).
+schema: 1
+id: rust
+version: 0.1.0
+name: Rust (Cargo)
+detect:
+  # A Cargo manifest at the package root. Dependencies are matched as TOML text in every
+  # Cargo.toml (workspace members included), never resolved: Cargo.lock lists transitive
+  # crates, so it is used only for the lockfile facet and the vulnerable-version check.
+  applies:
+    - file_exists: Cargo.toml
+  facets:
+    - facet: language
+      value: rust
+      any:
+        - file_exists: Cargo.toml
+        - glob: "**/*.rs"
+    - facet: layout
+      value: workspace
+      any:
+        - content_regex: { files: "Cargo.toml", pattern: '(?m)^\[workspace\]' }
+    - facet: crate
+      value: bin
+      any:
+        - glob: "src/main.rs"
+        - glob: "src/bin/*.rs"
+        - glob: "**/src/main.rs"
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^\[\[bin\]\]' }
+    - facet: crate
+      value: lib
+      any:
+        - glob: "src/lib.rs"
+        - glob: "**/src/lib.rs"
+    - facet: edition
+      value: e2024
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*edition[ \t]*=[ \t]*"2024"' }
+    - facet: edition
+      value: e2021
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*edition[ \t]*=[ \t]*"2021"' }
+    - facet: edition
+      value: e2018
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*edition[ \t]*=[ \t]*"(?:2015|2018)"' }
+    - facet: runtime
+      value: tokio
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*tokio[ \t]*(?:=|\.workspace)|^\[(?:workspace\.)?dependencies\.tokio\]' }
+    - facet: runtime
+      value: async-std
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*async-std[ \t]*(?:=|\.workspace)' }
+    - facet: runtime
+      value: smol
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*smol[ \t]*(?:=|\.workspace)' }
+    - facet: framework
+      value: axum
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*axum[ \t]*(?:=|\.workspace)|^\[(?:workspace\.)?dependencies\.axum\]' }
+    - facet: framework
+      value: actix-web
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*actix-web[ \t]*(?:=|\.workspace)|^\[(?:workspace\.)?dependencies\.actix-web\]' }
+    - facet: framework
+      value: rocket
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*rocket[ \t]*(?:=|\.workspace)|^\[(?:workspace\.)?dependencies\.rocket\]' }
+    - facet: framework
+      value: warp
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*warp[ \t]*(?:=|\.workspace)' }
+    - facet: framework
+      value: poem
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*poem[ \t]*(?:=|\.workspace)' }
+    - facet: framework
+      value: loco
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*loco-rs[ \t]*(?:=|\.workspace)' }
+    - facet: framework
+      value: tonic
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*tonic[ \t]*(?:=|\.workspace)' }
+    - facet: framework
+      value: tauri
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*tauri[ \t]*(?:=|\.workspace)' }
+    - facet: framework
+      value: leptos
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*leptos[ \t]*(?:=|\.workspace)' }
+    - facet: framework
+      value: dioxus
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*dioxus[ \t]*(?:=|\.workspace)' }
+    - facet: framework
+      value: yew
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*yew[ \t]*(?:=|\.workspace)' }
+    - facet: framework
+      value: bevy
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*bevy[ \t]*(?:=|\.workspace)' }
+    # What kind of program it is; checks and rules about HTTP servers use app == "web".
+    - facet: app
+      value: web
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*(?:axum|actix-web|rocket|warp|poem|salvo|loco-rs|tide)[ \t]*(?:=|\.workspace)|^\[(?:workspace\.)?dependencies\.(?:axum|actix-web|rocket)\]' }
+    - facet: app
+      value: grpc
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*tonic[ \t]*(?:=|\.workspace)' }
+    - facet: app
+      value: cli
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*(?:clap|argh|lexopt|pico-args)[ \t]*(?:=|\.workspace)' }
+    - facet: app
+      value: desktop
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*(?:tauri|eframe|egui|iced|slint|gtk4|gtk|druid|floem)[ \t]*(?:=|\.workspace)' }
+    - facet: app
+      value: game
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*(?:bevy|macroquad|ggez|fyrox)[ \t]*(?:=|\.workspace)' }
+    - facet: target
+      value: wasm
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*wasm-bindgen[ \t]*(?:=|\.workspace)' }
+    - facet: target
+      value: no-std
+      any:
+        - content_regex: { files: "**/*.rs", pattern: '(?m)^#!\[(?:cfg_attr\([^\]]*)?no_std' }
+    - facet: target
+      value: embedded
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*(?:cortex-m|cortex-m-rt|embassy-executor|esp-hal|riscv-rt|rp2040-hal|stm32[\w-]*hal)[ \t]*(?:=|\.workspace)' }
+    - facet: db_access
+      value: sqlx
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*sqlx[ \t]*(?:=|\.workspace)|^\[(?:workspace\.)?dependencies\.sqlx\]' }
+    - facet: db_access
+      value: diesel
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*diesel[ \t]*(?:=|\.workspace)|^\[(?:workspace\.)?dependencies\.diesel\]' }
+    - facet: db_access
+      value: sea-orm
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*sea-orm[ \t]*(?:=|\.workspace)' }
+    - facet: db_access
+      value: tokio-postgres
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*(?:tokio-postgres|postgres|deadpool-postgres)[ \t]*(?:=|\.workspace)' }
+    - facet: db_access
+      value: rusqlite
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*rusqlite[ \t]*(?:=|\.workspace)' }
+    - facet: database
+      value: postgres
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*(?:tokio-postgres|postgres|deadpool-postgres)[ \t]*(?:=|\.workspace)|^[ \t]*(?:sqlx|diesel|sea-orm)[ \t]*=[ \t]*\{[^}]*"(?:sqlx-)?postgres(?:ql)?"' }
+    - facet: database
+      value: mysql
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*(?:mysql_async|mysql)[ \t]*(?:=|\.workspace)|^[ \t]*(?:sqlx|diesel|sea-orm)[ \t]*=[ \t]*\{[^}]*"(?:sqlx-)?mysql"' }
+    - facet: database
+      value: sqlite
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*(?:rusqlite|libsql)[ \t]*(?:=|\.workspace)|^[ \t]*(?:sqlx|diesel|sea-orm)[ \t]*=[ \t]*\{[^}]*"(?:sqlx-)?sqlite"' }
+    - facet: database
+      value: mongodb
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*mongodb[ \t]*(?:=|\.workspace)' }
+    - facet: migrations
+      value: sqlx
+      any:
+        - content_regex: { files: "**/*.rs", pattern: '\bsqlx::migrate!\(' }
+    - facet: migrations
+      value: diesel
+      any:
+        - glob: "**/diesel.toml"
+    - facet: migrations
+      value: sea-orm
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*sea-orm-migration[ \t]*(?:=|\.workspace)' }
+    - facet: migrations
+      value: refinery
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*refinery[ \t]*(?:=|\.workspace)' }
+    - facet: auth
+      value: jwt
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*(?:jsonwebtoken|jwt-simple|josekit)[ \t]*(?:=|\.workspace)' }
+    - facet: auth
+      value: oauth
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*(?:oauth2|openidconnect)[ \t]*(?:=|\.workspace)' }
+    - facet: password_hash
+      value: argon2
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*(?:argon2|password-auth)[ \t]*(?:=|\.workspace)' }
+    - facet: password_hash
+      value: bcrypt
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*bcrypt[ \t]*(?:=|\.workspace)' }
+    - facet: validation
+      value: validator
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*validator[ \t]*(?:=|\.workspace)' }
+    - facet: validation
+      value: garde
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*garde[ \t]*(?:=|\.workspace)' }
+    - facet: errors
+      value: thiserror
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*thiserror[ \t]*(?:=|\.workspace)' }
+    - facet: errors
+      value: anyhow
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*anyhow[ \t]*(?:=|\.workspace)' }
+    - facet: errors
+      value: eyre
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*(?:eyre|color-eyre)[ \t]*(?:=|\.workspace)' }
+    - facet: errors
+      value: snafu
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*snafu[ \t]*(?:=|\.workspace)' }
+    - facet: logging
+      value: tracing
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*tracing[ \t]*(?:=|\.workspace)' }
+    - facet: logging
+      value: log
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*(?:log|env_logger)[ \t]*(?:=|\.workspace)' }
+    - facet: http_client
+      value: reqwest
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*reqwest[ \t]*(?:=|\.workspace)' }
+    - facet: templates
+      value: askama
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*(?:askama|rinja)[ \t]*(?:=|\.workspace)' }
+    - facet: templates
+      value: tera
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*tera[ \t]*(?:=|\.workspace)' }
+    - facet: templates
+      value: maud
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*maud[ \t]*(?:=|\.workspace)' }
+    - facet: templates
+      value: minijinja
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*minijinja[ \t]*(?:=|\.workspace)' }
+    - facet: archive
+      value: zip
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*(?:zip|async_zip)[ \t]*(?:=|\.workspace)' }
+    - facet: archive
+      value: tar
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*(?:tar|tokio-tar|async-tar)[ \t]*(?:=|\.workspace)' }
+    - facet: test
+      value: nextest
+      any:
+        - file_exists: .config/nextest.toml
+    - facet: test
+      value: proptest
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*(?:proptest|quickcheck)[ \t]*(?:=|\.workspace)' }
+    - facet: test
+      value: rstest
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*rstest[ \t]*(?:=|\.workspace)' }
+    - facet: test
+      value: insta
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*insta[ \t]*(?:=|\.workspace)' }
+    - facet: test
+      value: testcontainers
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*testcontainers(?:-modules)?[ \t]*(?:=|\.workspace)' }
+    - facet: mock
+      value: mockall
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*mockall[ \t]*(?:=|\.workspace)' }
+    - facet: mock
+      value: wiremock
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*(?:wiremock|httpmock|mockito)[ \t]*(?:=|\.workspace)' }
+    - facet: bench
+      value: criterion
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*(?:criterion|divan)[ \t]*(?:=|\.workspace)' }
+    - facet: lint
+      value: clippy-config
+      any:
+        - file_exists: clippy.toml
+        - file_exists: .clippy.toml
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^\[(?:workspace\.)?lints\.clippy\]' }
+        - content_regex: { files: "**/*.rs", pattern: '(?m)^#!\[(?:deny|warn|forbid)\(clippy::' }
+    - facet: audit
+      value: cargo-deny
+      any:
+        - file_exists: deny.toml
+    - facet: audit
+      value: cargo-audit
+      any:
+        - file_exists: .cargo/audit.toml
+        - content_regex: { files: ".github/workflows/*.yml", pattern: 'cargo[- ]audit|rustsec/audit-check' }
+    - facet: format
+      value: rustfmt
+      any:
+        - file_exists: rustfmt.toml
+        - file_exists: .rustfmt.toml
+    - facet: toolchain
+      value: pinned
+      any:
+        - file_exists: rust-toolchain.toml
+        - file_exists: rust-toolchain
+    - facet: compiler
+      value: forbid-unsafe
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*unsafe_code[ \t]*=[ \t]*(?:"(?:forbid|deny)"|\{[^}]*"(?:forbid|deny)")' }
+        - content_regex: { files: "**/*.rs", pattern: '(?m)^#!\[(?:forbid|deny)\(unsafe_code\)\]' }
+    - facet: compiler
+      value: msrv
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*rust-version[ \t]*(?:=|\.workspace)' }
+    - facet: packages
+      value: lockfile
+      any:
+        - file_exists: Cargo.lock
+    - facet: deploy
+      value: docker
+      any:
+        - file_exists: Dockerfile
+    - facet: deploy
+      value: shuttle
+      any:
+        - file_exists: Shuttle.toml
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^[ \t]*shuttle-runtime[ \t]*(?:=|\.workspace)' }
+    - facet: deploy
+      value: fly
+      any:
+        - file_exists: fly.toml
+# Commands the pre-commit hook runs before Claude commits (see verify in the schema).
+# Clippy type-checks every target and fails on errors and deny-by-default lints; warnings
+# are reported without failing, so an existing codebase is not blocked on day one.
+verify:
+  - name: clippy
+    run: "cargo clippy --workspace --all-targets"
+  - name: test
+    run: "cargo test --workspace"
+    when: 'test != "nextest" && target != "embedded"'
+  - name: test
+    run: "cargo nextest run --workspace --no-tests=pass"
+    when: 'test == "nextest" && target != "embedded"'
+  # nextest does not run doc tests.
+  - name: doctest
+    run: "cargo test --workspace --doc"
+    when: 'test == "nextest" && crate == "lib" && target != "embedded"'
+# No dep_audit: cargo-audit and cargo-deny fetch the RustSec advisory database over the
+# network. rust.vulnerable-dependency catches the best-known versions in Cargo.lock offline.
+roles:
+  backend: ""
+skills:
+  - id: rust-api-endpoint
+    template: templates/skills/rust-api-endpoint.md
+    when: 'app == "web"'
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: rust-database
+    template: templates/skills/rust-database.md
+    when: "db_access"
+    role: backend
+  - id: rust-ownership-unsafe
+    template: templates/skills/rust-ownership-unsafe.md
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: rust-async-concurrency
+    template: templates/skills/rust-async-concurrency.md
+    role: backend
+  - id: rust-errors-observability
+    template: templates/skills/rust-errors-observability.md
+    role: backend
+  - id: rust-testing
+    template: templates/skills/rust-testing.md
+    role: backend
+    agents: [dev, reviewer, test]
+  - id: rust-security
+    template: templates/skills/rust-security.md
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: rust-qa
+    template: templates/skills/rust-qa.md
+    role: backend
+    agents: [qa]
+# Audit checks (see checks in the schema). Patterns are RE2 over the whole file, so anchors need (?m).
+# Source checks skip docs, examples, benches, fuzz targets, build scripts, build output, vendored
+# crates, and #[cfg(test)] items (the core drops matches inside them unless tests: true).
+# Checks whose match starts at an attribute (#[...]) leave ignore_comments off: the comment
+# filter treats a line starting with # as a comment.
+checks:
+  - id: rust.sql-injection
+    category: security
+    severity: high
+    confidence: 0.8
+    title: SQL built with format! and passed to a query
+    fix: "Bind values: `sqlx::query(\"... WHERE id = $1\").bind(id)`, Diesel's query builder or `sql_query(...).bind`, rusqlite `params![]`, or tokio-postgres `&[&id]`; pick identifiers (tables, sort columns) from an allowlist."
+    regex:
+      files: ["**/*.rs"]
+      exclude: &source-exclude ["docs/**", "examples/**", "**/examples/**", "benches/**", "**/benches/**", "fuzz/**", "**/fuzz/**", "target/**", "**/target/**", "vendor/**", "**/vendor/**", "third_party/**", "build.rs", "**/build.rs"]
+      ignore_comments: true
+      pattern: '\b(?:query|query_as|query_scalar|query_with|query_as_with|sql_query)(?:::<[^>()]*>)?\(\s*&?format!\(\s*"[^"\n]*\b(?i:select|insert|update|delete|where|from|values|join|union)\b|\.(?:execute|query|query_one|query_opt|query_raw|query_row|query_map|prepare|prepare_cached|execute_batch|batch_execute|simple_query|execute_unprepared)\(\s*&?format!\(\s*"[^"\n]*\b(?i:select|insert|update|delete|where|from|values|join|union)\b|\blet\s+(?:mut\s+)?\w*(?i:sql|query|stmt|statement)\w*\s*(?::\s*String\s*)?=\s*format!\(\s*"[^"\n]*\b(?i:select|insert|update|delete)\b[^"\n]*\{'
+  - id: rust.command-injection
+    category: security
+    severity: high
+    confidence: 0.6
+    title: Command run through a shell (sh -c, cmd /C, or PowerShell)
+    fix: "Run the program itself: `Command::new(\"git\").arg(\"log\").arg(&value)`; never `sh -c` or `cmd /C` with input, and check arguments against an allowlist (a leading `-` is an option)."
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\bCommand::new\(\s*"(?:/bin/|/usr/bin/)?(?:sh|bash|zsh|dash|cmd|cmd\.exe|powershell|powershell\.exe|pwsh)"\s*\)'
+  - id: rust.tls-no-verify
+    category: security
+    severity: high
+    confidence: 0.9
+    title: TLS certificate or hostname verification is disabled
+    fix: "Remove `danger_accept_invalid_certs(true)` and custom verifiers that accept everything; for a private CA, add it with `add_root_certificate` (reqwest) or a `RootCertStore` (rustls)."
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\.danger_accept_invalid_(?:certs|hostnames)\(\s*true\s*\)|\bSslVerifyMode::NONE\b|\.set_verify_hostname\(\s*false\s*\)|\.dangerous\(\)\s*\.(?:set_certificate_verifier|with_custom_certificate_verifier)\(|\bstruct\s+(?:NoCertificateVerification|NoVerifier|AcceptAllVerifier|InsecureVerifier)\b'
+  - id: rust.weak-hash
+    category: security
+    severity: medium
+    confidence: 0.5
+    title: MD5 or SHA-1 used as a hash
+    fix: "Use SHA-256 or BLAKE3 for integrity, HMAC-SHA256 (`hmac` crate) for signatures, and Argon2id for passwords; keep SHA-1 only where a protocol requires it (Git, WebSocket) and say so in a comment."
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\bmd5::compute\(|\b(?:Md5|Sha1|Md4)::(?:new|digest|new_with_prefix)\(|\bMessageDigest::(?:md5|sha1)\(\)|\bsha1_smol::Sha1::(?:new|from)\('
+  - id: rust.password-fast-hash
+    category: security
+    severity: high
+    confidence: 0.7
+    title: Password hashed with a fast hash (SHA-2, MD5) instead of a password KDF
+    fix: "Hash passwords with Argon2id (`argon2` or `password-auth` crate) with a random salt per password, and verify with its constant-time `verify_password`."
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '(?i)\b(?:Sha256|Sha512|Sha384|Sha1|Md5|Blake3|blake3)::(?:digest|new_with_prefix|hash)\(\s*&?[\w.]*password|\bmd5::compute\(\s*&?[\w.]*password|\bblake3::hash\(\s*&?[\w.]*password'
+  - id: rust.weak-cipher
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Data encrypted with a broken cipher or ECB mode
+    fix: "Use an AEAD: `aes-gcm` or `chacha20poly1305` with a fresh random nonce per message (or `XChaCha20Poly1305`); never DES, 3DES, RC4, or ECB."
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\bCipher::(?:des_\w+|rc4|aes_\d+_ecb|bf_ecb)\(\)|\becb::(?:Encryptor|Decryptor)\b|\b(?:TdesEde3|TdesEde2|Des|Rc4)::new(?:_from_slice)?\b|\buse\s+(?:des|rc4)::'
+  - id: rust.insecure-random
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Token or secret generated with a non-cryptographic or seeded RNG
+    fix: "Use `rand::rngs::OsRng` or `rand::rng()` (`thread_rng()` before rand 0.9), `getrandom`, or `ring::rand::SystemRandom` for tokens, keys, salts, and codes; never `SmallRng`, `fastrand`, or a fixed seed."
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '(?i)\blet\s+(?:mut\s+)?\w*(?:token|secret|password|nonce|otp|salt|api_?key|session|reset_code)\w*\s*(?::[^=;]+)?=[^;]*(?:\bSmallRng\b|\bseed_from_u64\(|\bfastrand::|\bXorShiftRng\b|\boorandom::|\bWyRand\b)'
+  - id: rust.jwt-validation-off
+    category: security
+    severity: high
+    confidence: 0.8
+    title: JWT signature, expiry, or audience validation turned off
+    fix: "Keep `jsonwebtoken::Validation` checks on: set `set_audience`, `set_issuer`, and `required_spec_claims`, keep `validate_exp`, and never call `insecure_disable_signature_validation`."
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\.insecure_disable_signature_validation\(\)|\bdangerous_insecure_decode(?:_with_validation)?\b|\bvalidate_exp\s*=\s*false\b|\bvalidate_aud\s*=\s*false\b|\brequired_spec_claims\s*=\s*HashSet::new\(\)'
+  - id: rust.jwt-literal-key
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Signing key written as a literal
+    fix: "Load a long random key from the environment or a secret store at startup (`std::env::var(\"JWT_SECRET\")`), keep it in a `SecretString`, and rotate the committed one."
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\b(?:EncodingKey|DecodingKey)::from_secret\(\s*(?:b"|"[^"\n]*"\s*\.as_bytes\(\))|\bHmac::<[^>]+>::new_from_slice\(\s*(?:b"|"[^"\n]*"\s*\.as_bytes\(\))|\bKey::from\(\s*b"'
+  - id: rust.path-traversal-upload
+    category: security
+    severity: high
+    confidence: 0.7
+    title: Uploaded file name from the client used without sanitizing
+    fix: "Store uploads under a generated name (`Uuid::new_v4()` plus a checked extension) inside the upload directory; never join `field.file_name()` into a path."
+    when: 'app == "web"'
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\b(?:field|part|upload|file_field)\.file_name\(\)|\.content_disposition\(\)[^;\n]*\.get_filename\(\)'
+      unless: 'sanitize_filename|Uuid::new_v4\(\)|enclosed_name\(\)'
+  - id: rust.zip-slip
+    category: security
+    severity: high
+    confidence: 0.7
+    title: Archive entry name joined into a path (zip slip)
+    fix: "Use `ZipFile::enclosed_name()` (zip) or `Entry::unpack_in(dir)` (tar), which reject `..` and absolute paths; never join `entry.name()` or `entry.path()` onto the output directory."
+    when: "archive"
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\.join\(\s*&?\w+\.(?:name|mangled_name|path\(\)\?|path\(\)\.unwrap)\(?\)?\s*\)|\.join\(\s*&?\w+\.name\(\)\s*\)'
+  - id: rust.open-redirect
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: Redirect target taken from request data
+    fix: "Redirect only to a relative path you checked (starts with one `/` and not `//`), or map an input key to a URL from an allowlist."
+    when: 'app == "web"'
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\bRedirect::(?:to|temporary|permanent|see_other|found)\(\s*&?(?:\w+\.)*(?:next|return_to|return_url|redirect|redirect_to|redirect_uri|redirect_url|continue_url|callback)\b(?:\.as_str\(\)|\.as_ref\(\)|\.clone\(\))?\s*\)|\(\s*(?:header::)?LOCATION\s*,\s*(?:\w+\.)*(?:next|return_to|return_url|redirect|redirect_to|redirect_uri|redirect_url)\b'
+      unless: 'fn\s+\w*(?:safe|local|valid|allowed)\w*redirect|is_safe_redirect|is_local_url'
+  - id: rust.cors-any-origin
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: CORS allows any origin
+    fix: "List the allowed origins from configuration: `CorsLayer::new().allow_origin([origin.parse()?])` (tower-http) or `Cors::default().allowed_origin(...)` (actix-cors); never any origin with credentials."
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\bCorsLayer::(?:very_)?permissive\(\)|\.allow_origin\(\s*(?:\w+::)*Any\s*\)|\bAllowOrigin::any\(\)|\bCors::permissive\(\)|\.allow_any_origin\(\)|\.send_wildcard\(\)|\bAllowedOrigins::all\(\)|\.allow_origin\(\s*"\*"\s*\)'
+  - id: rust.cookie-insecure
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: Cookie set without Secure or HttpOnly
+    fix: "Build cookies with `.secure(true)`, `.http_only(true)`, and `.same_site(SameSite::Lax)` (or `Strict`); keep session cookies out of reach of JavaScript."
+    when: 'app == "web"'
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\.secure\(\s*false\s*\)|\.http_only\(\s*false\s*\)|\.cookie_secure\(\s*false\s*\)|\.with_secure\(\s*false\s*\)|\.cookie_http_only\(\s*false\s*\)|\.with_http_only\(\s*false\s*\)'
+  - id: rust.raw-html
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: HTML written without escaping (|safe, PreEscaped, inner_html)
+    fix: "Let the template engine escape values; if HTML is required, clean it with `ammonia::clean` first and mark only that result as safe."
+    regex:
+      files: ["**/*.rs", "templates/**/*.html", "**/templates/**/*.html", "templates/**/*.jinja", "**/templates/**/*.j2"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\{\{[^}\n]*\|\s*safe\b[^}\n]*\}\}|\bPreEscaped\(\s*(?:&?[a-z_][\w.]*|format!)|\binner_html\s*=\s*[^"\s]|\bdangerous_inner_html\s*:\s*[^"\s]|\bfrom_html_unchecked\(|\bset_inner_html\(\s*&?[a-z_]'
+  - id: rust.error-details-exposed
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: Internal error text returned to the client
+    fix: "Log the error with `tracing::error!(error = ?err)` and return a generic message (`StatusCode::INTERNAL_SERVER_ERROR` with a fixed body); map known errors to 4xx in one `IntoResponse`/`ResponseError` impl."
+    when: 'app == "web"'
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\bStatusCode::INTERNAL_SERVER_ERROR\s*,\s*(?:\w+\.to_string\(\)|format!\(\s*"[^"\n]*\{[^}\n]*\}[^"\n]*"|Json\(\s*\w+\.to_string\(\))|\bHttpResponse::InternalServerError\(\)\s*\.body\(\s*(?:\w+\.to_string\(\)|format!\()|\bErrorInternalServerError\(\s*\w+\s*\)'
+  - id: rust.body-limit-disabled
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: Request body size limit disabled or unbounded
+    fix: "Keep a body limit sized to the largest valid request: `DefaultBodyLimit::max(2 * 1024 * 1024)` (axum) or `web::PayloadConfig::new(limit)` and `JsonConfig::default().limit(limit)` (actix)."
+    when: 'app == "web"'
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\bDefaultBodyLimit::disable\(\)|\bDefaultBodyLimit::max\(\s*usize::MAX\s*\)|\b(?:PayloadConfig::new|RequestBodyLimitLayer::new)\(\s*usize::MAX\s*\)|\.limit\(\s*usize::MAX\s*\)'
+  - id: rust.secret-logged
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Password or token can reach logs (derived Debug or a log macro)
+    fix: "Wrap secrets in `secrecy::SecretString` (its Debug prints `[REDACTED]`) or write a manual `Debug` that skips them, and never pass passwords or tokens to `tracing`/`log` macros."
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      pattern: '#\[derive\([^)\]]*\bDebug\b[^)\]]*\)\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?struct\s+\w+\s*\{[^}]*\b(?:password|passwd|secret|api_key|access_token|refresh_token|private_key|client_secret)\s*:\s*(?:String|Vec<u8>|&(?:''\w+\s+)?str)\b|\b(?:trace|debug|info|warn|error)!\([^;]*[{,]\s*[%?]?&?(?:\w+\.)*(?:password|passwd|secret|api_key|access_token|refresh_token|client_secret)\b'
+  - id: rust.vulnerable-dependency
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Cargo.lock pins a crate version with a known serious vulnerability
+    fix: "Run `cargo update -p <crate>` (or raise the requirement in Cargo.toml) to a fixed version; check the RustSec advisory, and run `cargo audit` or `cargo deny check advisories` in CI."
+    regex:
+      files: ["Cargo.lock", "**/Cargo.lock"]
+      exclude: ["target/**", "**/target/**", "vendor/**"]
+      pattern: 'name = "(?:openssl" *\r?\nversion = "0\.(?:[0-9]\.|10\.(?:[0-9]|[1-6][0-9])")|hyper" *\r?\nversion = "0\.(?:[0-9]\.|1[0-3]\.|14\.[0-9]")|h2" *\r?\nversion = "0\.(?:[0-2]\.|3\.(?:[0-9]|1[0-9]|2[0-3])")|chrono" *\r?\nversion = "0\.(?:[0-3]\.|4\.(?:[0-9]|1[0-9])")|regex" *\r?\nversion = "(?:0\.|1\.(?:[0-4]\.|5\.[0-4]"))|smallvec" *\r?\nversion = "(?:0\.|1\.(?:[0-5]\.|6\.0"))|sqlx" *\r?\nversion = "0\.(?:[0-7]\.|8\.0")|idna" *\r?\nversion = "0\.|ring" *\r?\nversion = "0\.(?:[0-9]\.|1[0-6]\.|17\.(?:[0-9]|1[01])")|crossbeam-channel" *\r?\nversion = "0\.5\.1[2-4]"|protobuf" *\r?\nversion = "(?:[0-2]\.|3\.[0-6]\.|3\.7\.[01]")|tungstenite" *\r?\nversion = "0\.(?:[0-9]\.|1[0-9]\.|20\.0")|shlex" *\r?\nversion = "(?:0\.|1\.[0-2]\.))'
+  - id: rust.unsafe-without-safety-comment
+    category: quality
+    severity: medium
+    confidence: 0.6
+    title: unsafe code in a file with no SAFETY comment
+    fix: "Write a `// SAFETY:` comment above every `unsafe` block and `unsafe impl` stating the invariant that makes it sound, keep the block minimal, and enable `clippy::undocumented_unsafe_blocks`."
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\bunsafe\s*\{|\bunsafe\s+impl\b'
+      unless: 'SAFETY:|# Safety'
+  - id: rust.static-mut
+    category: quality
+    severity: medium
+    confidence: 0.9
+    title: static mut global state
+    fix: "Use an atomic, `OnceLock`/`LazyLock`, or a `Mutex` inside a `static`; references to `static mut` are a data race waiting to happen and are denied in edition 2024."
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '(?m)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?static\s+mut\s+\w+'
+  - id: rust.blocking-in-async
+    category: quality
+    severity: medium
+    confidence: 0.6
+    title: Blocking call (thread::sleep, reqwest::blocking) inside an async fn
+    fix: "Use `tokio::time::sleep(d).await` and the async `reqwest::Client`; move unavoidable blocking or CPU-heavy work into `tokio::task::spawn_blocking`."
+    when: 'runtime == "tokio"'
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      # Reported at the async fn that contains the call; sync code in an async app is fine.
+      pattern: '\basync\s+fn\s+\w+[^{;]*\{(?:[^{}]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*?\b(?:thread::sleep\(|reqwest::blocking::)'
+  - id: rust.http-client-per-call
+    category: quality
+    severity: medium
+    confidence: 0.8
+    title: HTTP client built for a single request
+    fix: "Build one `reqwest::Client` with timeouts at startup and share it (it is an `Arc` inside, cheap to clone); `reqwest::get` and `Client::new().get(...)` throw away the connection pool every call."
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\breqwest::get\(|\bClient::new\(\)\s*\.(?:get|post|put|patch|delete|head|request)\('
+  - id: rust.todo-left
+    category: quality
+    severity: low
+    confidence: 0.9
+    title: todo!() or an empty unimplemented!() left in code
+    fix: "Implement the branch or return an error the caller can handle; `todo!()` and `unimplemented!()` panic at run time."
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\btodo!\s*\(|\bunimplemented!\s*\(\s*\)'
+  - id: rust.dbg-left
+    category: quality
+    severity: low
+    confidence: 0.9
+    title: dbg!() left in code
+    fix: "Remove `dbg!`, or replace it with `tracing::debug!` with named fields; deny it with `clippy::dbg_macro`."
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\bdbg!\s*\('
+  - id: rust.print-logging
+    category: quality
+    severity: low
+    confidence: 0.7
+    title: println!/eprintln! in a server instead of tracing or log
+    fix: "Log with `tracing::info!(note_id = %id, \"saved\")` (or the `log` macros) so output is leveled, structured, and reaches the log pipeline."
+    when: 'app == "web" || app == "grpc"'
+    regex:
+      files: ["**/*.rs"]
+      exclude: ["docs/**", "examples/**", "**/examples/**", "benches/**", "**/benches/**", "fuzz/**", "**/fuzz/**", "target/**", "**/target/**", "vendor/**", "**/vendor/**", "third_party/**", "build.rs", "**/build.rs", "**/src/bin/**", "**/main.rs", "xtask/**", "**/xtask/**"]
+      ignore_comments: true
+      pattern: '\be?print(?:ln)?!\s*\('
+  - id: rust.error-discarded
+    category: quality
+    severity: low
+    confidence: 0.6
+    title: Result silently discarded with .ok();
+    fix: "Handle the error, return it with `?`, or log it (`if let Err(err) = ... { tracing::warn!(error = ?err, ...) }`); `.ok();` hides every failure."
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '(?:\)|\.await)\s*\.ok\(\)\s*;'
+  - id: rust.string-error
+    category: quality
+    severity: low
+    confidence: 0.6
+    title: Public function returns Result with a String error
+    fix: "Return a typed error enum (`thiserror`) in libraries and a context-carrying error (`anyhow`/`eyre`) in applications, so callers can match on failures."
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\bpub(?:\([^)]*\))?\s+(?:async\s+)?fn\s+\w+[^{;]*->\s*Result<[^;{]*,\s*(?:String|&''static\s+str)\s*>'
+  - id: rust.lints-silenced
+    category: quality
+    severity: low
+    confidence: 0.9
+    title: Warnings or all Clippy lints allowed crate-wide
+    fix: "Remove the crate-level `#![allow(...)]`; allow a specific lint on the item that needs it, with a comment (or `#[expect(lint, reason = \"...\")]`)."
+    regex:
+      files: ["**/*.rs"]
+      exclude: *source-exclude
+      pattern: '(?m)^#!\[allow\([^\]]*\b(?:warnings|clippy::all|clippy::pedantic|unused|dead_code|clippy::correctness)\b'
+  - id: rust.old-edition
+    category: quality
+    severity: low
+    confidence: 0.9
+    title: Crate on edition 2015 or 2018
+    fix: "Run `cargo fix --edition` and set `edition = \"2024\"` (or at least 2021); newer editions fix closure captures, panics, and `unsafe` rules."
+    regex:
+      files: ["Cargo.toml", "**/Cargo.toml"]
+      exclude: ["target/**", "**/target/**", "vendor/**", "**/vendor/**", "examples/**", "**/examples/**", "fuzz/**", "**/fuzz/**"]
+      pattern: '(?m)^[ \t]*edition[ \t]*=[ \t]*"(?:2015|2018)"'
+  - id: rust.no-lockfile
+    category: quality
+    severity: medium
+    title: Application without a committed Cargo.lock
+    fix: "Commit `Cargo.lock` for binaries and services so builds are reproducible and audits see the versions you ship; build in CI with `--locked`."
+    when: 'crate == "bin"'
+    absent_file: ["Cargo.lock"]
+  - id: rust.unsafe-not-forbidden
+    category: quality
+    severity: low
+    title: unsafe code is not forbidden or denied
+    fix: "Add `[lints.rust] unsafe_code = \"forbid\"` to Cargo.toml (or `[workspace.lints.rust]`); crates that need `unsafe` use `deny` and allow it on the module with a SAFETY comment."
+    when: 'target != "embedded" && target != "no-std"'
+    absent_regex:
+      files: ["Cargo.toml", "**/Cargo.toml", "src/lib.rs", "src/main.rs", "**/src/lib.rs", "**/src/main.rs"]
+      pattern: 'unsafe_code\s*=\s*(?:"(?:forbid|deny)"|\{[^}]*"(?:forbid|deny)")|#!\[(?:forbid|deny)\(unsafe_code\)\]'
+  - id: rust.clippy-not-in-ci
+    category: quality
+    severity: low
+    title: CI does not run Clippy
+    fix: "Run `cargo clippy --workspace --all-targets -- -D warnings` in CI so lint warnings cannot be merged."
+    absent_regex:
+      files: [".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", ".circleci/config.yml", "Makefile", "justfile", "Justfile", ".cargo/config.toml"]
+      pattern: 'clippy'
+  - id: rust.no-dependency-audit
+    category: security
+    severity: low
+    title: No dependency vulnerability audit (cargo-audit or cargo-deny)
+    fix: "Run `cargo deny check advisories` (with a `deny.toml`) or `cargo audit` in CI, so a RustSec advisory against a dependency fails the build."
+    absent_regex:
+      files: [".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", ".circleci/config.yml", "deny.toml", ".cargo/audit.toml", "Makefile", "justfile", "Justfile"]
+      pattern: 'cargo[- ]audit|cargo[- ]deny|rustsec/audit-check|cargo-deny-action|\[advisories\]'
+rules:
+  - id: rust.stack.language
+    section: stack
+    level: info
+    text: "Rust{{if has \"edition\" \"e2024\"}} 2024{{else if has \"edition\" \"e2021\"}} 2021{{end}} with Cargo{{if has \"layout\" \"workspace\"}}, a workspace{{end}}{{if has \"toolchain\" \"pinned\"}}; toolchain pinned in `rust-toolchain.toml`{{end}}."
+  - id: rust.stack.web
+    section: stack
+    level: info
+    when: 'app == "web"'
+    text: "HTTP service on {{if has \"framework\" \"axum\"}}axum{{else if has \"framework\" \"actix-web\"}}Actix Web{{else}}{{facet \"framework\"}}{{end}}; routes, state, and middleware are wired once at startup."
+  - id: rust.stack.data
+    section: stack
+    level: info
+    when: "db_access"
+    text: "Data access: {{if has \"db_access\" \"sqlx\"}}SQLx{{else if has \"db_access\" \"diesel\"}}Diesel{{else}}{{facet \"db_access\"}}{{end}}{{if has \"database\" \"postgres\"}} on PostgreSQL{{else if has \"database\" \"sqlite\"}} on SQLite{{end}}."
+  - id: rust.stack.migrations
+    section: stack
+    level: must
+    when: "migrations"
+    text: "Change the schema only with a new migration{{if has \"migrations\" \"sqlx\"}} (`sqlx migrate add -r <name>`){{else if has \"migrations\" \"diesel\"}} (`diesel migration generate <name>`){{end}}; never edit an applied one."
+  - id: rust.stack.dependencies
+    section: stack
+    level: should
+    text: "Add crates with `cargo add`; prefer std and crates already in the tree, check maintenance and `unsafe` use before adding one, ask before adding a dependency, and keep default features off when you need one feature."
+  - id: rust.commands.build
+    section: commands
+    level: info
+    text: "Check and lint: `cargo clippy --workspace --all-targets -- -D warnings`. Build: `cargo build{{if has \"crate\" \"bin\"}} --release{{end}}`."
+  - id: rust.commands.test
+    section: commands
+    level: info
+    text: "Test: `{{if has \"test\" \"nextest\"}}cargo nextest run --workspace` (doc tests: `cargo test --doc`){{else}}cargo test --workspace`{{end}}; one test: `{{if has \"test\" \"nextest\"}}cargo nextest run{{else}}cargo test{{end}} <name filter>`."
+  - id: rust.commands.format
+    section: commands
+    level: info
+    text: "Format: `cargo fmt --all`; CI checks it with `cargo fmt --all -- --check`."
+  - id: rust.commands.audit
+    section: commands
+    level: info
+    text: "Vulnerabilities: `{{if has \"audit\" \"cargo-deny\"}}cargo deny check{{else}}cargo audit{{end}}` against the RustSec database, in CI and after changing `Cargo.lock`."
+  - id: rust.commands.run
+    section: commands
+    level: info
+    when: 'crate == "bin"'
+    text: "Run locally: `cargo run{{if has \"layout\" \"workspace\"}} -p <package>{{end}}`{{if has \"logging\" \"tracing\"}} with `RUST_LOG=debug` for more logs{{end}}."
+  - id: rust.commands.verify
+    section: commands
+    level: must
+    text: "Before calling a task done, run Clippy with `-D warnings`, the tests, and `cargo fmt --check`, and fix every failure; never silence a lint with `#[allow]` without a comment saying why."
+  - id: rust.architecture.errors
+    section: architecture
+    level: must
+    text: "Return `Result` and propagate with `?`: typed error enums{{if has \"errors\" \"thiserror\"}} (`thiserror`){{end}} in libraries{{if has \"errors\" \"anyhow\"}}, `anyhow` with `.context()` in binaries{{end}}. Never `unwrap()` fallible I/O or input."
+  - id: rust.architecture.panics
+    section: architecture
+    level: never
+    text: "Never panic on recoverable errors: no `unwrap()`, `expect()`, indexing that can go out of bounds, or `todo!()` on paths input can reach; `expect(\"why it cannot fail\")` only for true invariants."
+  - id: rust.architecture.ownership
+    section: architecture
+    level: should
+    text: "Borrow (`&str`, `&[T]`, `impl AsRef<Path>`) in parameters and return owned values; clone only when ownership is really needed; prefer moving or borrowing over `Rc<RefCell<_>>` and `Arc<Mutex<_>>`."
+  - id: rust.architecture.types
+    section: architecture
+    level: should
+    text: "Make invalid states unrepresentable: newtypes for ids and units, enums instead of bool flags and stringly-typed fields, `Option` instead of sentinel values, and parse input into validated types at the edge."
+  - id: rust.architecture.unsafe
+    section: architecture
+    level: must
+    text: "Avoid `unsafe`; when it is needed, keep it in a small module behind a safe API, write a `// SAFETY:` comment on every block stating the invariant, and test it under Miri (`cargo +nightly miri test`)."
+  - id: rust.architecture.async
+    section: architecture
+    level: must
+    when: "runtime"
+    text: "Never block the async runtime: no `std::thread::sleep`, blocking I/O, or long CPU work in `async fn` (use `spawn_blocking`), and never hold a `std::sync::Mutex` guard across `.await`."
+  - id: rust.architecture.tasks
+    section: architecture
+    level: should
+    when: 'runtime == "tokio"'
+    text: "Keep spawned tasks owned: hold the `JoinHandle` or a `JoinSet`, propagate a `CancellationToken` for shutdown, and handle `JoinError`; never fire and forget work that must finish."
+  - id: rust.architecture.state
+    section: architecture
+    level: must
+    when: 'app == "web"'
+    text: "Keep handlers thin: extract and validate input, call a service, map the result to a response type. Share state through `State<AppState>` with `Arc` inside, never global `static mut`."
+  - id: rust.architecture.errors-web
+    section: architecture
+    level: must
+    when: 'app == "web"'
+    text: "Map errors to responses in one place (an error enum implementing {{if has \"framework\" \"actix-web\"}}`ResponseError`{{else}}`IntoResponse`{{end}}): 4xx for client errors, a generic 500 body for the rest, with the cause only in the logs."
+  - id: rust.architecture.config
+    section: architecture
+    level: must
+    text: "Read configuration once at startup into a typed struct (env vars or a config file), fail fast on missing values, and add every new environment variable to `.env.example`."
+  - id: rust.architecture.logging
+    section: architecture
+    level: should
+    text: "Log with {{if has \"logging\" \"log\"}}the `log` macros{{else}}`tracing` (`#[instrument]`, fields like `user_id = %id`){{end}}, not `println!`; never log secrets, tokens, or full request bodies."
+  - id: rust.architecture.api
+    section: architecture
+    level: should
+    when: 'crate == "lib"'
+    text: "Keep the public API small and documented (`///` with an example on every `pub` item), implement common traits (`Debug`, `Clone`, `PartialEq`, `Default`) where they make sense, and mark growing enums `#[non_exhaustive]`."
+  - id: rust.security.sql
+    section: security
+    level: never
+    text: "Never build SQL with `format!` or `+`: bind values{{if has \"db_access\" \"sqlx\"}} (`sqlx::query!` or `.bind()`){{end}} and pick identifiers such as tables and sort columns from an allowlist."
+  - id: rust.security.input
+    section: security
+    level: must
+    when: 'app == "web"'
+    text: "Validate every body, path, and query value{{if has \"validation\" \"validator\"}} with `validator`{{else if has \"validation\" \"garde\"}} with `garde`{{end}} before it reaches a service; cap sizes and use `#[serde(deny_unknown_fields)]`."
+  - id: rust.security.authz
+    section: security
+    level: must
+    when: 'app == "web"'
+    text: "Deny by default: authentication middleware on every router except public routes, and resource ownership checked in the service for every read and write by id, not only the role."
+  - id: rust.security.jwt
+    section: security
+    level: must
+    when: 'auth == "jwt"'
+    text: "Validate JWT algorithm, signature, expiry, issuer, and audience (`Validation` with `set_issuer`/`set_audience`), with the key from configuration, never a literal."
+  - id: rust.security.passwords
+    section: security
+    level: must
+    text: "Hash passwords with Argon2id{{if has \"password_hash\" \"bcrypt\"}} (or the existing bcrypt){{end}} and a random salt, compare secrets in constant time (`subtle`), and generate tokens with `OsRng` or `getrandom`."
+  - id: rust.security.commands
+    section: security
+    level: never
+    text: "Never pass input to `sh -c` or `cmd /C`; run the program with `Command::new(prog).arg(...)` and validate arguments against an allowlist (a value starting with `-` is an option)."
+  - id: rust.security.tls
+    section: security
+    level: never
+    text: "Never disable TLS verification (`danger_accept_invalid_certs`, custom verifiers that accept all); set timeouts on every outbound HTTP client."
+  - id: rust.security.secrets
+    section: security
+    level: never
+    text: "Never put secrets in code, `Cargo.toml`, or committed config; read them from the environment, keep them in `secrecy::SecretString`, and never derive `Debug` on structs that hold them."
+  - id: rust.security.paths
+    section: security
+    level: must
+    text: "Resolve user-supplied paths against a base directory and reject `..`, absolute paths, and symlinks out of it; use `enclosed_name()` for zip entries and generated names for uploads."
+  - id: rust.security.web
+    section: security
+    level: must
+    when: 'app == "web"'
+    text: "Allow CORS only for configured origins, mark cookies `Secure`, `HttpOnly`, and `SameSite`, set request body and timeout limits, and let templates escape output (no `|safe` on user content)."
+  - id: rust.security.deps
+    section: security
+    level: must
+    text: "Keep `Cargo.lock` committed for binaries, run `cargo audit` or `cargo deny` on dependency changes, and upgrade a crate with a RustSec advisory before adding workarounds."
+  - id: rust.testing.unit
+    section: testing
+    level: must
+    text: "Write tests for every behavior change: unit tests in a `#[cfg(test)] mod tests` next to the code, integration tests in `tests/`, covering error and edge cases, not only the happy path."
+  - id: rust.testing.async
+    section: testing
+    level: should
+    when: 'runtime == "tokio"'
+    text: "Test async code with `#[tokio::test]`; control time with `tokio::time::pause()` instead of sleeping, and never share a runtime-bound resource across tests without isolation."
+  - id: rust.testing.web
+    section: testing
+    level: should
+    when: 'framework == "axum" || framework == "actix-web"'
+    text: "Test handlers through the router: {{if has \"framework\" \"axum\"}}`app.oneshot(Request::builder()...)` with `tower::ServiceExt`{{else}}`actix_web::test::init_service` and `call_service`{{end}}, asserting status and body."
+  - id: rust.testing.database
+    section: testing
+    level: should
+    when: "db_access"
+    text: "Test database code against the real engine{{if has \"db_access\" \"sqlx\"}} (`#[sqlx::test]` gives each test a fresh database){{else if has \"test\" \"testcontainers\"}} with Testcontainers{{end}}, not mocked repositories."
+  - id: rust.testing.properties
+    section: testing
+    level: should
+    when: 'crate == "lib" || test == "proptest"'
+    text: "Use property tests (`proptest`) for parsers, encoders, and invariants (round trips, ordering), and keep doc examples compiling as doc tests."

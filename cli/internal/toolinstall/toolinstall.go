@@ -99,6 +99,14 @@ var catalog = []Tool{
 		Methods: []Method{{OS: mac, Argv: []string{"brew", "install", "--cask", "dotnet-sdk"}}, winget("Microsoft.DotNet.SDK.10")},
 		Manual:  "https://dotnet.microsoft.com/download"},
 
+	// Homebrew's rust formula ships cargo with clippy and rustfmt; rustup-init
+	// (winget, rustup.rs) installs the stable toolchain with the same components.
+	{Name: "cargo", Package: "Rust (cargo)", Probe: []string{"--version"},
+		Methods: []Method{brew("rust"), winget("Rustlang.Rustup")}, Manual: "https://rustup.rs"},
+	{Name: "cargo-nextest", Package: "cargo-nextest", Needs: []string{"cargo"},
+		Methods: []Method{brew("cargo-nextest"), {Argv: []string{"cargo", "install", "--locked", "cargo-nextest"}}},
+		Manual:  "https://nexte.st/docs/installation/"},
+
 	{Name: "git", Package: "git", Methods: []Method{brew("git"), winget("Git.Git")}, Manual: "https://git-scm.com/downloads"},
 }
 
