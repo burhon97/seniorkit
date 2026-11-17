@@ -418,7 +418,7 @@ var frameworkFacets = []string{"framework", "router"}
 
 // frameworkNames spells facet values the way their projects do.
 var frameworkNames = map[string]string{
-	"next": "Next.js", "react": "React", "vite": "Vite", "express": "Express", "fastify": "Fastify",
+	"next": "Next.js", "react": "React", "vite": "Vite", "vue": "Vue", "nuxt": "Nuxt", "angular": "Angular", "express": "Express", "fastify": "Fastify",
 	"django": "Django", "fastapi": "FastAPI", "flask": "Flask",
 	"spring-boot": "Spring Boot", "quarkus": "Quarkus", "micronaut": "Micronaut",
 	"qt": "Qt", "aspnetcore": "ASP.NET Core", "blazor": "Blazor", "worker": "Worker Service",
@@ -765,6 +765,31 @@ func (p *Plan) Apply(approve func(FilePlan) bool) ([]string, error) {
 		return written, fmt.Errorf("save %s: %w", state.Path, err)
 	}
 	return written, nil
+}
+
+// StackChanged reports a project set up before whose detected packs or
+// facets changed although no generated file did, e.g. a facet that only
+// feeds commands the project already has.
+func (p *Plan) StackChanged() bool {
+	if p.Previous == nil {
+		return false
+	}
+	return !slices.Equal(p.Previous.Packs, p.Detection.Packs) || !maps.EqualFunc(p.Previous.Facets, p.Detection.Facets, slices.Equal[[]string])
+}
+
+// SaveStack records the detected packs and facets when they are all that
+// changed, so the audit stops reporting the config as stale.
+func (p *Plan) SaveStack() error {
+	if p.Pending() || !p.StackChanged() {
+		return nil
+	}
+	for _, f := range p.Files {
+		p.record(f)
+	}
+	if err := p.state.Save(p.Root); err != nil {
+		return fmt.Errorf("save %s: %w", state.Path, err)
+	}
+	return nil
 }
 
 func (p *Plan) record(f FilePlan) {

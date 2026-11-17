@@ -7,6 +7,7 @@ facets:
   package_manager: [npm]
   script: [start, test]
   test: [vitest]
+  typechecker: [tsc]
 findings:
   - { check: ai.stale-config, file: ".seniorkit/state.json", line: 0 }
   - { check: quality.no-ci, file: "", line: 0 }

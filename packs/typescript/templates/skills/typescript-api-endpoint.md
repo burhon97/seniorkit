@@ -12,13 +12,19 @@ Framework: {{facet "framework"}}. Find an existing endpoint and mirror its file 
 {{- if has "framework" "next"}}
 
 1. **Location.** A Route Handler lives in `app/**/route.ts` and exports one function per method (`export async function POST(req: Request)`). A Server Action is an `async` function in a `"use server"` module. Both are public endpoints.
+{{- else if has "framework" "nuxt"}}
+
+1. **Location.** A server route lives in `server/api/` and is named for its method (`server/api/items.post.ts`, `server/api/items/[id].get.ts`); it exports `defineEventHandler`. Shared logic goes in `server/utils/`. Every route is a public endpoint.
 {{- else}}
 
 1. **Location.** Register the route next to similar ones in the existing router module; keep the handler thin and move logic into a service function.
 {{- end}}
 2. **Validate input.** Parse the body, params, and query with a {{if has "validation" "valibot"}}Valibot{{else}}Zod{{end}} schema before using them:
    ```ts
-{{- if has "validation" "valibot"}}
+{{- if has "framework" "nuxt"}}
+   const body = await readValidatedBody(event, {{if has "validation" "valibot"}}v.parser(CreateItem){{else}}CreateItem.parse{{end}})
+   // invalid input throws, and h3 answers 400; use getValidatedQuery and getValidatedRouterParams the same way
+{{- else if has "validation" "valibot"}}
    const result = v.safeParse(CreateItem, await req.json())
    if (!result.success) return Response.json({ error: 'invalid request' }, { status: 400 })
 {{- else}}
@@ -38,6 +44,6 @@ Cover success, invalid input (each required field missing), unauthenticated, ano
 
 ```sh
 {{if has "script" "lint"}}{{run "lint"}}
-{{end}}{{if has "script" "typecheck"}}{{run "typecheck"}}{{else}}npx --no-install tsc --noEmit{{end}}
+{{end}}{{if has "script" "typecheck"}}{{run "typecheck"}}{{else if has "script" "type-check"}}{{run "type-check"}}{{else}}npx --no-install {{if has "typechecker" "vue-tsc"}}vue-tsc{{if has "tsconfig" "solution"}} -b{{end}}{{else if has "framework" "angular"}}ngc -p tsconfig.app.json{{else}}tsc{{if has "tsconfig" "solution"}} -b{{end}}{{end}} --noEmit{{end}}
 {{if has "script" "test"}}{{run "test"}}{{end}}
 ```

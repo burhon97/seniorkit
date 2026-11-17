@@ -8,4 +8,5 @@ facets:
   package_manager: [npm]
   script: [build, dev, lint, start, test]
   test: [vitest]
+  typechecker: [tsc]
   validation: [zod]

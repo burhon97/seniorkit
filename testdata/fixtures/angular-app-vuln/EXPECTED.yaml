@@ -1,0 +1,17 @@
+# Facets detection must produce (SC1) and every issue planted in this fixture (SC3).
+# The audit benchmark requires exactly these findings: check id, file, and line (0 = file-level).
+facets:
+  framework: [angular]
+  language: [typescript]
+  script: [build, start]
+  typechecker: [tsc]
+findings:
+  - { check: ai.missing-agents-md, file: "", line: 0 }
+  - { check: ai.missing-claude-md, file: "", line: 0 }
+  - { check: ai.no-hooks, file: "", line: 0 }
+  - { check: quality.no-ci, file: "", line: 0 }
+  - { check: quality.no-tests, file: "", line: 0 }
+  - { check: security.missing-lockfile, file: "", line: 0 }
+  - { check: typescript.angular-bypass-sanitizer, file: "src/app/bio.ts", line: 8 }
+  - { check: typescript.no-linter, file: "", line: 0 }
+  - { check: typescript.no-test-script, file: "package.json", line: 0 }

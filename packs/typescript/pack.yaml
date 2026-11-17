@@ -1,8 +1,8 @@
-# TypeScript pack: React / Next.js / Vite on the front, Node (Express, Fastify) on the back.
+# TypeScript pack: React / Next.js / Vite, Vue / Nuxt, and Angular on the front; Node (Express, Fastify) and Nuxt server routes on the back.
 schema: 1
 id: typescript
-version: 0.1.0
-name: TypeScript (React, Next.js, Node)
+version: 0.2.0
+name: TypeScript (React, Next.js, Vue, Angular, Node)
 detect:
   applies:
     - file_exists: package.json
@@ -29,6 +29,21 @@ detect:
         - json_path: { file: package.json, path: dependencies.vite }
         - json_path: { file: package.json, path: devDependencies.vite }
     - facet: framework
+      value: vue
+      any:
+        - json_path: { file: package.json, path: dependencies.vue }
+        - json_path: { file: package.json, path: devDependencies.vue }
+    - facet: framework
+      value: nuxt
+      any:
+        - json_path: { file: package.json, path: dependencies.nuxt }
+        - json_path: { file: package.json, path: devDependencies.nuxt }
+    - facet: framework
+      value: angular
+      any:
+        - json_path: { file: package.json, path: dependencies.@angular/core }
+        - json_path: { file: package.json, path: devDependencies.@angular/core }
+    - facet: framework
       value: express
       any:
         - json_path: { file: package.json, path: dependencies.express }
@@ -44,6 +59,30 @@ detect:
       value: next
       any:
         - content_regex: { files: package.json, pattern: "\"next\"\\s*:\\s*\"(?:[\\^~>=v ]*(?:1[6-9]|[2-9][0-9]|15\\.(?:[5-9]|[1-9][0-9]))|latest|canary|rc)" }
+    # Nuxt 3+ writes .nuxt/tsconfig.json (which tsconfig.json extends) only in
+    # dev, build, or `nuxi prepare`; typecheck on a fresh checkout needs it first.
+    - facet: typegen
+      value: nuxt
+      any:
+        - content_regex: { files: package.json, pattern: "\"nuxt\"\\s*:\\s*\"(?:[\\^~>=v ]*(?:[3-9]|[1-9][0-9])|latest|nightly)" }
+    # The compilers installed: Nuxt starters have a tsconfig.json but no
+    # typescript package, and .vue files are type-checked only by vue-tsc.
+    - facet: typechecker
+      value: tsc
+      any:
+        - json_path: { file: package.json, path: dependencies.typescript }
+        - json_path: { file: package.json, path: devDependencies.typescript }
+    - facet: typechecker
+      value: vue-tsc
+      any:
+        - json_path: { file: package.json, path: dependencies.vue-tsc }
+        - json_path: { file: package.json, path: devDependencies.vue-tsc }
+    # A solution-style tsconfig.json ("files": [] plus references, as in Nuxt 4
+    # and Angular) makes `tsc --noEmit` check nothing; `tsc -b` follows them.
+    - facet: tsconfig
+      value: solution
+      any:
+        - content_regex: { files: tsconfig.json, pattern: '"files"\s*:\s*\[\s*\]' }
     - facet: package_manager
       value: pnpm
       any:
@@ -154,6 +193,15 @@ detect:
       any:
         - json_path: { file: package.json, path: dependencies.@testing-library/react }
         - json_path: { file: package.json, path: devDependencies.@testing-library/react }
+        - json_path: { file: package.json, path: dependencies.@testing-library/vue }
+        - json_path: { file: package.json, path: devDependencies.@testing-library/vue }
+        - json_path: { file: package.json, path: dependencies.@testing-library/angular }
+        - json_path: { file: package.json, path: devDependencies.@testing-library/angular }
+    - facet: test
+      value: karma
+      any:
+        - json_path: { file: package.json, path: dependencies.karma }
+        - json_path: { file: package.json, path: devDependencies.karma }
     - facet: lint
       value: eslint
       any:
@@ -185,14 +233,20 @@ verify:
     run: "{{run \"lint\"}}"
     when: "script == \"lint\""
   - name: typecheck
-    run: "{{run \"typecheck\"}}"
-    when: "script == \"typecheck\""
+    run: "{{if has \"script\" \"typecheck\"}}{{run \"typecheck\"}}{{else}}{{run \"type-check\"}}{{end}}"
+    when: "script in [\"typecheck\", \"type-check\"]"
   - name: typegen
     run: "npx --no-install next typegen"
     when: "typegen == \"next\" && script != \"typecheck\""
+  - name: typegen
+    run: "npx --no-install nuxi prepare"
+    when: "typegen == \"nuxt\" && typechecker && !(script in [\"typecheck\", \"type-check\"])"
   - name: typecheck
-    run: "npx --no-install tsc --noEmit"
-    when: "language == \"typescript\" && script != \"typecheck\""
+    run: "npx --no-install vue-tsc{{if has \"tsconfig\" \"solution\"}} -b{{end}} --noEmit"
+    when: "typechecker == \"vue-tsc\" && !(script in [\"typecheck\", \"type-check\"])"
+  - name: typecheck
+    run: "npx --no-install {{if has \"framework\" \"angular\"}}ngc -p tsconfig.app.json{{else}}tsc{{if has \"tsconfig\" \"solution\"}} -b{{end}}{{end}} --noEmit"
+    when: "language == \"typescript\" && typechecker != \"vue-tsc\" && (framework != \"nuxt\" || typechecker == \"tsc\") && !(script in [\"typecheck\", \"type-check\"])"
   - name: test
     run: "{{run \"test\"}}"
     when: "script == \"test\""
@@ -207,45 +261,45 @@ dep_audit:
     when: "package_manager == \"npm\" || !package_manager"
 # Project sides this pack provides; each gets a <side>-dev and <side>-reviewer agent.
 roles:
-  frontend: "framework in [\"react\", \"vite\", \"next\"]"
-  backend: "framework in [\"next\", \"express\", \"fastify\"]"
+  frontend: "framework in [\"react\", \"vite\", \"next\", \"vue\", \"nuxt\", \"angular\"]"
+  backend: "framework in [\"next\", \"nuxt\", \"express\", \"fastify\"]"
 # The senior skill set of each role (see skills in the schema).
 skills:
   - id: typescript-frontend-architecture
     template: templates/skills/typescript-frontend-architecture.md
-    when: "framework in [\"react\", \"vite\", \"next\"]"
+    when: "framework in [\"react\", \"vite\", \"next\", \"vue\", \"nuxt\", \"angular\"]"
     role: frontend
   - id: typescript-frontend-data
     template: templates/skills/typescript-frontend-data.md
-    when: "framework in [\"react\", \"vite\", \"next\"]"
+    when: "framework in [\"react\", \"vite\", \"next\", \"vue\", \"nuxt\", \"angular\"]"
     role: frontend
   - id: typescript-frontend-performance
     template: templates/skills/typescript-frontend-performance.md
-    when: "framework in [\"react\", \"vite\", \"next\"]"
+    when: "framework in [\"react\", \"vite\", \"next\", \"vue\", \"nuxt\", \"angular\"]"
     role: frontend
   - id: typescript-frontend-accessibility
     template: templates/skills/typescript-frontend-accessibility.md
-    when: "framework in [\"react\", \"vite\", \"next\"]"
+    when: "framework in [\"react\", \"vite\", \"next\", \"vue\", \"nuxt\", \"angular\"]"
     role: frontend
     agents: [dev, reviewer, test, qa]
   - id: typescript-frontend-testing
     template: templates/skills/typescript-frontend-testing.md
-    when: "framework in [\"react\", \"vite\", \"next\"]"
+    when: "framework in [\"react\", \"vite\", \"next\", \"vue\", \"nuxt\", \"angular\"]"
     role: frontend
     agents: [dev, reviewer, test]
   - id: typescript-frontend-security
     template: templates/skills/typescript-frontend-security.md
-    when: "framework in [\"react\", \"vite\", \"next\"]"
+    when: "framework in [\"react\", \"vite\", \"next\", \"vue\", \"nuxt\", \"angular\"]"
     role: frontend
     agents: [dev, reviewer, security]
   - id: typescript-frontend-qa
     template: templates/skills/typescript-frontend-qa.md
-    when: "framework in [\"react\", \"vite\", \"next\"]"
+    when: "framework in [\"react\", \"vite\", \"next\", \"vue\", \"nuxt\", \"angular\"]"
     role: frontend
     agents: [qa]
   - id: typescript-api-endpoint
     template: templates/skills/typescript-api-endpoint.md
-    when: "framework in [\"next\", \"express\", \"fastify\"]"
+    when: "framework in [\"next\", \"nuxt\", \"express\", \"fastify\"]"
     role: backend
     agents: [dev, reviewer, security]
   - id: typescript-db-migration
@@ -254,25 +308,25 @@ skills:
     role: backend
   - id: typescript-backend-errors
     template: templates/skills/typescript-backend-errors.md
-    when: "framework in [\"next\", \"express\", \"fastify\"]"
+    when: "framework in [\"next\", \"nuxt\", \"express\", \"fastify\"]"
     role: backend
   - id: typescript-backend-async
     template: templates/skills/typescript-backend-async.md
-    when: "framework in [\"next\", \"express\", \"fastify\"]"
+    when: "framework in [\"next\", \"nuxt\", \"express\", \"fastify\"]"
     role: backend
   - id: typescript-backend-testing
     template: templates/skills/typescript-backend-testing.md
-    when: "framework in [\"next\", \"express\", \"fastify\"]"
+    when: "framework in [\"next\", \"nuxt\", \"express\", \"fastify\"]"
     role: backend
     agents: [dev, reviewer, test]
   - id: typescript-backend-security
     template: templates/skills/typescript-backend-security.md
-    when: "framework in [\"next\", \"express\", \"fastify\"]"
+    when: "framework in [\"next\", \"nuxt\", \"express\", \"fastify\"]"
     role: backend
     agents: [dev, reviewer, security]
   - id: typescript-backend-qa
     template: templates/skills/typescript-backend-qa.md
-    when: "framework in [\"next\", \"express\", \"fastify\"]"
+    when: "framework in [\"next\", \"nuxt\", \"express\", \"fastify\"]"
     role: backend
     agents: [qa]
 # Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
@@ -314,7 +368,7 @@ checks:
     fix: "Parse the body, params, and query with a schema (`schema.safeParse(...)`) and use only the parsed value; return 400 on failure."
     regex:
       files: ["app/**/route.ts", "src/app/**/route.ts", "pages/api/**/*.ts", "src/pages/api/**/*.ts", "**/routes/**/*.ts", "**/server/**/*.ts", "**/api/**/*.ts", "**/actions/**/*.ts"]
-      pattern: 'await\s+\w+\.(?:json|formData)\(\)|\breq\.(?:body|query|params)\b'
+      pattern: 'await\s+\w+\.(?:json|formData)\(\)|\breq\.(?:body|query|params)\b|\b(?:readBody|readMultipartFormData|getQuery)\(\s*event\b'
       unless: '\.(?:safeParse|parse|parseAsync|safeParseAsync)\(|\bv\.(?:parse|safeParse)\('
   - id: typescript.insecure-cookie
     category: security
@@ -324,7 +378,7 @@ checks:
     fix: "Set session and auth cookies with `httpOnly: true`, `secure: true`, and `sameSite: 'lax'` (or 'strict')."
     regex:
       files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs"]
-      pattern: 'cookies\(\)\)?\.set\(|\bres\.cookie\(|\breply\.setCookie\('
+      pattern: 'cookies\(\)\)?\.set\(|\bres\.cookie\(|\breply\.setCookie\(|\bsetCookie\(\s*event\b'
       unless: 'httpOnly'
   - id: typescript.next-public-secret
     category: security
@@ -336,16 +390,48 @@ checks:
     regex:
       files: ["**/*.ts", "**/*.tsx", "**/*.js", ".env.example"]
       pattern: 'NEXT_PUBLIC_[A-Z0-9_]*(?:SECRET|PRIVATE|PASSWORD|SERVICE_ROLE)'
+  - id: typescript.vue-html
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: HTML injected with v-html without sanitizing
+    when: "framework in [\"vue\", \"nuxt\"]"
+    fix: "Render the content with text interpolation (`{{ }}`), or sanitize it with DOMPurify before binding it to v-html."
+    regex:
+      files: ["**/*.vue"]
+      pattern: '\sv-html\s*=\s*"'
+      unless: 'DOMPurify|sanitize(?:Html)?\('
+  - id: typescript.angular-bypass-sanitizer
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Angular sanitization bypassed with bypassSecurityTrust
+    when: "framework == \"angular\""
+    fix: "Bind the value normally so Angular sanitizes it; if raw HTML is required, sanitize it with DOMPurify first and keep the bypass next to that call."
+    regex:
+      files: ["**/*.ts"]
+      pattern: '\.bypassSecurityTrust(?:Html|Script|Style|Url|ResourceUrl)\('
+      unless: 'DOMPurify|sanitize(?:Html)?\('
+  - id: typescript.nuxt-public-secret
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Secret exposed to the browser through Nuxt public runtime config
+    when: "framework == \"nuxt\""
+    fix: "Move it from `runtimeConfig.public` to the top level of `runtimeConfig` and read it only in `server/`; public values and NUXT_PUBLIC_ variables are sent to the client."
+    regex:
+      files: ["nuxt.config.*", "**/*.ts", "**/*.vue", ".env.example"]
+      pattern: 'NUXT_PUBLIC_[A-Z0-9_]*(?:SECRET|PRIVATE|PASSWORD|SERVICE_ROLE)|\bpublic\s*:\s*\{[^}]*?\b\w*(?i:secret|password|privatekey|private_key|servicerole|service_role)\w*\s*:'
   - id: typescript.no-security-headers
     category: security
     severity: medium
     confidence: 0.8
     title: No security headers configured
-    when: "framework == \"next\""
-    fix: "Return security headers (Content-Security-Policy, X-Content-Type-Options, Referrer-Policy) from `headers()` in next.config or from middleware."
+    when: "framework in [\"next\", \"nuxt\"]"
+    fix: "Send security headers (Content-Security-Policy, X-Content-Type-Options, Referrer-Policy): Next.js from `headers()` in next.config or middleware, Nuxt from `routeRules` or the nuxt-security module."
     absent_regex:
-      files: ["next.config.*", "middleware.ts", "middleware.js", "src/middleware.ts"]
-      pattern: 'Content-Security-Policy|X-Content-Type-Options'
+      files: ["next.config.*", "middleware.ts", "middleware.js", "src/middleware.ts", "nuxt.config.*", "server/middleware/*.ts"]
+      pattern: 'Content-Security-Policy|X-Content-Type-Options|nuxt-security'
   - id: typescript.no-helmet
     category: security
     severity: medium
@@ -384,8 +470,13 @@ rules:
   - id: typescript.stack.vite
     section: stack
     level: info
-    when: "framework == \"vite\" && framework != \"next\""
-    text: "React single-page app built with Vite."
+    when: "framework in [\"vite\", \"vue\"] && !(framework in [\"next\", \"nuxt\"])"
+    text: "{{if has \"framework\" \"vue\"}}Vue 3{{else if has \"framework\" \"react\"}}React{{end}} single-page app{{if has \"framework\" \"vite\"}} built with Vite{{end}}."
+  - id: typescript.stack.meta
+    section: stack
+    level: info
+    when: "framework in [\"nuxt\", \"angular\"]"
+    text: "{{if has \"framework\" \"nuxt\"}}Nuxt (Vue 3) with TypeScript; server routes live in `server/`.{{else}}Angular with TypeScript, built with the Angular CLI.{{end}}"
   - id: typescript.stack.express
     section: stack
     level: info
@@ -424,13 +515,23 @@ rules:
   - id: typescript.commands.typecheck
     section: commands
     level: info
-    when: "script == \"typecheck\""
-    text: "Typecheck: `{{run \"typecheck\"}}`"
+    when: "script in [\"typecheck\", \"type-check\"]"
+    text: "Typecheck: `{{if has \"script\" \"typecheck\"}}{{run \"typecheck\"}}{{else}}{{run \"type-check\"}}{{end}}`"
   - id: typescript.commands.typecheck-tsc
     section: commands
     level: info
-    when: "language == \"typescript\" && script != \"typecheck\""
-    text: "Typecheck: `{{if has \"typegen\" \"next\"}}npx --no-install next typegen && {{end}}npx --no-install tsc --noEmit`"
+    when: "language == \"typescript\" && typechecker != \"vue-tsc\" && framework != \"angular\" && (framework != \"nuxt\" || typechecker) && !(script in [\"typecheck\", \"type-check\"])"
+    text: "Typecheck: `{{if has \"typegen\" \"next\"}}npx --no-install next typegen && {{end}}{{if has \"typegen\" \"nuxt\"}}npx --no-install nuxi prepare && {{end}}npx --no-install tsc{{if has \"tsconfig\" \"solution\"}} -b{{end}} --noEmit`"
+  - id: typescript.commands.typecheck-vue
+    section: commands
+    level: info
+    when: "typechecker == \"vue-tsc\" && !(script in [\"typecheck\", \"type-check\"])"
+    text: "Typecheck: `{{if has \"typegen\" \"nuxt\"}}npx --no-install nuxi prepare && {{end}}npx --no-install vue-tsc{{if has \"tsconfig\" \"solution\"}} -b{{end}} --noEmit`"
+  - id: typescript.commands.typecheck-ng
+    section: commands
+    level: info
+    when: "framework == \"angular\" && !(script in [\"typecheck\", \"type-check\"])"
+    text: "Typecheck (TypeScript and templates): `npx --no-install ngc -p tsconfig.app.json --noEmit`"
   - id: typescript.commands.build
     section: commands
     level: info
@@ -448,8 +549,8 @@ rules:
   - id: typescript.architecture.server-only
     section: architecture
     level: must
-    when: "framework == \"next\""
-    text: "Keep secrets, database access, and privileged logic in server code (Server Components, Route Handlers, Server Actions) and mark those modules with `import \"server-only\"`."
+    when: "framework in [\"next\", \"nuxt\"]"
+    text: "Keep secrets, database access, and privileged logic in server code ({{if has \"framework\" \"next\"}}Server Components, Route Handlers, Server Actions) and mark those modules with `import \"server-only\"`{{else}}`server/`){{end}}."
   - id: typescript.architecture.next-public
     section: architecture
     level: never
@@ -458,8 +559,8 @@ rules:
   - id: typescript.architecture.vite-env
     section: architecture
     level: never
-    when: "framework == \"vite\""
-    text: "Never put secrets in `VITE_*` variables: they are bundled into the browser."
+    when: "framework in [\"vite\", \"nuxt\", \"angular\"] && framework != \"next\""
+    text: "Never put secrets in {{if has \"framework\" \"nuxt\"}}`runtimeConfig.public` or `NUXT_PUBLIC_*` variables{{else if has \"framework\" \"angular\"}}`environment*.ts` files{{else}}`VITE_*` variables{{end}}: they are bundled into the browser."
   - id: typescript.architecture.prisma-client
     section: architecture
     level: must
@@ -473,16 +574,11 @@ rules:
     section: architecture
     level: should
     text: "Ask before adding a dependency; prefer the platform and the libraries already in `package.json`."
-  - id: typescript.security.validate-zod
+  - id: typescript.security.validate
     section: security
     level: must
-    when: "validation == \"zod\""
-    text: "Validate every external input (request body, params, search params, form data, env) with a Zod schema at the boundary; on `safeParse` failure return 400."
-  - id: typescript.security.validate-valibot
-    section: security
-    level: must
-    when: "validation == \"valibot\" && validation != \"zod\""
-    text: "Validate every external input (request body, params, search params, form data, env) with a Valibot schema at the boundary; on failure return 400."
+    when: "validation in [\"zod\", \"valibot\"]"
+    text: "Validate every external input (request body, params, search params, form data, env) with a {{if has \"validation\" \"zod\"}}Zod{{else}}Valibot{{end}} schema at the boundary; on {{if has \"validation\" \"zod\"}}`safeParse` {{end}}failure return 400."
   - id: typescript.security.validate-missing
     section: security
     level: must
@@ -491,8 +587,8 @@ rules:
   - id: typescript.security.public-endpoints
     section: security
     level: must
-    when: "framework == \"next\""
-    text: "Treat every Route Handler and Server Action as a public endpoint: check authentication and authorization inside it."
+    when: "framework in [\"next\", \"nuxt\"]"
+    text: "Treat every {{if has \"framework\" \"next\"}}Route Handler and Server Action{{else}}`server/api` and `server/routes` handler{{end}} as a public endpoint: check authentication and authorization inside it."
   - id: typescript.security.secrets
     section: security
     level: never
@@ -515,8 +611,8 @@ rules:
   - id: typescript.security.html
     section: security
     level: never
-    when: "framework == \"react\""
-    text: "Never pass non-constant data to `dangerouslySetInnerHTML`, `eval`, or `new Function`."
+    when: "framework in [\"react\", \"vue\", \"angular\"]"
+    text: "Never pass non-constant data to {{if has \"framework\" \"react\"}}`dangerouslySetInnerHTML`{{else if has \"framework\" \"vue\"}}`v-html`{{else}}`DomSanitizer.bypassSecurityTrust*`{{end}}, `eval`, or `new Function`."
   - id: typescript.security.headers-node
     section: security
     level: must
@@ -525,8 +621,8 @@ rules:
   - id: typescript.security.headers-next
     section: security
     level: should
-    when: "framework == \"next\""
-    text: "Set security headers (CSP, `X-Content-Type-Options`, `Referrer-Policy`) in `next.config` `headers()` or middleware."
+    when: "framework in [\"next\", \"nuxt\"]"
+    text: "Set security headers (CSP, `X-Content-Type-Options`, `Referrer-Policy`) in {{if has \"framework\" \"next\"}}`next.config` `headers()` or middleware{{else}}`routeRules` or the `nuxt-security` module{{end}}."
   - id: typescript.security.auth
     section: security
     level: never
@@ -536,20 +632,15 @@ rules:
     section: security
     level: must
     text: "Return generic error messages to clients; log details server-side without secrets or personal data."
-  - id: typescript.testing.vitest
+  - id: typescript.testing.runner
     section: testing
     level: must
-    when: "test == \"vitest\""
-    text: "Add or update Vitest tests for every behavior change, following the existing test file locations."
-  - id: typescript.testing.jest
-    section: testing
-    level: must
-    when: "test == \"jest\" && test != \"vitest\""
-    text: "Add or update Jest tests for every behavior change, following the existing test file locations."
+    when: "test in [\"vitest\", \"jest\", \"karma\"]"
+    text: "Add or update {{if has \"test\" \"vitest\"}}Vitest{{else if has \"test\" \"jest\"}}Jest{{else}}Jasmine (Karma){{end}} tests for every behavior change, following the existing test file locations."
   - id: typescript.testing.missing
     section: testing
     level: must
-    when: "!(test in [\"vitest\", \"jest\"])"
+    when: "!(test in [\"vitest\", \"jest\", \"karma\"])"
     text: "No unit test runner is set up: before writing tests, ask the user to add Vitest; never substitute another runner or change config to work around it."
   - id: typescript.testing.rtl
     section: testing

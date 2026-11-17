@@ -10,7 +10,7 @@ Framework: {{facet "framework"}}. Find the existing error types, error middlewar
 ## Errors
 
 1. **Typed domain errors.** Services throw small error classes (`NotFoundError`, `ConflictError`, `ForbiddenError`) carrying a code, never HTTP responses. Infrastructure errors are wrapped with context (`new Error("load invoice", { cause: err })`).
-2. **Map once.** One place translates domain errors to status codes and a generic client message{{if has "framework" "fastify"}} (`setErrorHandler`){{else if has "framework" "express"}} (the final error middleware){{else if has "framework" "next"}} (a shared helper used by every Route Handler and Server Action){{end}}. Unknown errors become 500 with a generic message.
+2. **Map once.** One place translates domain errors to status codes and a generic client message{{if has "framework" "fastify"}} (`setErrorHandler`){{else if has "framework" "express"}} (the final error middleware){{else if has "framework" "next"}} (a shared helper used by every Route Handler and Server Action){{else if has "framework" "nuxt"}} (a helper in `server/utils/` that turns them into `createError({ statusCode, statusMessage })`){{end}}. Unknown errors become 500 with a generic message.
 3. **Never swallow.** No empty `catch`; no `catch` that logs and continues as if nothing happened. Either handle (retry, fallback, translate) or rethrow.
 4. **Async safety.** Every promise is awaited or explicitly handled; no floating promises. Register `unhandledRejection` handling that logs and exits so the process manager restarts cleanly.
 5. **Validate at the edge** so errors deep inside are bugs, not user input problems.

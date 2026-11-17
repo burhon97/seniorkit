@@ -13,7 +13,7 @@ Framework: {{facet "framework"}}.
 {{if has "script" "dev"}}{{run "dev"}}{{else if has "script" "start"}}{{run "start"}}{{else}}npx --no-install tsx src/index.ts{{end}}
 ```
 
-Run it in the background, wait until it answers (`curl -s -o /dev/null -w "%{http_code}" "$BASE/"`), and stop it when you are done. If the port is already taken (`lsof -i :<port>`), start on a free one instead and use that URL; never stop a process you did not start. Set `BASE` to its URL{{if has "framework" "next"}} (`http://localhost:3000`; Route Handlers live under `/api`){{end}}. Use a local or test database only{{if has "orm" "prisma"}}; apply migrations with `npx prisma migrate dev` first{{end}}.
+Run it in the background, wait until it answers (`curl -s -o /dev/null -w "%{http_code}" "$BASE/"`), and stop it when you are done. If the port is already taken (`lsof -i :<port>`), start on a free one instead and use that URL; never stop a process you did not start. Set `BASE` to its URL{{if has "framework" "next"}} (`http://localhost:3000`; Route Handlers live under `/api`){{else if has "framework" "nuxt"}} (`http://localhost:3000`; server routes in `server/api` live under `/api`){{end}}. Use a local or test database only{{if has "orm" "prisma"}}; apply migrations with `npx prisma migrate dev` first{{end}}.
 
 ## Endpoint matrix
 

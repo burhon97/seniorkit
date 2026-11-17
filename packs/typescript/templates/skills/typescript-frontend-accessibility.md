@@ -9,7 +9,7 @@ Target WCAG 2.2 AA. Accessibility is a correctness requirement, not polish: a co
 
 ## Rules
 
-1. **Native first.** Use `<button>` for actions, `<a href>` for navigation, `<label>` + input for fields, `<ul>`/`<table>` for lists and data. Never put `onClick` on a `div` or `span`.
+1. **Native first.** Use `<button>` for actions, `<a href>` for navigation, `<label>` + input for fields, `<ul>`/`<table>` for lists and data. Never put {{if has "framework" "angular"}}`(click)`{{else if has "framework" "vue"}}`@click`{{else}}`onClick`{{end}} on a `div` or `span`.
 2. **Every control has an accessible name:** visible label, `aria-label` for icon-only buttons, `alt` on informative images (`alt=""` on decorative ones).
 3. **Keyboard.** Everything clickable is reachable with Tab and operable with Enter/Space; no keyboard traps; visible focus styles are never removed (`outline: none` without a replacement is a bug).
 4. **Focus management.** Dialogs move focus inside on open, trap it, close on Escape, and return focus to the trigger. After route changes or deleting an item, put focus somewhere sensible.

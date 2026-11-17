@@ -45,3 +45,46 @@ func TestNextTypegenBeforeTypecheck(t *testing.T) {
 		})
 	}
 }
+
+// Nuxt writes .nuxt/tsconfig.json only in `nuxi prepare`, vue-tsc is the only
+// compiler that reads .vue files, and the Nuxt starter has a tsconfig.json but
+// no typescript package, where `npx --no-install tsc` fails every commit.
+func TestNuxtTypecheckCommand(t *testing.T) {
+	tests := []struct {
+		name, devDeps, want string
+	}{
+		{"vue-tsc", `"typescript": "6.0.3", "vue-tsc": "3.1.4"`, "Typecheck: `npx --no-install nuxi prepare && npx --no-install vue-tsc -b --noEmit`"},
+		{"tsc", `"typescript": "6.0.3"`, "Typecheck: `npx --no-install nuxi prepare && npx --no-install tsc -b --noEmit`"},
+		{"no compiler", ``, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			pkg := `{"dependencies": {"nuxt": "^4.2.1", "vue": "^3.5.24"}, "devDependencies": {` + tt.devDeps + `}}`
+			for name, body := range map[string]string{"package.json": pkg, "tsconfig.json": `{"files": []}`} {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			plan, err := Build(dir, Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var claude string
+			for _, f := range plan.Files {
+				if f.Path == "CLAUDE.md" {
+					claude = string(f.After)
+				}
+			}
+			if tt.want == "" {
+				if strings.Contains(claude, "Typecheck:") {
+					t.Errorf("typecheck command without a compiler installed:\n%s", claude)
+				}
+				return
+			}
+			if !strings.Contains(claude, tt.want) {
+				t.Errorf("want %q in\n%s", tt.want, claude)
+			}
+		})
+	}
+}
