@@ -75,7 +75,7 @@ rules:
 
 ### `verify` and `dep_audit`: what the hooks run
 
-`verify` lists the commands the `pre-commit` hook runs before a commit (at most 8). `run` is split on spaces and executed without a shell; a command starting with `./` (such as `./mvnw`) runs from the package directory. `dep_audit` lists the dependency audits the `dep-audit` hook runs when a commit touches one of `files`; `format` is `govulncheck`, `npm-audit`, or `pip-audit` (its `--format json` output; any reported vulnerability blocks, since pip-audit gives no severity).
+`verify` lists the commands the `pre-commit` hook runs before a commit (at most 8). `run` is split on spaces and executed without a shell; a command starting with `./` (such as `./mvnw`) runs from the package directory. `dep_audit` lists the dependency audits the `dep-audit` hook runs when a commit touches one of `files`; `format` is `govulncheck`, `npm-audit`, `pip-audit`, or `composer-audit` (their JSON output; npm and Composer block on high and critical advisories, and on unrated ones for Composer; pip-audit gives no severity, so any reported vulnerability blocks).
 
 ```yaml
 verify:

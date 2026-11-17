@@ -1,0 +1,39 @@
+# Facets detection must produce (SC1) and every issue planted in this fixture (SC3).
+# The audit benchmark requires exactly these findings: check id, file, and line (0 = file-level).
+facets:
+  database: [mysql]
+  entry: [artisan]
+  framework: [laravel]
+  language: [php]
+  orm: [eloquent]
+  templates: [blade]
+findings:
+  - { check: ai.missing-agents-md, file: "", line: 0 }
+  - { check: ai.missing-claude-md, file: "", line: 0 }
+  - { check: ai.no-hooks, file: "", line: 0 }
+  - { check: php.blade-raw, file: "resources/views/profile.blade.php", line: 2 }
+  - { check: php.command-injection, file: "app/Http/Controllers/OrderController.php", line: 25 }
+  - { check: php.cors-any-origin, file: "config/cors.php", line: 3 }
+  - { check: php.csrf-disabled, file: "bootstrap/app.php", line: 8 }
+  - { check: php.debug-left, file: "app/Http/Controllers/OrderController.php", line: 76 }
+  - { check: php.debug-literal, file: "config/app.php", line: 5 }
+  - { check: php.empty-catch, file: "app/Http/Controllers/OrderController.php", line: 67 }
+  - { check: php.env-outside-config, file: "app/Http/Controllers/OrderController.php", line: 62 }
+  - { check: php.error-suppressed, file: "app/Http/Controllers/OrderController.php", line: 75 }
+  - { check: php.eval, file: "app/Http/Controllers/OrderController.php", line: 31 }
+  - { check: php.guarded-empty, file: "app/Models/Order.php", line: 9 }
+  - { check: php.loose-secret-compare, file: "app/Http/Controllers/OrderController.php", line: 62 }
+  - { check: php.mass-assignment, file: "app/Http/Controllers/OrderController.php", line: 19 }
+  - { check: php.no-lockfile, file: "", line: 0 }
+  - { check: php.no-static-analysis, file: "", line: 0 }
+  - { check: php.no-tests-configured, file: "", line: 0 }
+  - { check: php.open-redirect, file: "app/Http/Controllers/OrderController.php", line: 42 }
+  - { check: php.path-traversal, file: "app/Http/Controllers/OrderController.php", line: 48 }
+  - { check: php.sql-injection, file: "app/Http/Controllers/OrderController.php", line: 14 }
+  - { check: php.tls-verify-off, file: "app/Http/Controllers/OrderController.php", line: 74 }
+  - { check: php.unserialize, file: "app/Http/Controllers/OrderController.php", line: 36 }
+  - { check: php.weak-password-hash, file: "app/Http/Controllers/OrderController.php", line: 82 }
+  - { check: php.weak-random, file: "app/Http/Controllers/OrderController.php", line: 54 }
+  - { check: php.weak-random, file: "app/Http/Controllers/OrderController.php", line: 55 }
+  - { check: quality.no-ci, file: "", line: 0 }
+  - { check: quality.no-tests, file: "", line: 0 }

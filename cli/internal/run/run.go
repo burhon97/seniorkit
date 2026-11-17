@@ -1551,6 +1551,14 @@ func allowedTools(scopes []detect.Workspace) []string {
 		if f.Has("language", "rust") {
 			add("Bash(cargo:*)", "Bash(rustc:*)", "Bash(rustup:*)", "Bash(rustfmt:*)")
 		}
+		// Laravel and Symfony apps ship a package.json for their assets, so PHP
+		// also adds its tools whatever the other languages are.
+		if f.Has("language", "php") {
+			add("Bash(php:*)", "Bash(composer:*)")
+			for _, t := range []string{"phpunit", "pest", "phpstan", "psalm", "pint", "php-cs-fixer", "phpcs", "phpcbf"} {
+				add("Bash(./vendor/bin/" + t + ":*)")
+			}
+		}
 		switch {
 		case f.Has("language", "typescript"):
 			add("Bash(npm:*)", "Bash(npx:*)", "Bash(node:*)")

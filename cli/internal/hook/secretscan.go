@@ -95,7 +95,7 @@ func scanCommit(ctx context.Context, root string, sc *secrets.Scanner, c Commit)
 	}
 	var env []string
 	for _, f := range files {
-		if secrets.IsEnvFile(f) {
+		if sc.IsLocalEnvFile(f) {
 			env = append(env, f)
 		}
 	}
@@ -209,7 +209,7 @@ func ScanRange(ctx context.Context, root, from, to string) Result {
 	}
 	var env []string
 	for _, f := range splitZ(names) {
-		if secrets.IsEnvFile(f) {
+		if sc.IsLocalEnvFile(f) {
 			env = append(env, f)
 		}
 	}
