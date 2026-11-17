@@ -88,3 +88,25 @@ func TestNuxtTypecheckCommand(t *testing.T) {
 		})
 	}
 }
+
+// Vite installed only for Vitest in an API (the `nest new` starter) is not a
+// frontend: no frontend agents or skills, and no single-page-app stack line.
+func TestViteForTestsIsNotAFrontend(t *testing.T) {
+	dir := t.TempDir()
+	pkg := `{"dependencies": {"@nestjs/core": "12.0.1"}, "devDependencies": {"typescript": "6.0.3", "vite": "8.0.0", "vitest": "4.1.2"}}`
+	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(pkg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := Build(dir, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range plan.Files {
+		if strings.Contains(f.Path, "frontend") {
+			t.Errorf("frontend asset for a NestJS API: %s", f.Path)
+		}
+		if f.Path == "CLAUDE.md" && strings.Contains(string(f.After), "single-page app") {
+			t.Errorf("SPA stack line for a NestJS API:\n%s", f.After)
+		}
+	}
+}

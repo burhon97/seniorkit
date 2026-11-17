@@ -1,0 +1,11 @@
+# Facets that detection must produce for this fixture (golden: SC1).
+facets:
+  framework: [svelte, sveltekit, vite]
+  language: [typescript]
+  lint: [eslint]
+  package_manager: [npm]
+  script: [build, check, dev, lint, prepare, preview, test]
+  test: [testing-library, vitest]
+  typechecker: [svelte-check, tsc]
+  typegen: [sveltekit]
+  validation: [zod]

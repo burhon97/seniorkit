@@ -418,7 +418,7 @@ var frameworkFacets = []string{"framework", "router"}
 
 // frameworkNames spells facet values the way their projects do.
 var frameworkNames = map[string]string{
-	"next": "Next.js", "react": "React", "vite": "Vite", "vue": "Vue", "nuxt": "Nuxt", "angular": "Angular", "express": "Express", "fastify": "Fastify",
+	"next": "Next.js", "react": "React", "vite": "Vite", "vue": "Vue", "nuxt": "Nuxt", "angular": "Angular", "svelte": "Svelte", "sveltekit": "SvelteKit", "nestjs": "NestJS", "express": "Express", "fastify": "Fastify",
 	"django": "Django", "fastapi": "FastAPI", "flask": "Flask",
 	"spring-boot": "Spring Boot", "quarkus": "Quarkus", "micronaut": "Micronaut",
 	"qt": "Qt", "aspnetcore": "ASP.NET Core", "blazor": "Blazor", "worker": "Worker Service",

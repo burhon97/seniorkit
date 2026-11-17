@@ -29,7 +29,7 @@
     },
     "rules": {
       "type": "array",
-      "maxItems": 40,
+      "maxItems": 60,
       "items": { "$ref": "#/$defs/rule" }
     },
     "verify": {

@@ -10,10 +10,10 @@ Framework: {{facet "framework"}}.
 ## Start the app
 
 ```sh
-{{if has "script" "dev"}}{{run "dev"}}{{else}}{{if has "script" "build"}}{{run "build"}} && {{end}}{{if has "script" "start"}}{{run "start"}}{{else if has "framework" "angular"}}npx --no-install ng serve{{else if has "framework" "nuxt"}}npx --no-install nuxi dev{{else}}npx --no-install vite{{end}}{{end}}
+{{if has "script" "dev"}}{{run "dev"}}{{else}}{{if has "script" "build"}}{{run "build"}} && {{end}}{{if has "script" "start"}}{{run "start"}}{{else if has "framework" "angular"}}npx --no-install ng serve{{else if has "framework" "nuxt"}}npx --no-install nuxi dev{{else if has "framework" "sveltekit"}}npx --no-install vite dev{{else}}npx --no-install vite{{end}}{{end}}
 ```
 
-Run it in the background and wait until the URL responds ({{if has "framework" "next"}}`http://localhost:3000`{{else if has "framework" "nuxt"}}`http://localhost:3000`{{else if has "framework" "angular"}}`http://localhost:4200`{{else if has "framework" "vite"}}`http://localhost:5173`{{else}}the URL the command prints{{end}}). Stop it when you are done. If the port is already taken (`lsof -i :<port>`), start on a free one instead{{if has "framework" "next"}} (`-- -p 3100`){{else if has "framework" "nuxt"}} (`-- --port 3100`){{else if has "framework" "angular"}} (`-- --port 4300`){{end}} and use that URL; never stop a process you did not start. If the app calls an API, start that too, or note which flows you could not test.
+Run it in the background and wait until the URL responds ({{if has "framework" "next"}}`http://localhost:3000`{{else if has "framework" "nuxt"}}`http://localhost:3000`{{else if has "framework" "angular"}}`http://localhost:4200`{{else if has "framework" "vite"}}`http://localhost:5173`{{else}}the URL the command prints{{end}}). Stop it when you are done. If the port is already taken (`lsof -i :<port>`), start on a free one instead{{if has "framework" "next"}} (`-- -p 3100`){{else if has "framework" "nuxt"}} (`-- --port 3100`){{else if has "framework" "angular"}} (`-- --port 4300`){{else if has "framework" "vite"}} (`-- --port 5174`){{end}} and use that URL; never stop a process you did not start. If the app calls an API, start that too, or note which flows you could not test.
 
 ## Tools
 
@@ -21,7 +21,7 @@ Run it in the background and wait until the URL responds ({{if has "framework" "
 {{- if has "test" "playwright"}}
 - **Playwright** is installed: run the existing end-to-end suite with `npx playwright test`, and for one-off checks a scratch script outside the repository.
 {{- end}}
-- **Without a browser**, fetch pages with `curl -s -o /dev/null -w "%{http_code}"` and inspect the HTML{{if has "framework" "next"}} (server-rendered content is in it){{else if has "framework" "nuxt"}} (server-rendered content is in it){{end}}; report the flows that need a browser as not tested.
+- **Without a browser**, fetch pages with `curl -s -o /dev/null -w "%{http_code}"` and inspect the HTML{{if has "framework" "next"}} (server-rendered content is in it){{else if has "framework" "nuxt"}} (server-rendered content is in it){{else if has "framework" "sveltekit"}} (server-rendered content is in it){{end}}; report the flows that need a browser as not tested.
 
 ## Checklist for every page and flow
 

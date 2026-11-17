@@ -1,11 +1,11 @@
 ---
 name: typescript-frontend-architecture
-description: {{if has "framework" "angular"}}Design and build Angular components, services, and feature folders in this TypeScript frontend the way a senior engineer would - standalone components, signals, typed inputs, clear ownership. Use when creating or refactoring a component, service, route, or feature folder.{{else if has "framework" "vue"}}Design and build Vue components, composables, and feature modules in this TypeScript frontend the way a senior engineer would - single-file components with script setup, typed props, clear ownership. Use when creating or refactoring a component, composable, page, or feature folder.{{else}}Design and build React components, hooks, and feature modules in this TypeScript frontend the way a senior engineer would - composition over configuration, clear ownership, typed props. Use when creating or refactoring a component, hook, page, or feature folder.{{end}}
+description: {{if has "framework" "angular"}}Design and build Angular components, services, and feature folders in this TypeScript frontend the way a senior engineer would - standalone components, signals, typed inputs, clear ownership. Use when creating or refactoring a component, service, route, or feature folder.{{else if has "framework" "svelte"}}Design and build Svelte components, state modules, and feature folders in this TypeScript frontend the way a senior engineer would - Svelte 5 runes, typed props, clear ownership. Use when creating or refactoring a component, route, state module, or feature folder.{{else if has "framework" "vue"}}Design and build Vue components, composables, and feature modules in this TypeScript frontend the way a senior engineer would - single-file components with script setup, typed props, clear ownership. Use when creating or refactoring a component, composable, page, or feature folder.{{else}}Design and build React components, hooks, and feature modules in this TypeScript frontend the way a senior engineer would - composition over configuration, clear ownership, typed props. Use when creating or refactoring a component, hook, page, or feature folder.{{end}}
 ---
 
 # Frontend architecture
 
-Framework: {{facet "framework"}}. Before writing, find the closest existing feature and mirror its folder layout, naming, and the primitives it uses (design-system components, {{if has "framework" "angular"}}services{{else if has "framework" "vue"}}composables{{else}}hooks{{end}}, API client). Never introduce a second way of doing something the codebase already does.
+Framework: {{facet "framework"}}. Before writing, find the closest existing feature and mirror its folder layout, naming, and the primitives it uses (design-system components, {{if has "framework" "angular"}}services{{else if has "framework" "svelte"}}state modules{{else if has "framework" "vue"}}composables{{else}}hooks{{end}}, API client). Never introduce a second way of doing something the codebase already does.
 
 {{if has "framework" "angular"}}## Structure
 
@@ -28,6 +28,30 @@ Framework: {{facet "framework"}}. Before writing, find the closest existing feat
 - Inject with `inject()`. App-wide services use `providedIn: 'root'`; feature state is provided on the feature route.
 - A service does one thing and is named for it (`InvoiceTotalsService`). Expose signals or observables, never mutable fields.
 - Every subscription ends: prefer `toSignal()` or the `async` pipe; otherwise `takeUntilDestroyed()`. No nested `subscribe` calls; compose with RxJS operators.
+
+{{else if has "framework" "svelte"}}## Structure
+
+- **Feature folders.** Group by feature (`lib/features/billing/{components,state,api}`), not by file type. A feature exposes a small public `index.ts`; other features import only from it.
+- **Layers flow one way:** {{if has "framework" "sveltekit"}}`routes/`{{else}}app and pages{{end}} -> features -> shared UI and libs (`$lib`). Shared code never imports from a feature.
+{{- if has "framework" "sveltekit"}}
+- **Server and universal code.** `+page.server.ts`, `+server.ts`, `hooks.server.ts`, and `$lib/server/` run only on the server; `+page.ts` and components run on both. Load data in `load` functions, not in `onMount`, and guard browser-only APIs with `browser` from `$app/environment`.
+{{- end}}
+- **Keep files small.** One component per `.svelte` file; extract when a component passes ~150 lines or mixes data loading, state, and markup.
+
+## Components
+
+1. **Props are the contract.** Svelte 5 runes only in new code: `let { title, onsave }: Props = $props()` with a typed `Props`; no `export let`, no `any`. Prefer a `variant` union over many booleans; use snippets (`{#snippet}`, `{@render}`) for layout.
+2. **One-way data flow.** Never mutate props; raise events through callback props (`onsave`) or use `$bindable()` deliberately for two-way bindings.
+3. **Presentational vs. container.** Data loading and mutations live in {{if has "framework" "sveltekit"}}`load` functions, form actions, or {{end}}state modules; leaf components render props and call callbacks, so they are easy to test and reuse.
+4. **Derive, don't sync.** Use `$derived` for computed values. Never copy props into `$state`, and never use `$effect` to keep two states in sync; `$effect` is for side effects on the outside world.
+5. **Stable identity.** Key every `{#each}` that can reorder (`{#each items as item (item.id)}`).
+6. **Errors and loading.** Every async view has loading, empty, and error states (`{#await}`{{if has "framework" "sveltekit"}}, `+error.svelte`{{end}}); catch subtree failures with `<svelte:boundary>`.
+
+## Shared state
+
+- Share state through a `.svelte.ts` module that exports `$state` objects or a class with `$state` fields, or through context (`setContext`/`getContext`){{if has "framework" "sveltekit"}}; never module-level state that holds per-user data on the server, where it leaks between requests{{end}}.
+- A state module does one thing and is named for it (`invoiceTotals.svelte.ts`).
+- `$effect` that subscribes, listens, or times out returns a cleanup function.
 
 {{else if has "framework" "vue"}}## Structure
 
@@ -83,6 +107,6 @@ Framework: {{facet "framework"}}. Before writing, find the closest existing feat
 - The change reuses existing primitives, adds no cross-feature imports, and has tests for its behavior.
 - Typecheck and lint pass:
 ```sh
-{{if has "script" "typecheck"}}{{run "typecheck"}}{{else if has "script" "type-check"}}{{run "type-check"}}{{else}}npx --no-install {{if has "typechecker" "vue-tsc"}}vue-tsc{{if has "tsconfig" "solution"}} -b{{end}}{{else if has "framework" "angular"}}ngc -p tsconfig.app.json{{else}}tsc{{if has "tsconfig" "solution"}} -b{{end}}{{end}} --noEmit{{end}}
+{{if has "script" "typecheck"}}{{run "typecheck"}}{{else if has "script" "type-check"}}{{run "type-check"}}{{else if and (has "script" "check") (has "typechecker" "svelte-check") (not (has "typechecker" "vue-tsc"))}}{{run "check"}}{{else if and (has "typechecker" "svelte-check") (not (has "typechecker" "vue-tsc"))}}npx --no-install svelte-check{{else}}npx --no-install {{if has "typechecker" "vue-tsc"}}vue-tsc{{if has "tsconfig" "solution"}} -b{{end}}{{else if has "framework" "angular"}}ngc -p tsconfig.app.json{{else}}tsc{{if has "tsconfig" "solution"}} -b{{end}}{{end}} --noEmit{{end}}
 {{if has "script" "lint"}}{{run "lint"}}{{end}}
 ```
