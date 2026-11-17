@@ -274,3 +274,43 @@ func copyFixture(t *testing.T, src string) string {
 	}
 	return dst
 }
+
+// Line-anchored checks report the line of the call, not a blank line above it
+// (a `^\s*` anchor spans newlines and used to report the line before).
+func TestAnchoredChecksReportTheMatchingLine(t *testing.T) {
+	body := "void f(void) {\n\n    setuid(0);\n\n    umask(0);\n\n    delete p;\n\n    mu.lock();\n}\n"
+	tests := []struct {
+		name, build, file string
+		want              []string
+	}{
+		{"c", "project(x C)\n", "main.c", []string{"c.setid-unchecked main.c:3", "c.world-writable main.c:5"}},
+		{"cpp", "project(x CXX)\n", "main.cpp", []string{
+			"cpp.setid-unchecked main.cpp:3", "cpp.world-writable main.cpp:5", "cpp.raw-delete main.cpp:7", "cpp.manual-lock main.cpp:9",
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for name, content := range map[string]string{"CMakeLists.txt": tt.build, tt.file: body} {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			rep, err := Audit(context.Background(), dir, Options{ToolVersion: "test", Now: fixedNow})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, f := range rep.Findings {
+				if f.File == tt.file {
+					got = append(got, key(f.CheckID, f.File, f.Line))
+				}
+			}
+			for _, w := range tt.want {
+				if !slices.Contains(got, w) {
+					t.Errorf("missing %s in %v", w, got)
+				}
+			}
+		})
+	}
+}

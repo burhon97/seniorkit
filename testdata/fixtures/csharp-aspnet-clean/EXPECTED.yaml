@@ -1,0 +1,18 @@
+# Facets detection must produce (SC1). A clean fixture plants no issues.
+facets:
+  api: [minimal]
+  auth: [jwt]
+  compiler: [nullable, warnings-as-errors]
+  database: [sqlite]
+  deploy: [docker]
+  entry: [slnx]
+  format: [dotnet-format]
+  framework: [aspnetcore]
+  language: [csharp]
+  lint: [analyzers]
+  migrations: [efcore]
+  orm: [efcore]
+  packages: [central]
+  target_framework: [net10]
+  test: [xunit]
+  test_runner: [mtp]

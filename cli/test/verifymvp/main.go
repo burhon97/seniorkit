@@ -42,6 +42,8 @@ const (
 	minPythonTypes  = 12              // SC17
 	minJavaTypes    = 15              // SC18
 	minCTypes       = 15              // SC19
+	minCppTypes     = 15              // SC20
+	minCsharpTypes  = 15              // SC21
 	propertyTest    = "TestPropertyUserTextPreserved"
 )
 
@@ -119,6 +121,8 @@ func main() {
 		{"SC17", fmt.Sprintf("Python fixtures meet SC1-SC4 and SC14 with >= %d Python issue types", minPythonTypes)},
 		{"SC18", fmt.Sprintf("Java fixtures meet SC1-SC4 and SC14 with >= %d Java issue types", minJavaTypes)},
 		{"SC19", fmt.Sprintf("C fixtures meet SC1-SC4 and SC14 with >= %d C issue types", minCTypes)},
+		{"SC20", fmt.Sprintf("C++ fixtures meet SC1-SC4 and SC14 with >= %d C++ issue types", minCppTypes)},
+		{"SC21", fmt.Sprintf("C# fixtures meet SC1-SC4 and SC14 with >= %d C# issue types", minCsharpTypes)},
 	} {
 		sc[c[0]] = &result{id: c[0], title: c[1]}
 	}
@@ -196,6 +200,8 @@ func main() {
 	checkStack(sc, sc["SC17"], "Python", "python", minPythonTypes, names, issueTypes)
 	checkStack(sc, sc["SC18"], "Java", "java", minJavaTypes, names, issueTypes)
 	checkStack(sc, sc["SC19"], "C", "c", minCTypes, names, issueTypes)
+	checkStack(sc, sc["SC20"], "C++", "cpp", minCppTypes, names, issueTypes)
+	checkStack(sc, sc["SC21"], "C#", "csharp", minCsharpTypes, names, issueTypes)
 	if len(issueTypes) < minIssueTypes {
 		sc["SC3"].failf("vulnerable fixtures exercise %d issue types", len(issueTypes))
 	}
@@ -204,7 +210,7 @@ func main() {
 	checkBaseline(sc["SC15"], work)
 
 	failed := 0
-	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7", "SC8", "SC11", "SC14", "SC15", "SC17", "SC18", "SC19"} {
+	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7", "SC8", "SC11", "SC14", "SC15", "SC17", "SC18", "SC19", "SC20", "SC21"} {
 		r := sc[id]
 		status := "PASS"
 		if len(r.fails) > 0 {
@@ -373,7 +379,7 @@ func checkSARIF(r *result, schema *jsonschema.Schema, name, dir string) {
 	}
 }
 
-// checkStack is SC17 (Python), SC18 (Java), and SC19 (C): the stack's fixtures pass the
+// checkStack is SC17 (Python), SC18 (Java), SC19 (C), SC20 (C++), and SC21 (C#): the stack's fixtures pass the
 // per-fixture criteria (their failures carry the fixture name) and exercise
 // at least minTypes of the pack's checks. lang is the language facet value
 // and the pack id that prefixes its check ids.

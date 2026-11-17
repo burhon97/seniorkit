@@ -76,7 +76,7 @@ export function CreateApiKeyButton() {
           }
         >
           <div className="sk-codeblock">
-            <pre>
+            <pre tabIndex={0}>
               <code aria-label={`API key ${created.name}`}>{created.key}</code>
             </pre>
             <CopyButton text={created.key} label="Copy key" />

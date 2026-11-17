@@ -1,0 +1,54 @@
+# Facets detection must produce (SC1) and every issue planted in this fixture (SC3, SC21).
+# The audit benchmark requires exactly these findings: check id, file, and line (0 = file-level).
+facets:
+  api: [controllers]
+  auth: [jwt]
+  database: [sqlserver]
+  entry: [sln]
+  framework: [aspnetcore]
+  language: [csharp]
+  orm: [dapper, efcore]
+  target_framework: [net8]
+findings:
+  - { check: ai.missing-agents-md, file: "", line: 0 }
+  - { check: ai.missing-claude-md, file: "", line: 0 }
+  - { check: ai.no-hooks, file: "", line: 0 }
+  - { check: csharp.async-void, file: "src/Shop.Api/Services/LegacyService.cs", line: 47 }
+  - { check: csharp.blocking-async, file: "src/Shop.Api/Services/LegacyService.cs", line: 62 }
+  - { check: csharp.command-injection, file: "src/Shop.Api/Controllers/ProductsController.cs", line: 56 }
+  - { check: csharp.connection-string-password, file: "src/Shop.Api/appsettings.json", line: 3 }
+  - { check: csharp.console-logging, file: "src/Shop.Api/Services/LegacyService.cs", line: 77 }
+  - { check: csharp.cookie-insecure, file: "src/Shop.Api/Program.cs", line: 22 }
+  - { check: csharp.cors-any-origin, file: "src/Shop.Api/Program.cs", line: 12 }
+  - { check: csharp.csrf-disabled, file: "src/Shop.Api/Controllers/ProductsController.cs", line: 44 }
+  - { check: csharp.dbcontext-singleton, file: "src/Shop.Api/Program.cs", line: 10 }
+  - { check: csharp.empty-catch, file: "src/Shop.Api/Services/LegacyService.cs", line: 79 }
+  - { check: csharp.error-details-exposed, file: "src/Shop.Api/Program.cs", line: 26 }
+  - { check: csharp.error-details-exposed, file: "src/Shop.Api/appsettings.json", line: 5 }
+  - { check: csharp.httpclient-per-call, file: "src/Shop.Api/Services/LegacyService.cs", line: 43 }
+  - { check: csharp.httpclient-per-call, file: "src/Shop.Api/Services/LegacyService.cs", line: 61 }
+  - { check: csharp.insecure-random, file: "src/Shop.Api/Services/LegacyService.cs", line: 28 }
+  - { check: csharp.jwt-literal-key, file: "src/Shop.Api/Program.cs", line: 19 }
+  - { check: csharp.jwt-validation-off, file: "src/Shop.Api/Program.cs", line: 17 }
+  - { check: csharp.jwt-validation-off, file: "src/Shop.Api/Program.cs", line: 18 }
+  - { check: csharp.lock-on-public, file: "src/Shop.Api/Services/LegacyService.cs", line: 67 }
+  - { check: csharp.no-analyzers, file: "", line: 0 }
+  - { check: csharp.nullable-disabled, file: "", line: 0 }
+  - { check: csharp.open-redirect, file: "src/Shop.Api/Controllers/ProductsController.cs", line: 42 }
+  - { check: csharp.path-traversal-upload, file: "src/Shop.Api/Controllers/ProductsController.cs", line: 35 }
+  - { check: csharp.raw-html, file: "src/Shop.Api/Views/Products/Details.cshtml", line: 3 }
+  - { check: csharp.sensitive-data-logging, file: "src/Shop.Api/Program.cs", line: 11 }
+  - { check: csharp.sql-injection, file: "src/Shop.Api/Controllers/ProductsController.cs", line: 28 }
+  - { check: csharp.sql-injection, file: "src/Shop.Api/Data/ShopDbContext.cs", line: 13 }
+  - { check: csharp.thread-sleep, file: "src/Shop.Api/Services/LegacyService.cs", line: 69 }
+  - { check: csharp.throw-ex, file: "src/Shop.Api/Services/LegacyService.cs", line: 55 }
+  - { check: csharp.tls-no-verify, file: "src/Shop.Api/Services/LegacyService.cs", line: 42 }
+  - { check: csharp.unsafe-deserialization, file: "src/Shop.Api/Controllers/ProductsController.cs", line: 48 }
+  - { check: csharp.vulnerable-dependency, file: "src/Shop.Api/Shop.Api.csproj", line: 10 }
+  - { check: csharp.warnings-not-errors, file: "", line: 0 }
+  - { check: csharp.weak-cipher, file: "src/Shop.Api/Services/LegacyService.cs", line: 20 }
+  - { check: csharp.weak-cipher, file: "src/Shop.Api/Services/LegacyService.cs", line: 22 }
+  - { check: csharp.weak-hash, file: "src/Shop.Api/Services/LegacyService.cs", line: 14 }
+  - { check: csharp.xxe, file: "src/Shop.Api/Services/LegacyService.cs", line: 34 }
+  - { check: quality.no-ci, file: "", line: 0 }
+  - { check: quality.no-tests, file: "", line: 0 }

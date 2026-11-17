@@ -39,7 +39,7 @@ In your AI tool, run `/seniorkit:init` (Claude Code) or `$seniorkit-init` (Codex
 seniorkit init
 ```
 
-SeniorKit detects your stack (TypeScript with React, Next.js, or Node; Go; Python with Django, FastAPI, or Flask, managed by uv, Poetry, or pip; Java with Spring Boot, Quarkus, or Micronaut, built with Maven or Gradle; or C built with CMake, Make, or Meson), shows a diff of every file, and writes only what you approve. Your own text outside the SeniorKit blocks is never changed. Run `seniorkit update` after your stack changes.
+SeniorKit detects your stack (TypeScript with React, Next.js, or Node; Go; Python with Django, FastAPI, or Flask, managed by uv, Poetry, or pip; Java with Spring Boot, Quarkus, or Micronaut, built with Maven or Gradle; C or C++ built with CMake, Make, or Meson; or C# on .NET, including ASP.NET Core), shows a diff of every file, and writes only what you approve. Your own text outside the SeniorKit blocks is never changed. Run `seniorkit update` after your stack changes.
 
 **Claude Code or Codex: SeniorKit works it out.** Started from Claude Code, it writes `CLAUDE.md`, `AGENTS.md`, and `.claude/` (agents, skills, hooks). Started from Codex, it writes `AGENTS.md`, `.codex/agents/` and `.codex/hooks.json`, and `.agents/skills/`. A project set up for one tool keeps it when the other runs init, so a team can use both. From a plain terminal it uses the tools the project already has, else the ones installed. `--agent claude|codex|both` chooses yourself.
 

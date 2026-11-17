@@ -113,3 +113,47 @@ func TestPythonHookCommands(t *testing.T) {
 		}
 	}
 }
+
+// dotnet build refuses to choose between two solutions or projects at the
+// root, so the C# hook runs only when exactly one kind is there.
+func TestCsharpHookCommands(t *testing.T) {
+	packs, err := pack.LoadAll(pack.Embedded())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := NewAssets(packs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		entry []string
+		test  bool
+		want  string
+	}{
+		{[]string{"slnx"}, true, "dotnet build --nologo|dotnet test --nologo --no-build"},
+		{[]string{"sln"}, false, "dotnet build --nologo"},
+		{[]string{"csproj"}, true, "dotnet build --nologo|dotnet test --nologo --no-build"},
+		{[]string{"csproj", "sln"}, true, ""},
+		{[]string{"sln", "slnx"}, true, ""},
+		{nil, true, ""},
+	} {
+		facets := map[string][]string{"language": {"csharp"}}
+		if tt.entry != nil {
+			facets["entry"] = tt.entry
+		}
+		if tt.test {
+			facets["test"] = []string{"xunit"}
+		}
+		cmds, err := a.Verify([]string{"csharp"}, Data{Facets: facets})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, c := range cmds {
+			got = append(got, strings.Join(c.Argv, " "))
+		}
+		if strings.Join(got, "|") != tt.want {
+			t.Errorf("entry %v, test %v: verify %q, want %q", tt.entry, tt.test, got, tt.want)
+		}
+	}
+}

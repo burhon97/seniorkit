@@ -95,6 +95,10 @@ var catalog = []Tool{
 	{Name: "make", Package: "make", Methods: []Method{winget("GnuWin32.Make")}, Manual: "https://www.gnu.org/software/make/"},
 	{Name: "cppcheck", Package: "Cppcheck", Methods: []Method{brew("cppcheck"), winget("Cppcheck.Cppcheck")}, Manual: "https://cppcheck.sourceforge.io/"},
 
+	{Name: "dotnet", Package: "the .NET SDK", Probe: []string{"--version"},
+		Methods: []Method{{OS: mac, Argv: []string{"brew", "install", "--cask", "dotnet-sdk"}}, winget("Microsoft.DotNet.SDK.10")},
+		Manual:  "https://dotnet.microsoft.com/download"},
+
 	{Name: "git", Package: "git", Methods: []Method{brew("git"), winget("Git.Git")}, Manual: "https://git-scm.com/downloads"},
 }
 
