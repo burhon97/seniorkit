@@ -38,6 +38,10 @@ func IsTestFile(p string) bool {
 			}
 		}
 	}
+	// PHP: FooTest.php (PHPUnit and Pest); suites live in tests/.
+	if strings.HasSuffix(base, "Test.php") {
+		return true
+	}
 	// Rust: a tests.rs module file and foo_test.rs; integration tests live in tests/.
 	if strings.HasSuffix(base, ".rs") {
 		stem := strings.TrimSuffix(base, ".rs")

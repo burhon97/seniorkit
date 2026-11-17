@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"path/filepath"
 	"slices"
@@ -297,8 +298,50 @@ func auditFindings(format string, r runResult) (vulns string, ok bool) {
 			}
 		}
 		return strings.Join(lines, "\n"), true
+	case "composer-audit":
+		return composerAuditFindings(r.Output)
 	}
 	return "", false
+}
+
+// composerAuditFindings reads `composer audit --format=json`. Composer prints
+// "advisories": [] when there are none and an object keyed by package
+// otherwise. Advisories rated low or medium do not block; unrated ones do,
+// like pip-audit's.
+func composerAuditFindings(out string) (vulns string, ok bool) {
+	var doc struct {
+		Advisories json.RawMessage `json:"advisories"`
+	}
+	if err := json.Unmarshal([]byte(jsonPart(out)), &doc); err != nil || len(doc.Advisories) == 0 {
+		return "", false
+	}
+	if strings.HasPrefix(strings.TrimSpace(string(doc.Advisories)), "[") {
+		return "", true
+	}
+	var byPkg map[string][]struct {
+		PackageName      string `json:"packageName"`
+		AffectedVersions string `json:"affectedVersions"`
+		Title            string `json:"title"`
+		CVE              string `json:"cve"`
+		Severity         string `json:"severity"`
+	}
+	if err := json.Unmarshal(doc.Advisories, &byPkg); err != nil {
+		return "", false
+	}
+	var lines []string
+	for _, pkg := range slices.Sorted(maps.Keys(byPkg)) {
+		for _, a := range byPkg[pkg] {
+			if sev := strings.ToLower(a.Severity); sev == "low" || sev == "medium" {
+				continue
+			}
+			id := a.CVE
+			if id == "" {
+				id = a.Title
+			}
+			lines = append(lines, fmt.Sprintf("%s %s: %s", pkg, a.AffectedVersions, id))
+		}
+	}
+	return strings.Join(lines, "\n"), true
 }
 
 type pipAuditDep struct {

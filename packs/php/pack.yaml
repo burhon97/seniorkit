@@ -1,0 +1,695 @@
+# PHP pack: Composer projects (Laravel, Symfony, Slim, plain PHP) and WordPress plugins and themes.
+schema: 1
+id: php
+version: 0.1.0
+name: PHP (Composer)
+detect:
+  # A Composer manifest at the package root, or a WordPress plugin or theme (often
+  # without Composer). Dependencies are matched as JSON paths in composer.json, never
+  # resolved; composer.lock is used only for the lockfile facet.
+  applies:
+    - file_exists: composer.json
+    - content_regex: { files: "*.php", pattern: '(?m)^[ \t/*#]*Plugin Name:' }
+    - content_regex: { files: "style.css", pattern: '(?m)^[ \t/*]*Theme Name:' }
+  facets:
+    - facet: language
+      value: php
+      any:
+        - file_exists: composer.json
+        - glob: "**/*.php"
+    # composer.json "type": a library ships without its lockfile.
+    - facet: composer_type
+      value: library
+      any:
+        - content_regex: { files: composer.json, pattern: '"type"\s*:\s*"library"' }
+    - facet: framework
+      value: laravel
+      any:
+        - json_path: { file: composer.json, path: require.laravel/framework }
+    - facet: framework
+      value: symfony
+      any:
+        - json_path: { file: composer.json, path: require.symfony/framework-bundle }
+    - facet: framework
+      value: slim
+      any:
+        - json_path: { file: composer.json, path: require.slim/slim }
+    - facet: framework
+      value: wordpress
+      any:
+        - content_regex: { files: "*.php", pattern: '(?m)^[ \t/*#]*Plugin Name:' }
+        - content_regex: { files: "style.css", pattern: '(?m)^[ \t/*]*Theme Name:' }
+        - file_exists: wp-config.php
+        - json_path: { file: composer.json, path: require.johnpbloch/wordpress }
+        - json_path: { file: composer.json, path: require.roots/wordpress }
+    - facet: orm
+      value: eloquent
+      any:
+        - json_path: { file: composer.json, path: require.laravel/framework }
+        - json_path: { file: composer.json, path: require.illuminate/database }
+    - facet: orm
+      value: doctrine
+      any:
+        - json_path: { file: composer.json, path: require.doctrine/orm }
+    - facet: database
+      value: postgres
+      any:
+        - content_regex: { files: ".env.example", pattern: '(?m)^DB_CONNECTION=pgsql|^DATABASE_URL="?postgres' }
+    - facet: database
+      value: mysql
+      any:
+        - content_regex: { files: ".env.example", pattern: '(?m)^DB_CONNECTION=(?:mysql|mariadb)|^DATABASE_URL="?mysql' }
+    - facet: database
+      value: sqlite
+      any:
+        - content_regex: { files: ".env.example", pattern: '(?m)^DB_CONNECTION=sqlite|^DATABASE_URL="?sqlite' }
+    - facet: auth
+      value: sanctum
+      any:
+        - json_path: { file: composer.json, path: require.laravel/sanctum }
+    - facet: auth
+      value: passport
+      any:
+        - json_path: { file: composer.json, path: require.laravel/passport }
+    - facet: auth
+      value: symfony-security
+      any:
+        - json_path: { file: composer.json, path: require.symfony/security-bundle }
+    - facet: templates
+      value: blade
+      any:
+        - glob: "resources/views/**/*.blade.php"
+    - facet: templates
+      value: twig
+      any:
+        - json_path: { file: composer.json, path: require.twig/twig }
+        - json_path: { file: composer.json, path: require.symfony/twig-bundle }
+    - facet: test
+      value: pest
+      any:
+        - json_path: { file: composer.json, path: require-dev.pestphp/pest }
+    - facet: test
+      value: phpunit
+      any:
+        - json_path: { file: composer.json, path: require-dev.phpunit/phpunit }
+        - json_path: { file: composer.json, path: require-dev.symfony/phpunit-bridge }
+    - facet: static
+      value: phpstan
+      any:
+        - json_path: { file: composer.json, path: require-dev.phpstan/phpstan }
+        - json_path: { file: composer.json, path: require-dev.larastan/larastan }
+        - json_path: { file: composer.json, path: require-dev.szepeviktor/phpstan-wordpress }
+    - facet: static
+      value: psalm
+      any:
+        - json_path: { file: composer.json, path: require-dev.vimeo/psalm }
+    - facet: format
+      value: pint
+      any:
+        - json_path: { file: composer.json, path: require-dev.laravel/pint }
+    - facet: format
+      value: php-cs-fixer
+      any:
+        - json_path: { file: composer.json, path: require-dev.friendsofphp/php-cs-fixer }
+    - facet: format
+      value: phpcs
+      any:
+        - json_path: { file: composer.json, path: require-dev.squizlabs/php_codesniffer }
+    - facet: lockfile
+      value: composer
+      any:
+        - file_exists: composer.lock
+    # `php artisan test` runs PHPUnit or Pest with Laravel's environment.
+    - facet: entry
+      value: artisan
+      any:
+        - file_exists: artisan
+    - facet: composer_script
+      any:
+        - json_keys: { file: composer.json, path: scripts }
+# Commands the pre-commit hook runs before Claude commits (see verify in the schema).
+# vendor/bin tools run from the package directory; nothing runs when Composer has not installed them.
+verify:
+  - name: format
+    run: "./vendor/bin/pint --test"
+    when: 'format == "pint"'
+  - name: format
+    run: "./vendor/bin/php-cs-fixer check --diff"
+    when: 'format == "php-cs-fixer" && format != "pint"'
+  - name: lint
+    run: "./vendor/bin/phpcs"
+    when: 'format == "phpcs" && !(format in ["pint", "php-cs-fixer"])'
+  - name: static
+    run: "./vendor/bin/phpstan analyse --no-progress --memory-limit=1G"
+    when: 'static == "phpstan"'
+  - name: static
+    run: "./vendor/bin/psalm --no-progress"
+    when: 'static == "psalm" && static != "phpstan"'
+  - name: test
+    run: "composer test"
+    when: 'composer_script == "test"'
+  - name: test
+    run: "php artisan test"
+    when: 'entry == "artisan" && test in ["phpunit", "pest"] && composer_script != "test"'
+  - name: test
+    run: "./vendor/bin/{{if has \"test\" \"pest\"}}pest{{else}}phpunit{{end}}"
+    when: 'test in ["phpunit", "pest"] && entry != "artisan" && composer_script != "test"'
+# Composer checks composer.lock against the Packagist advisories (it needs the network).
+dep_audit:
+  - run: "composer audit --locked --format=json"
+    format: composer-audit
+    files: [composer.json, composer.lock]
+    when: 'lockfile == "composer"'
+roles:
+  backend: ""
+skills:
+  - id: php-api-endpoint
+    template: templates/skills/php-api-endpoint.md
+    when: 'framework in ["laravel", "symfony", "slim"]'
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: php-database
+    template: templates/skills/php-database.md
+    when: 'orm in ["eloquent", "doctrine"] || framework == "wordpress"'
+    role: backend
+  - id: php-templates
+    template: templates/skills/php-templates.md
+    when: 'templates in ["blade", "twig"] || framework == "wordpress"'
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: php-wordpress
+    template: templates/skills/php-wordpress.md
+    when: 'framework == "wordpress"'
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: php-errors-observability
+    template: templates/skills/php-errors-observability.md
+    role: backend
+  - id: php-testing
+    template: templates/skills/php-testing.md
+    role: backend
+    agents: [dev, reviewer, test]
+  - id: php-security
+    template: templates/skills/php-security.md
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: php-qa
+    template: templates/skills/php-qa.md
+    role: backend
+    agents: [qa]
+# Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
+checks:
+  - id: php.sql-injection
+    category: security
+    severity: high
+    confidence: 0.8
+    title: SQL built from strings instead of bound parameters
+    fix: "Pass values as bindings: `DB::select('... where id = ?', [$id])`, `->whereRaw('x = ?', [$v])`, PDO `prepare()` with `execute([$v])`, or `$wpdb->prepare()`; never put `$variables` or `.` concatenation in SQL text."
+    regex:
+      files: ["**/*.php"]
+      # Migrations interpolate table names from code; {$wpdb->posts} is WordPress's table-name idiom.
+      exclude: ["database/migrations/**", "migrations/**"]
+      # A query call whose first argument is a string holding a SQL keyword and a variable
+      # (interpolated "$x"/{$x}, or a literal followed by `.`).
+      pattern: '(?i)(?:->(?:query|exec|prepare)|\bmysqli_query|\bpg_query|DB::(?:select|insert|update|delete|statement|unprepared)|->(?:where|select|orderBy|having|groupBy)Raw|\$wpdb->(?:query|get_results|get_row|get_var|get_col))\s*\(\s*(?:\$\w+\s*,\s*)?(?:"[^"]*\b(?:select|insert|update|delete|where|order\s+by|values)\b[^"]*\{?\$(?:[a-vx-zA-VX-Z_]|w[a-oq-zA-OQ-Z0-9_]|wp[a-ce-zA-CE-Z0-9_])|["''][^"'']*\b(?:select|insert|update|delete|where|order\s+by|values)\b[^"'']*["'']\s*\.\s*\$)'
+  - id: php.command-injection
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: Shell command built from a variable
+    fix: "Avoid the shell: use a library or `Symfony\\Component\\Process\\Process` with an argument array; if you must, wrap every value in `escapeshellarg()`."
+    regex:
+      files: ["**/*.php"]
+      pattern: '\b(?:exec|shell_exec|system|passthru|popen|proc_open)\s*\(\s*[^)]*\$'
+      unless: 'escapeshellarg\('
+  - id: php.eval
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Code run from a string (eval, create_function, string assert, /e)
+    fix: "Remove eval and create_function; dispatch on known values or use closures instead."
+    regex:
+      files: ["**/*.php"]
+      pattern: '(?:^|[^\w>$:])eval\s*\(|\bcreate_function\s*\(|\bassert\s*\(\s*[''"]|preg_replace\s*\(\s*[''"][/#~][^''"]*[/#~][a-zA-Z]*e[a-zA-Z]*[''"]'
+  - id: php.unserialize
+    category: security
+    severity: high
+    confidence: 0.8
+    title: unserialize() without allowed_classes
+    fix: "Use `json_decode()` for data from outside; if you must unserialize, pass `['allowed_classes' => false]` (or a list of safe classes)."
+    regex:
+      files: ["**/*.php"]
+      exclude: ["database/migrations/**", "migrations/**"]
+      # A call (after =, (, ",", ?, or return), not a method declaration named unserialize.
+      pattern: '(?m)(?:[=(,!?]|\breturn|^)[ \t]*\\?unserialize\s*\('
+      unless: 'allowed_classes'
+  - id: php.file-inclusion
+    category: security
+    severity: high
+    confidence: 0.9
+    title: include or require of a path from the request
+    fix: "Map the request value to a fixed list of files (`match ($page) { 'home' => 'home.php', ... }`); never include a path built from input."
+    regex:
+      files: ["**/*.php"]
+      pattern: '\b(?:include|require)(?:_once)?\b\s*\(?[^;]*\$_(?:GET|POST|REQUEST|COOKIE)'
+  - id: php.xss-echo
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Request data echoed without escaping
+    fix: "Escape on output: `htmlspecialchars($v, ENT_QUOTES, 'UTF-8')`, `e($v)` in Laravel, or `esc_html()` / `esc_attr()` in WordPress."
+    regex:
+      files: ["**/*.php"]
+      pattern: '\b(?:echo|print)\b[^;]*\$_(?:GET|POST|REQUEST|COOKIE|SERVER\[\s*[''"](?:PHP_SELF|REQUEST_URI|QUERY_STRING|HTTP_\w+)[''"])'
+      unless: 'htmlspecialchars|htmlentities|esc_html|esc_attr|esc_url'
+  - id: php.blade-raw
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Unescaped Blade output {!! !!} of a variable
+    when: 'templates == "blade"'
+    fix: "Use `{{ $value }}`, which escapes; keep `{!! !!}` for HTML you built or sanitized (HTMLPurifier) yourself."
+    regex:
+      files: ["**/*.blade.php"]
+      # Variables, properties, and request input; method calls (->render(), ->toHtml()) return HTML the app built.
+      pattern: '\{!!\s*(?:\$\w+(?:->\w+|\[[^]]*\])*\s*!!\}|(?:request|old|\$request->input)\()'
+      unless: 'Purifier|clean\('
+  - id: php.twig-raw
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Twig output marked |raw
+    when: 'templates == "twig"'
+    fix: "Drop `|raw` so Twig escapes the value; for rich text, sanitize it (html_sanitizer) before rendering."
+    regex:
+      files: ["**/*.twig"]
+      # A variable piped to raw; 'translation.key'|trans|raw is the developer's own text.
+      pattern: '\{\{\s*[a-zA-Z_][\w.]*(?:\[[^]]*\])*(?:\s*\|\s*\w+(?:\([^)]*\))?)*\s*\|\s*raw\b'
+      unless: 'sanitize_html|html_sanitizer'
+  - id: php.weak-password-hash
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Password hashed with MD5 or SHA-1
+    fix: "Use `password_hash($password, PASSWORD_DEFAULT)` and `password_verify()` (or `Hash::make` in Laravel)."
+    regex:
+      files: ["**/*.php"]
+      pattern: '(?i)\b(?:md5|sha1|crc32)\s*\(\s*[^)]*(?:pass|pwd)'
+  - id: php.weak-random
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Token or secret from a predictable random function
+    fix: "Use `random_bytes()`, `random_int()`, `bin2hex(random_bytes(32))`, or `Str::random()`; rand, mt_rand, uniqid, and str_shuffle are predictable."
+    regex:
+      files: ["**/*.php"]
+      pattern: '(?i)\$\w*(?:token|secret|password|nonce|salt|otp|apikey|api_key)\w*\s*=\s*[^;]*\b(?:rand|mt_rand|uniqid|str_shuffle|lcg_value)\s*\('
+  - id: php.tls-verify-off
+    category: security
+    severity: high
+    confidence: 0.9
+    title: TLS certificate verification turned off
+    fix: "Keep verification on (`CURLOPT_SSL_VERIFYPEER` true, Guzzle `verify` true); point it at a CA bundle if a private CA is involved."
+    regex:
+      files: ["**/*.php"]
+      pattern: 'CURLOPT_SSL_VERIFY(?:PEER|HOST)\s*,\s*(?:false|0)\b|[''"]verify[''"]\s*=>\s*false|->withoutVerifying\(\)|[''"]sslverify[''"]\s*=>\s*false'
+  - id: php.display-errors
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: Errors displayed to visitors
+    fix: "Log errors instead: `display_errors=0` in production and `log_errors=1`; let the framework render a generic error page."
+    regex:
+      files: ["**/*.php"]
+      pattern: '(?i)ini_set\s*\(\s*[''"]display_errors[''"]\s*,\s*[''"]?(?:1|on|true|stdout)\b'
+  - id: php.debug-literal
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: Debug mode hardcoded on
+    fix: "Read debug mode from the environment (`env('APP_DEBUG', false)`, `%kernel.debug%`, `WP_DEBUG` false in production); never hardcode true."
+    regex:
+      files: ["config/app.php", "wp-config.php"]
+      pattern: '[''"]debug[''"]\s*=>\s*true\b|define\s*\(\s*[''"]WP_DEBUG_DISPLAY[''"]\s*,\s*true'
+  - id: php.mass-assignment
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Model filled from all request input
+    when: 'framework == "laravel"'
+    fix: "Validate first and pass only the validated fields: `Model::create($request->validated())` with a FormRequest, or `$request->only([...])`."
+    regex:
+      files: ["**/*.php"]
+      pattern: '(?:->|::)(?:create|update|fill|forceFill|forceCreate|insert|updateOrCreate|firstOrCreate)\s*\(\s*(?:\$request|request\(\))->(?:all|input|post)\(\s*\)'
+  - id: php.guarded-empty
+    category: security
+    severity: low
+    title: Eloquent model guards no attributes
+    when: 'framework == "laravel"'
+    fix: "List the assignable attributes in `$fillable` (or the `#[Fillable]` attribute) instead of `$guarded = []`, and pass validated data only."
+    regex:
+      files: ["app/**/*.php"]
+      pattern: '\$guarded\s*=\s*\[\s*\]'
+  - id: php.open-redirect
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Redirect to a URL taken from the request
+    fix: "Redirect only to relative paths or an allowlist of hosts (`redirect()->intended()`, `$this->redirectToRoute()`, `wp_safe_redirect()`)."
+    regex:
+      files: ["**/*.php"]
+      pattern: '(?:redirect|->away|->redirect|wp_redirect)\s*\(\s*(?:\$request->(?:input|get|query)|request\(|\$_(?:GET|REQUEST|POST))|header\s*\(\s*[''"]Location:[^;]*\$_(?:GET|REQUEST|POST)'
+  - id: php.path-traversal
+    category: security
+    severity: high
+    confidence: 0.8
+    title: File path built from request data or the client's file name
+    fix: "Use generated names for stored files (`$file->store()`, `hashName()`), and resolve read paths with `basename()` against a fixed directory."
+    regex:
+      files: ["**/*.php"]
+      pattern: '(?:file_get_contents|fopen|readfile|unlink|file_put_contents|move_uploaded_file|copy)\s*\([^;]*\$_(?:GET|POST|REQUEST|FILES)\[[^]]*\](?:\[\s*[''"]name[''"]\s*\])?|->(?:storeAs|move)\s*\([^;]*getClientOriginalName\(\)'
+      unless: 'basename\(|realpath\('
+  - id: php.csrf-disabled
+    category: security
+    severity: high
+    confidence: 0.8
+    title: CSRF protection turned off for every route
+    fix: "Keep CSRF protection on; exempt only specific webhook routes (`validateCsrfTokens(except: ['stripe/*'])`) that verify their own signatures."
+    regex:
+      files: ["**/*.php", "config/packages/*.yaml", "config/packages/*.yml"]
+      pattern: 'validateCsrfTokens\s*\(\s*except:\s*\[\s*[''"]\*[''"]|\$except\s*=\s*\[\s*[''"]\*[''"]|csrf_protection:\s*false'
+  - id: php.wp-ajax-no-nonce
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: WordPress AJAX or REST handler without a nonce or permission check
+    when: 'framework == "wordpress"'
+    fix: "Verify a nonce (`check_ajax_referer()`, `wp_verify_nonce()`) and the user's capability (`current_user_can()`) in every handler; REST routes need a real `permission_callback`."
+    regex:
+      files: ["**/*.php"]
+      pattern: 'add_action\s*\(\s*[''"]wp_ajax_|register_rest_route\s*\('
+      unless: 'check_ajax_referer|wp_verify_nonce|check_admin_referer|current_user_can'
+  - id: php.wp-rest-public
+    category: security
+    severity: low
+    title: WordPress REST route open to everyone (confirm it is meant to be public)
+    when: 'framework == "wordpress"'
+    fix: "Replace `__return_true` with a `permission_callback` that checks `current_user_can()` unless the route is meant to be public and read-only."
+    regex:
+      files: ["**/*.php"]
+      pattern: '[''"]permission_callback[''"]\s*=>\s*[''"]__return_true[''"]'
+  - id: php.cors-any-origin
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: CORS allows any origin
+    fix: "List the allowed origins explicitly; never combine a wildcard origin with credentials."
+    regex:
+      files: ["**/*.php"]
+      pattern: 'header\s*\(\s*[''"]Access-Control-Allow-Origin:\s*\*|[''"]allowed_origins[''"]\s*=>\s*\[\s*[''"]\*[''"]\s*\][^;]*[''"]supports_credentials[''"]\s*=>\s*true'
+  - id: php.extract-request
+    category: security
+    severity: high
+    confidence: 0.9
+    title: extract() or parse_str() of request data into variables
+    fix: "Read the fields you need from the validated request instead; extract and one-argument parse_str overwrite any variable, including security flags."
+    regex:
+      files: ["**/*.php"]
+      pattern: '\bextract\s*\(\s*\$_(?:GET|POST|REQUEST|COOKIE)|\bparse_str\s*\(\s*[^,)]+\)'
+  - id: php.loose-secret-compare
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Secret compared with == instead of hash_equals
+    fix: "Compare tokens, signatures, and hashes with `hash_equals($known, $given)`: `==` juggles types (\"0e1\" == \"0e2\") and leaks timing."
+    regex:
+      files: ["**/*.php"]
+      pattern: '(?i)\$\w*(?:token|signature|hmac|digest|api_?key|secret)\w*(?:\[[^]]*\])?\s*(?:==|!=)\s*[^=]'
+  - id: php.env-outside-config
+    category: quality
+    severity: low
+    title: env() called outside config files
+    when: 'framework == "laravel"'
+    fix: "Read the value in a config file (`'key' => env('KEY')`) and use `config('file.key')` in code: env() returns null once `php artisan config:cache` runs."
+    regex:
+      files: ["app/**/*.php", "routes/**/*.php", "resources/**/*.php", "database/**/*.php"]
+      # Some apps keep their config files elsewhere (BookStack: app/Config/).
+      exclude: ["**/Config/**", "**/config/**"]
+      pattern: '(?:^|[^\w>$:])env\s*\(\s*[''"]'
+  - id: php.debug-left
+    category: quality
+    severity: low
+    title: Debug output left in code (var_dump, dd, dump, ray)
+    fix: "Remove the call and log through the framework logger (`Log::debug`, PSR-3) if the value matters."
+    regex:
+      files: ["**/*.php"]
+      # A statement of its own, so commented-out calls (// dump(...)) are not reported.
+      pattern: '(?m)^[ \t]*\\?(?:var_dump|dd|dump|ray|print_r)\s*\((?:[^()]|\([^()]*\))*\)\s*;'
+      unless: 'print_r\([^;]*,\s*true\s*\)'
+  - id: php.error-suppressed
+    category: quality
+    severity: low
+    title: Errors silenced with the @ operator
+    fix: "Check the result or catch the exception instead; `@` hides failures from logs and error trackers."
+    regex:
+      files: ["**/*.php"]
+      # Blade's @if( and @vite( are directives, not the operator.
+      exclude: ["**/*.blade.php"]
+      # No space before "(": docblocks write @param (callable(): void).
+      pattern: '(?m)(?:^|[\s=(,!?:])@\$?[a-zA-Z_]\w*\('
+  - id: php.empty-catch
+    category: quality
+    severity: low
+    title: Exception caught and ignored
+    fix: "Handle it (retry, fallback, translate) or log it with context and rethrow; never swallow it."
+    regex:
+      files: ["**/*.php"]
+      pattern: 'catch\s*\([^)]*\)\s*\{\s*\}'
+  - id: php.no-lockfile
+    category: security
+    severity: medium
+    title: composer.lock is not committed
+    when: 'composer_type != "library" && framework != "wordpress"'
+    fix: "Run `composer install` and commit composer.lock so every install gets the audited versions (libraries are the exception)."
+    absent_file: ["composer.lock"]
+  - id: php.no-static-analysis
+    category: quality
+    severity: low
+    title: No PHPStan or Psalm
+    fix: "Add PHPStan (`composer require --dev phpstan/phpstan`, or larastan for Laravel) at level 5 or higher and run it in CI."
+    absent_regex:
+      files: ["composer.json"]
+      pattern: 'phpstan|vimeo/psalm|larastan'
+  - id: php.no-tests-configured
+    category: quality
+    severity: low
+    title: No PHPUnit or Pest in require-dev
+    fix: "Add Pest or PHPUnit (`composer require --dev pestphp/pest`) and a test suite under tests/."
+    absent_regex:
+      files: ["composer.json"]
+      pattern: 'phpunit/phpunit|pestphp/pest|symfony/phpunit-bridge'
+rules:
+  - id: php.stack.laravel
+    section: stack
+    level: info
+    when: 'framework == "laravel"'
+    text: "Laravel on PHP{{if has \"database\" \"postgres\"}} with PostgreSQL{{else if has \"database\" \"mysql\"}} with MySQL{{else if has \"database\" \"sqlite\"}} with SQLite{{end}} and Eloquent{{if has \"auth\" \"sanctum\"}}; API auth with Sanctum{{end}}."
+  - id: php.stack.symfony
+    section: stack
+    level: info
+    when: 'framework == "symfony"'
+    text: "Symfony on PHP{{if has \"orm\" \"doctrine\"}} with Doctrine ORM{{end}}{{if has \"templates\" \"twig\"}} and Twig templates{{end}}."
+  - id: php.stack.slim
+    section: stack
+    level: info
+    when: 'framework == "slim"'
+    text: "Slim micro-framework on PHP with PSR-7 requests and responses."
+  - id: php.stack.wordpress
+    section: stack
+    level: info
+    when: 'framework == "wordpress"'
+    text: "WordPress plugin or theme in PHP: hooks, capabilities, nonces, and `$wpdb`."
+  - id: php.stack.plain
+    section: stack
+    level: info
+    when: '!(framework in ["laravel", "symfony", "slim", "wordpress"])'
+    text: "PHP with Composer{{if has \"orm\" \"doctrine\"}} and Doctrine ORM{{end}}."
+  - id: php.commands.test
+    section: commands
+    level: info
+    when: 'test in ["phpunit", "pest"] || composer_script == "test"'
+    text: "Test: `{{if has \"composer_script\" \"test\"}}composer test{{else if has \"entry\" \"artisan\"}}php artisan test{{else if has \"test\" \"pest\"}}./vendor/bin/pest{{else}}./vendor/bin/phpunit{{end}}`"
+  - id: php.commands.static
+    section: commands
+    level: info
+    when: 'static in ["phpstan", "psalm"]'
+    text: "Static analysis: `{{if has \"static\" \"phpstan\"}}./vendor/bin/phpstan analyse{{else}}./vendor/bin/psalm{{end}}`"
+  - id: php.commands.format
+    section: commands
+    level: info
+    when: 'format in ["pint", "php-cs-fixer", "phpcs"]'
+    text: "Format: `{{if has \"format\" \"pint\"}}./vendor/bin/pint{{else if has \"format\" \"php-cs-fixer\"}}./vendor/bin/php-cs-fixer fix{{else}}./vendor/bin/phpcbf{{end}}`"
+  - id: php.commands.audit
+    section: commands
+    level: info
+    text: "Dependency audit: `composer audit`"
+  - id: php.commands.verify
+    section: commands
+    level: must
+    text: "Before calling a task done, run the format, static analysis, and test commands above and fix every failure."
+  - id: php.architecture.strict
+    section: architecture
+    level: should
+    text: "Type every parameter, property, and return value, and start new files with `declare(strict_types=1);`; no `mixed` or untyped arrays where a class or a typed array works."
+  - id: php.architecture.laravel
+    section: architecture
+    level: must
+    when: 'framework == "laravel"'
+    text: "Keep controllers thin: validate with a FormRequest, put logic in actions or services, return API Resources; never query or build responses in Blade views or routes files."
+  - id: php.architecture.laravel-config
+    section: architecture
+    level: never
+    when: 'framework == "laravel"'
+    text: "Never call `env()` outside `config/`; read settings with `config()` so `config:cache` keeps working."
+  - id: php.architecture.symfony
+    section: architecture
+    level: must
+    when: 'framework == "symfony"'
+    text: "Keep controllers thin: map the request (`#[MapRequestPayload]` DTOs with constraints), call autowired services, and return a response; never fetch the container directly."
+  - id: php.architecture.wordpress
+    section: architecture
+    level: must
+    when: 'framework == "wordpress"'
+    text: "Prefix every function, class, option, and hook with the plugin's slug (or use a namespace), and do work in hooks, never at file load."
+  - id: php.architecture.n-plus-one
+    section: architecture
+    level: must
+    when: 'orm in ["eloquent", "doctrine"]'
+    text: "Load relations eagerly ({{if has \"orm\" \"eloquent\"}}`with()`, and `Model::preventLazyLoading()` outside production{{else}}fetch joins or `addSelect`{{end}}); never query inside a loop."
+  - id: php.architecture.dependencies
+    section: architecture
+    level: should
+    text: "Ask before adding a Composer package; prefer the framework and the packages already in composer.json, and commit composer.lock with every change to it."
+  - id: php.architecture.conventions
+    section: architecture
+    level: should
+    text: "Follow PSR-12 and PSR-4 autoloading and the existing folder layout; one class per file, named like the file."
+  - id: php.security.validate-laravel
+    section: security
+    level: must
+    when: 'framework == "laravel"'
+    text: "Validate every request field with FormRequest rules (or `$request->validate()`) and use only `$request->validated()`."
+  - id: php.security.validate-symfony
+    section: security
+    level: must
+    when: 'framework == "symfony"'
+    text: "Validate every request field with Validator constraints on DTOs (`#[MapRequestPayload]`, `#[MapQueryString]`) and use only the validated object."
+  - id: php.security.validate-wordpress
+    section: security
+    level: must
+    when: 'framework == "wordpress"'
+    text: "Sanitize every input with the matching `sanitize_*()` or `absint()` function and check it explicitly before use; never trust `$_POST` or `$_GET` directly."
+  - id: php.security.validate
+    section: security
+    level: must
+    when: '!(framework in ["laravel", "symfony", "wordpress"])'
+    text: "Validate every request field at the boundary with a validation library and use only the validated values."
+  - id: php.security.sql-wordpress
+    section: security
+    level: never
+    when: 'framework == "wordpress"'
+    text: "Never put variables in SQL text: use `$wpdb->prepare()` with `%s`/`%d`/`%i` placeholders, or `$wpdb->insert()` and `update()`."
+  - id: php.security.sql-eloquent
+    section: security
+    level: never
+    when: 'orm == "eloquent"'
+    text: "Never put variables in SQL text: use the query builder, or `?` bindings in `DB::select` and every `*Raw` method."
+  - id: php.security.sql-doctrine
+    section: security
+    level: never
+    when: 'orm == "doctrine"'
+    text: "Never put variables in SQL or DQL text: use the QueryBuilder or DQL with `setParameter()`."
+  - id: php.security.sql
+    section: security
+    level: never
+    when: '!(orm in ["eloquent", "doctrine"]) && framework != "wordpress"'
+    text: "Never put variables in SQL text: use PDO prepared statements with bound parameters."
+  - id: php.security.output-blade
+    section: security
+    level: must
+    when: 'templates == "blade"'
+    text: "Escape all output: `{{\"{{ }}\"}}` in Blade; never `{!! !!}` for user data."
+  - id: php.security.output-twig
+    section: security
+    level: must
+    when: 'templates == "twig"'
+    text: "Escape all output: keep Twig autoescape on; never `|raw` for user data."
+  - id: php.security.output-wordpress
+    section: security
+    level: must
+    when: 'framework == "wordpress"'
+    text: "Escape all output late, in its context: `esc_html()`, `esc_attr()`, `esc_url()`, `wp_kses_post()`."
+  - id: php.security.output
+    section: security
+    level: must
+    when: '!(templates in ["blade", "twig"]) && framework != "wordpress"'
+    text: "Escape all output in its context: `htmlspecialchars($v, ENT_QUOTES, 'UTF-8')` for HTML, `json_encode` for JSON."
+  - id: php.security.authz-laravel
+    section: security
+    level: must
+    when: 'framework == "laravel"'
+    text: "Authorize the specific record in every action with policies (`$this->authorize()`, `Gate`, `can` middleware), not only that the user is signed in."
+  - id: php.security.authz-symfony
+    section: security
+    level: must
+    when: 'framework == "symfony"'
+    text: "Authorize the specific record in every action with voters (`#[IsGranted]`, `denyAccessUnlessGranted()`), not only that the user is signed in."
+  - id: php.security.authz-wordpress
+    section: security
+    level: must
+    when: 'framework == "wordpress"'
+    text: "Check `current_user_can()` with the right capability and a nonce in every handler that reads private data or changes anything."
+  - id: php.security.authz
+    section: security
+    level: must
+    when: '!(framework in ["laravel", "symfony", "wordpress"])'
+    text: "Check authorization for the specific record in every action (ownership or role), not only that the user is signed in."
+  - id: php.security.dangerous
+    section: security
+    level: never
+    text: "Never call `eval`, `unserialize` on outside data, `extract($_REQUEST)`, or shell functions with request values; never `include` a path built from input."
+  - id: php.security.passwords
+    section: security
+    level: must
+    text: "Hash passwords with `password_hash()` (or `Hash::make`), compare secrets with `hash_equals()`, and generate tokens with `random_bytes()`."
+  - id: php.security.uploads
+    section: security
+    level: must
+    text: "Validate uploads by type and size, store them outside the web root under generated names, and never trust the client's file name or MIME type."
+  - id: php.security.secrets
+    section: security
+    level: never
+    text: "Never hardcode secrets or commit `.env`{{if has \"framework\" \"symfony\"}}.local{{end}}; read them from the environment and list new variables in `.env.example`{{if has \"framework\" \"symfony\"}} (or `.env` without values){{end}}."
+  - id: php.security.debug
+    section: security
+    level: never
+    text: "Never ship debug mode or `display_errors` on in production; return generic error messages and log the details."
+  - id: php.testing.framework
+    section: testing
+    level: must
+    when: 'test in ["phpunit", "pest"]'
+    text: "Add or update {{if has \"test\" \"pest\"}}Pest{{else}}PHPUnit{{end}} tests for every behavior change, next to the existing ones in `tests/`{{if has \"framework\" \"laravel\"}} (Feature tests for HTTP, Unit tests for logic){{end}}."
+  - id: php.testing.missing
+    section: testing
+    level: must
+    when: '!(test in ["phpunit", "pest"])'
+    text: "No test framework is set up: before writing tests, ask the user to add Pest or PHPUnit; never substitute another tool."
+  - id: php.testing.database
+    section: testing
+    level: should
+    when: 'orm in ["eloquent", "doctrine"]'
+    text: "Test database code against a real database of the same engine{{if has \"framework\" \"laravel\"}} with `RefreshDatabase` and model factories{{end}}; never mock the ORM."
+  - id: php.testing.rejections
+    section: testing
+    level: must
+    text: "Test the rejection path of every validation rule and authorization check (422/403/404), not only the happy path."

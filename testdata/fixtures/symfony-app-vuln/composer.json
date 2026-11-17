@@ -1,0 +1,9 @@
+{
+    "name": "acme/blog",
+    "type": "project",
+    "require": {
+        "php": ">=8.3",
+        "symfony/framework-bundle": "7.3.*",
+        "symfony/twig-bundle": "7.3.*"
+    }
+}

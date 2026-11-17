@@ -45,6 +45,7 @@ const (
 	minCppTypes     = 15              // SC20
 	minCsharpTypes  = 15              // SC21
 	minRustTypes    = 15              // SC22
+	minPhpTypes     = 15              // SC23
 	propertyTest    = "TestPropertyUserTextPreserved"
 )
 
@@ -125,6 +126,7 @@ func main() {
 		{"SC20", fmt.Sprintf("C++ fixtures meet SC1-SC4 and SC14 with >= %d C++ issue types", minCppTypes)},
 		{"SC21", fmt.Sprintf("C# fixtures meet SC1-SC4 and SC14 with >= %d C# issue types", minCsharpTypes)},
 		{"SC22", fmt.Sprintf("Rust fixtures meet SC1-SC4 and SC14 with >= %d Rust issue types", minRustTypes)},
+		{"SC23", fmt.Sprintf("PHP fixtures meet SC1-SC4 and SC14 with >= %d PHP issue types", minPhpTypes)},
 	} {
 		sc[c[0]] = &result{id: c[0], title: c[1]}
 	}
@@ -205,6 +207,7 @@ func main() {
 	checkStack(sc, sc["SC20"], "C++", "cpp", minCppTypes, names, issueTypes)
 	checkStack(sc, sc["SC21"], "C#", "csharp", minCsharpTypes, names, issueTypes)
 	checkStack(sc, sc["SC22"], "Rust", "rust", minRustTypes, names, issueTypes)
+	checkStack(sc, sc["SC23"], "PHP", "php", minPhpTypes, names, issueTypes)
 	if len(issueTypes) < minIssueTypes {
 		sc["SC3"].failf("vulnerable fixtures exercise %d issue types", len(issueTypes))
 	}
@@ -213,7 +216,7 @@ func main() {
 	checkBaseline(sc["SC15"], work)
 
 	failed := 0
-	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7", "SC8", "SC11", "SC14", "SC15", "SC17", "SC18", "SC19", "SC20", "SC21", "SC22"} {
+	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7", "SC8", "SC11", "SC14", "SC15", "SC17", "SC18", "SC19", "SC20", "SC21", "SC22", "SC23"} {
 		r := sc[id]
 		status := "PASS"
 		if len(r.fails) > 0 {
@@ -382,7 +385,7 @@ func checkSARIF(r *result, schema *jsonschema.Schema, name, dir string) {
 	}
 }
 
-// checkStack is SC17 (Python), SC18 (Java), SC19 (C), SC20 (C++), SC21 (C#), and SC22 (Rust): the stack's fixtures pass the
+// checkStack is SC17 (Python), SC18 (Java), SC19 (C), SC20 (C++), SC21 (C#), SC22 (Rust), and SC23 (PHP): the stack's fixtures pass the
 // per-fixture criteria (their failures carry the fixture name) and exercise
 // at least minTypes of the pack's checks. lang is the language facet value
 // and the pack id that prefixes its check ids.

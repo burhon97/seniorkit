@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -58,16 +59,26 @@ type Allow struct {
 // Scanner applies Rules to content, honoring an allowlist.
 type Scanner struct {
 	allow []Allow
+	// envDefaults: the project ignores .env.local, so .env and .env.<name> are
+	// committed defaults (Symfony, Next.js, Vite), see IsLocalEnvFile.
+	envDefaults bool
 }
 
 // New returns a scanner with no allowlist.
 func New() *Scanner { return &Scanner{} }
 
+// localEnvIgnoredRe matches a .gitignore line that ignores .env.local: the
+// convention in which .env and .env.<name> hold committed, secret-free
+// defaults and every secret goes in a .local file.
+var localEnvIgnoredRe = regexp.MustCompile(`(?m)^[ \t]*/?(?:\.env(?:\*|\.\*)?\.local|\*\.local)[ \t]*$`)
+
 // Load returns a scanner using root's allowlist file, if any.
 func Load(root string) (*Scanner, error) {
+	gi, _ := os.ReadFile(filepath.Join(root, ".gitignore")) //nolint:gosec // G304: fixed path under the project root
+	envDefaults := localEnvIgnoredRe.Match(gi)
 	data, err := os.ReadFile(filepath.Join(root, AllowFile)) //nolint:gosec // G304: fixed path under the project root
 	if errors.Is(err, fs.ErrNotExist) {
-		return New(), nil
+		return &Scanner{envDefaults: envDefaults}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -83,7 +94,18 @@ func Load(root string) (*Scanner, error) {
 			return nil, fmt.Errorf("%s: allow[%d]: path and reason are required", AllowFile, i)
 		}
 	}
-	return &Scanner{allow: doc.Allow}, nil
+	return &Scanner{allow: doc.Allow, envDefaults: envDefaults}, nil
+}
+
+// IsLocalEnvFile reports an env file that holds this machine's secrets and
+// must not be committed. In a project that ignores .env.local, .env and
+// .env.<name> are committed defaults: only the .local files are private, and
+// the defaults are scanned like any other file.
+func (s *Scanner) IsLocalEnvFile(p string) bool {
+	if !IsEnvFile(p) {
+		return false
+	}
+	return !s.envDefaults || strings.Contains(path.Base(p), ".local")
 }
 
 // skipFile reports files never scanned: lockfiles and checksums are full of
@@ -115,22 +137,36 @@ func IsEnvFile(p string) bool {
 // ScanFile scans one file's content. name is the slash path reported in
 // findings and matched against the allowlist.
 func (s *Scanner) ScanFile(name string, content []byte) []Finding {
-	if skipFile(name) || isBinary(content) {
+	committedEnv := IsEnvFile(name) && !s.IsLocalEnvFile(name)
+	if skipFile(name) && !committedEnv || isBinary(content) {
 		return nil
 	}
+	// Committed development and test defaults hold throwaway values by design
+	// (Symfony generates APP_SECRET in .env.dev and .env.test); only a real
+	// provider key there is a leak.
+	if committedEnv && devEnvFiles[path.Base(name)] {
+		return s.scan(name, content, providerRules())
+	}
 	return s.scan(name, content, Rules)
+}
+
+// devEnvFiles are the committed env defaults for development and tests.
+var devEnvFiles = map[string]bool{".env.dev": true, ".env.development": true, ".env.test": true, ".env.testing": true}
+
+func providerRules() []Rule {
+	var out []Rule
+	for _, r := range Rules {
+		if r.Provider {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // ScanCommand scans a shell command line with the provider rules only:
 // variable-name heuristics are too noisy for commands.
 func (s *Scanner) ScanCommand(cmd string) []Finding {
-	var provider []Rule
-	for _, r := range Rules {
-		if r.Provider {
-			provider = append(provider, r)
-		}
-	}
-	out := s.scan("command", []byte(cmd), provider)
+	out := s.scan("command", []byte(cmd), providerRules())
 	for i := range out {
 		out[i].Line = 0
 	}

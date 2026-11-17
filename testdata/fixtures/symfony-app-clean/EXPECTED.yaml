@@ -1,0 +1,12 @@
+# Facets that detection must produce for this fixture (golden: SC1).
+facets:
+  auth: [symfony-security]
+  composer_script: [auto-scripts]
+  format: [php-cs-fixer]
+  framework: [symfony]
+  language: [php]
+  lockfile: [composer]
+  orm: [doctrine]
+  static: [phpstan]
+  templates: [twig]
+  test: [phpunit]
