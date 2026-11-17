@@ -51,7 +51,8 @@ export function Markdown({ source }: { source: string }) {
           case 'code':
             return (
               <div key={i} className="sk-codeblock">
-                <pre>
+                {/* A long line scrolls sideways; focus lets keyboard users scroll it (axe scrollable-region-focusable). */}
+                <pre tabIndex={0}>
                   <code>{b.text}</code>
                 </pre>
                 <CopyButton text={b.text} label="Copy" />
