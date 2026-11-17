@@ -136,12 +136,34 @@ func regexRun(c *audit.Check, r *pack.Regex) (runFunc, error) {
 		if r.IgnoreComments {
 			ms = slices.DeleteFunc(ms, func(m audit.Match) bool { return commentLine(in.Index, m) })
 		}
+		if !r.Tests {
+			ms = dropRustTestCode(in.Index, ms)
+		}
 		out := make([]audit.Finding, 0, len(ms))
 		for _, m := range ms {
 			out = append(out, c.Finding(m.File, m.Line))
 		}
 		return out, nil
 	}, nil
+}
+
+// dropRustTestCode removes matches inside #[cfg(test)] items of Rust files:
+// Rust keeps unit tests in the file they test, so IsTestFile cannot skip them.
+func dropRustTestCode(idx *scan.FileIndex, ms []audit.Match) []audit.Match {
+	ranges := map[string][][2]int{}
+	return slices.DeleteFunc(ms, func(m audit.Match) bool {
+		if !strings.HasSuffix(m.File, ".rs") {
+			return false
+		}
+		r, ok := ranges[m.File]
+		if !ok {
+			if data, err := idx.Read(m.File, 0); err == nil {
+				r = audit.RustTestLines(data)
+			}
+			ranges[m.File] = r
+		}
+		return audit.InRanges(r, m.Line)
+	})
 }
 
 var commentRe = regexp.MustCompile(`^\s*(?:#|//|/\*|\*)`)

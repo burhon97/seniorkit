@@ -1542,10 +1542,14 @@ func allowedTools(scopes []detect.Workspace) []string {
 	}
 	for _, w := range scopes {
 		f := w.Facets
-		// A .NET solution often shares its root with a package.json (a SPA or
-		// e2e tests), so C# adds its tool whatever the other languages are.
+		// A .NET solution or a Cargo package often shares its root with a
+		// package.json (a SPA, Tauri, e2e tests), so C# and Rust add their
+		// tools whatever the other languages are.
 		if f.Has("language", "csharp") {
 			add("Bash(dotnet:*)")
+		}
+		if f.Has("language", "rust") {
+			add("Bash(cargo:*)", "Bash(rustc:*)", "Bash(rustup:*)", "Bash(rustfmt:*)")
 		}
 		switch {
 		case f.Has("language", "typescript"):

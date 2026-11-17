@@ -1,6 +1,8 @@
 package model
 
 import (
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -154,6 +156,76 @@ func TestCsharpHookCommands(t *testing.T) {
 		}
 		if strings.Join(got, "|") != tt.want {
 			t.Errorf("entry %v, test %v: verify %q, want %q", tt.entry, tt.test, got, tt.want)
+		}
+	}
+}
+
+func TestRustHookCommands(t *testing.T) {
+	packs, err := pack.LoadAll(pack.Embedded())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := NewAssets(packs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		facets map[string][]string
+		want   string
+	}{
+		{nil, "cargo clippy --workspace --all-targets|cargo test --workspace"},
+		{map[string][]string{"test": {"nextest"}, "crate": {"bin"}}, "cargo clippy --workspace --all-targets|cargo nextest run --workspace --no-tests=pass"},
+		{map[string][]string{"test": {"nextest"}, "crate": {"lib"}},
+			"cargo clippy --workspace --all-targets|cargo nextest run --workspace --no-tests=pass|cargo test --workspace --doc"},
+		{map[string][]string{"target": {"embedded"}}, "cargo clippy --workspace --all-targets"},
+	} {
+		facets := map[string][]string{"language": {"rust"}}
+		for k, v := range tt.facets {
+			facets[k] = v
+		}
+		cmds, err := a.Verify([]string{"rust"}, Data{Facets: facets})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, c := range cmds {
+			got = append(got, strings.Join(c.Argv, " "))
+		}
+		if strings.Join(got, "|") != tt.want {
+			t.Errorf("facets %v: verify %q, want %q", tt.facets, got, tt.want)
+		}
+	}
+}
+
+// TestRealPackSkillsRender renders every pack's skills with all of its facet
+// values, with none, and with each facet missing in turn, so a template branch
+// that only runs when a facet is absent cannot fail at init time.
+func TestRealPackSkillsRender(t *testing.T) {
+	packs, err := pack.LoadAll(pack.Embedded())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := NewAssets(packs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range packs {
+		all := map[string][]string{}
+		for _, r := range p.Detect.Facets {
+			if !slices.Contains(all[r.Facet], r.Value) {
+				all[r.Facet] = append(all[r.Facet], r.Value)
+			}
+		}
+		sets := []map[string][]string{all, {}}
+		for f := range all {
+			without := maps.Clone(all)
+			delete(without, f)
+			sets = append(sets, without)
+		}
+		for _, facets := range sets {
+			if _, err := a.Skills([]string{p.ID}, Data{Facets: facets}); err != nil {
+				t.Errorf("%s: %v", p.ID, err)
+			}
 		}
 	}
 }
