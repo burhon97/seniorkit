@@ -26,7 +26,7 @@ var agentTemplates = template.Must(template.New("").Option("missingkey=zero").Pa
 // Side is one side of the project (frontend or backend). In a monorepo it
 // covers the packages that provide that side, listed in Dirs.
 type Side struct {
-	Role  string // pack.RoleFrontend or pack.RoleBackend
+	Role  string // pack.RoleFrontend, pack.RoleBackend, or pack.RoleMobile
 	Stack string // detected stack for this side, e.g. "Go (chi)"
 	Dirs  []string
 }
@@ -62,7 +62,7 @@ type agentData struct {
 	Name     string
 	Kind     string // pack.Agent*
 	Business bool
-	Role     string // "frontend", "backend", or "" when no side was detected
+	Role     string // "frontend", "backend", "mobile", or "" when no side was detected
 	Peer     string // the reviewer of a dev agent, the dev agent of a reviewer
 	Stack    string
 	Dirs     []string
@@ -76,7 +76,7 @@ type agentSkill struct {
 }
 
 // Agents renders senior/staff subagents: a developer and a reviewer for each
-// detected side (frontend, backend), then a security reviewer, a test
+// detected side (frontend, backend, mobile), then a security reviewer, a test
 // writer, and a QA engineer for the whole project. Each agent preloads the skills of its role.
 // A project with no detected side gets one developer and one code reviewer.
 //

@@ -27,6 +27,7 @@ Before you start, load the project skill in `{{.Host.SkillDir}}/` that matches t
 {{define "focus"}}
 {{- if eq .Role "frontend"}}components, state and data fetching, performance, accessibility, and browser security
 {{- else if eq .Role "backend"}}APIs, data and migrations, errors and observability, concurrency, and server security
+{{- else if eq .Role "mobile"}}screens and navigation, state and offline data, platform APIs and permissions, performance and battery, accessibility, and on-device security
 {{- else}}correctness, design, performance, and security
 {{- end}}
 {{- end}}

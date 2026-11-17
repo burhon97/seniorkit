@@ -1551,6 +1551,20 @@ func allowedTools(scopes []detect.Workspace) []string {
 		if f.Has("language", "rust") {
 			add("Bash(cargo:*)", "Bash(rustc:*)", "Bash(rustup:*)", "Bash(rustfmt:*)")
 		}
+		// Kotlin Multiplatform projects often have a package.json (Kotlin/JS),
+		// so Kotlin adds the JVM tools whatever the other languages are.
+		if f.Has("language", "kotlin") {
+			add("Bash(java:*)")
+			if f.Has("build", "maven") {
+				add("Bash(mvn:*)", "Bash(./mvnw:*)")
+			}
+			if f.Has("build", "gradle") {
+				add("Bash(gradle:*)", "Bash(./gradlew:*)")
+			}
+			if f.Has("framework", "android") {
+				add("Bash(adb:*)")
+			}
+		}
 		// Laravel and Symfony apps ship a package.json for their assets, so PHP
 		// also adds its tools whatever the other languages are.
 		if f.Has("language", "php") {

@@ -76,7 +76,8 @@
       "minProperties": 1,
       "properties": {
         "frontend": { "type": "string" },
-        "backend": { "type": "string" }
+        "backend": { "type": "string" },
+        "mobile": { "type": "string" }
       }
     },
     "skills": {
@@ -91,7 +92,7 @@
           "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{2,63}$" },
           "template": { "type": "string", "pattern": "^templates/[a-z0-9/_-]+\\.md$" },
           "when": { "type": "string" },
-          "role": { "enum": ["frontend", "backend"] },
+          "role": { "enum": ["frontend", "backend", "mobile"] },
           "agents": {
             "description": "Agent kinds that preload the skill. Default: dev and reviewer.",
             "type": "array",
