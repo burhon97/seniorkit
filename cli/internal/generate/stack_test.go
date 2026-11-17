@@ -28,6 +28,8 @@ func TestStackLabelNamesDetectedFrameworks(t *testing.T) {
 		{"java", nil, "Java"},
 		{"cpp", map[string][]string{"framework": {"qt"}}, "C++ (Qt)"},
 		{"cpp", nil, "C++"},
+		{"csharp", map[string][]string{"framework": {"aspnetcore", "blazor"}}, "C# (ASP.NET Core, Blazor)"},
+		{"csharp", nil, "C#"},
 	}
 	for _, tt := range tests {
 		if got := stackLabel(packs, tt.id, tt.facets); got != tt.want {

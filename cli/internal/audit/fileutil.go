@@ -26,6 +26,18 @@ func IsTestFile(p string) bool {
 			return true
 		}
 	}
+	// C#: FooTests.cs, and anything in a test project (Foo.Tests/, Foo.UnitTests/).
+	if strings.HasSuffix(base, ".cs") {
+		stem := strings.TrimSuffix(base, ".cs")
+		if strings.HasSuffix(stem, "Tests") || strings.HasSuffix(stem, "Test") {
+			return true
+		}
+		for _, seg := range strings.Split(path.Dir(p), "/") {
+			if strings.HasSuffix(seg, "Tests") || strings.HasSuffix(seg, ".Test") || strings.HasSuffix(seg, ".Specs") {
+				return true
+			}
+		}
+	}
 	for _, dir := range []string{"__tests__", "testdata", "fixtures", "e2e", "tests", "test"} {
 		if strings.HasPrefix(p, dir+"/") || strings.Contains(p, "/"+dir+"/") {
 			return true

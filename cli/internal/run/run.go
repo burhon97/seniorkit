@@ -1542,6 +1542,11 @@ func allowedTools(scopes []detect.Workspace) []string {
 	}
 	for _, w := range scopes {
 		f := w.Facets
+		// A .NET solution often shares its root with a package.json (a SPA or
+		// e2e tests), so C# adds its tool whatever the other languages are.
+		if f.Has("language", "csharp") {
+			add("Bash(dotnet:*)")
+		}
 		switch {
 		case f.Has("language", "typescript"):
 			add("Bash(npm:*)", "Bash(npx:*)", "Bash(node:*)")

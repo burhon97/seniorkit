@@ -1,0 +1,843 @@
+# C# pack: .NET apps and libraries built with the dotnet SDK (ASP.NET Core, workers, Blazor, desktop).
+schema: 1
+id: csharp
+version: 0.1.0
+name: C# (.NET, ASP.NET Core)
+detect:
+  # A solution or C# project file at the root, one level down, or under src/.
+  # Project files are MSBuild XML; they are matched as text and never evaluated.
+  applies:
+    - glob: "*.sln"
+    - glob: "*.slnx"
+    - glob: "*.csproj"
+    - glob: "*/*.csproj"
+    - glob: "src/*/*.csproj"
+  facets:
+    - facet: language
+      value: csharp
+      any:
+        - glob: "**/*.csproj"
+        - glob: "**/*.cs"
+    # What `dotnet build` finds at the root without an argument; it refuses to choose
+    # between two of them, so the hook runs only when exactly one kind is present.
+    - facet: entry
+      value: sln
+      any:
+        - glob: "*.sln"
+    - facet: entry
+      value: slnx
+      any:
+        - glob: "*.slnx"
+    - facet: entry
+      value: csproj
+      any:
+        - glob: "*.csproj"
+    - facet: target_framework
+      value: net8
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: '<TargetFrameworks?>[^<]*\bnet8\.0' }
+        - content_regex: { files: "**/Directory.Build.props", pattern: '<TargetFrameworks?>[^<]*\bnet8\.0' }
+    - facet: target_framework
+      value: net9
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: '<TargetFrameworks?>[^<]*\bnet9\.0' }
+        - content_regex: { files: "**/Directory.Build.props", pattern: '<TargetFrameworks?>[^<]*\bnet9\.0' }
+    - facet: target_framework
+      value: net10
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: '<TargetFrameworks?>[^<]*\bnet10\.0' }
+        - content_regex: { files: "**/Directory.Build.props", pattern: '<TargetFrameworks?>[^<]*\bnet10\.0' }
+    - facet: target_framework
+      value: net11
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: '<TargetFrameworks?>[^<]*\bnet11\.0' }
+        - content_regex: { files: "**/Directory.Build.props", pattern: '<TargetFrameworks?>[^<]*\bnet11\.0' }
+    - facet: framework
+      value: aspnetcore
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Sdk="Microsoft\.NET\.Sdk\.Web"|<FrameworkReference\s+Include="Microsoft\.AspNetCore\.App"' }
+    - facet: framework
+      value: blazor
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Sdk="Microsoft\.NET\.Sdk\.BlazorWebAssembly"|Include="Microsoft\.AspNetCore\.Components\.WebAssembly' }
+        - glob: "**/*.razor"
+    - facet: framework
+      value: worker
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Sdk="Microsoft\.NET\.Sdk\.Worker"' }
+    - facet: framework
+      value: azure-functions
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="Microsoft\.Azure\.Functions\.Worker"|Include="Microsoft\.NET\.Sdk\.Functions"' }
+    - facet: framework
+      value: aspire
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Aspire\.AppHost\.Sdk|<IsAspireHost>\s*true' }
+    - facet: framework
+      value: maui
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: '<UseMaui>\s*true' }
+    - facet: framework
+      value: wpf
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: '<UseWPF>\s*true' }
+    - facet: framework
+      value: winforms
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: '<UseWindowsForms>\s*true' }
+    - facet: api
+      value: minimal
+      any:
+        - content_regex: { files: "**/*.cs", pattern: '\.Map(?:Get|Post|Put|Patch|Delete|Group)\(' }
+    - facet: api
+      value: controllers
+      any:
+        - content_regex: { files: "**/*.cs", pattern: '\[ApiController\]|:\s*(?:ControllerBase|Controller)\b' }
+    - facet: orm
+      value: efcore
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="Microsoft\.EntityFrameworkCore|Include="Npgsql\.EntityFrameworkCore|Include="Pomelo\.EntityFrameworkCore' }
+        - content_regex: { files: "Directory.Packages.props", pattern: 'Include="Microsoft\.EntityFrameworkCore' }
+    - facet: orm
+      value: dapper
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="Dapper"' }
+        - content_regex: { files: "Directory.Packages.props", pattern: 'Include="Dapper"' }
+    - facet: database
+      value: postgres
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="Npgsql' }
+        - content_regex: { files: "Directory.Packages.props", pattern: 'Include="Npgsql' }
+    - facet: database
+      value: sqlserver
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="(?:Microsoft|System)\.Data\.SqlClient"|Include="Microsoft\.EntityFrameworkCore\.SqlServer"' }
+        - content_regex: { files: "Directory.Packages.props", pattern: 'Include="(?:Microsoft|System)\.Data\.SqlClient"|Include="Microsoft\.EntityFrameworkCore\.SqlServer"' }
+    - facet: database
+      value: sqlite
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="(?:Microsoft\.Data\.Sqlite|Microsoft\.EntityFrameworkCore\.Sqlite|System\.Data\.SQLite)' }
+        - content_regex: { files: "Directory.Packages.props", pattern: 'Include="(?:Microsoft\.Data\.Sqlite|Microsoft\.EntityFrameworkCore\.Sqlite|System\.Data\.SQLite)' }
+    - facet: database
+      value: mysql
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="(?:MySqlConnector|MySql\.Data|Pomelo\.EntityFrameworkCore\.MySql)' }
+        - content_regex: { files: "Directory.Packages.props", pattern: 'Include="(?:MySqlConnector|MySql\.Data|Pomelo\.EntityFrameworkCore\.MySql)' }
+    - facet: database
+      value: mongodb
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="MongoDB\.Driver' }
+        - content_regex: { files: "Directory.Packages.props", pattern: 'Include="MongoDB\.Driver' }
+    - facet: migrations
+      value: efcore
+      any:
+        - glob: "**/Migrations/*ModelSnapshot.cs"
+    - facet: migrations
+      value: fluentmigrator
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="FluentMigrator' }
+    - facet: migrations
+      value: dbup
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="dbup' }
+    - facet: auth
+      value: jwt
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="Microsoft\.AspNetCore\.Authentication\.JwtBearer"' }
+        - content_regex: { files: "Directory.Packages.props", pattern: 'Include="Microsoft\.AspNetCore\.Authentication\.JwtBearer"' }
+    - facet: auth
+      value: identity
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="Microsoft\.AspNetCore\.Identity|Include="Microsoft\.Extensions\.Identity' }
+        - content_regex: { files: "Directory.Packages.props", pattern: 'Include="Microsoft\.AspNetCore\.Identity|Include="Microsoft\.Extensions\.Identity' }
+    - facet: auth
+      value: oidc
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="(?:Microsoft\.AspNetCore\.Authentication\.OpenIdConnect|Microsoft\.Identity\.Web|Duende\.IdentityServer|OpenIddict)' }
+        - content_regex: { files: "Directory.Packages.props", pattern: 'Include="(?:Microsoft\.AspNetCore\.Authentication\.OpenIdConnect|Microsoft\.Identity\.Web|Duende\.IdentityServer|OpenIddict)' }
+    - facet: validation
+      value: fluentvalidation
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="FluentValidation' }
+        - content_regex: { files: "Directory.Packages.props", pattern: 'Include="FluentValidation' }
+    - facet: test
+      value: xunit
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="xunit(?:\.v3)?"' }
+        - content_regex: { files: "Directory.Packages.props", pattern: 'Include="xunit(?:\.v3)?"' }
+    - facet: test
+      value: nunit
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="NUnit"' }
+        - content_regex: { files: "Directory.Packages.props", pattern: 'Include="NUnit"' }
+    - facet: test
+      value: mstest
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="MSTest(?:\.TestFramework)?"|Sdk="MSTest\.Sdk' }
+        - content_regex: { files: "Directory.Packages.props", pattern: 'Include="MSTest(?:\.TestFramework)?"' }
+    - facet: test
+      value: testcontainers
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="Testcontainers' }
+        - content_regex: { files: "Directory.Packages.props", pattern: 'Include="Testcontainers' }
+    # Microsoft.Testing.Platform runs `dotnet test` natively (.NET 10+) and takes the
+    # framework's own filter options instead of VSTest's --filter.
+    - facet: test_runner
+      value: mtp
+      any:
+        - content_regex: { files: "global.json", pattern: '"runner"\s*:\s*"Microsoft\.Testing\.Platform"' }
+    - facet: mock
+      value: moq
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="Moq"' }
+        - content_regex: { files: "Directory.Packages.props", pattern: 'Include="Moq"' }
+    - facet: mock
+      value: nsubstitute
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="NSubstitute"' }
+        - content_regex: { files: "Directory.Packages.props", pattern: 'Include="NSubstitute"' }
+    - facet: mock
+      value: fakeiteasy
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="FakeItEasy"' }
+        - content_regex: { files: "Directory.Packages.props", pattern: 'Include="FakeItEasy"' }
+    - facet: logging
+      value: serilog
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="Serilog' }
+        - content_regex: { files: "Directory.Packages.props", pattern: 'Include="Serilog' }
+    # The .NET analyzers run by default but report little until a mode or level is set.
+    - facet: lint
+      value: analyzers
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: '<AnalysisMode>|<AnalysisLevel>|<EnforceCodeStyleInBuild>\s*true' }
+        - content_regex: { files: "**/Directory.Build.props", pattern: '<AnalysisMode>|<AnalysisLevel>|<EnforceCodeStyleInBuild>\s*true' }
+    - facet: lint
+      value: roslynator
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="Roslynator' }
+        - content_regex: { files: "**/Directory.*.props", pattern: 'Include="Roslynator' }
+    - facet: lint
+      value: stylecop
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="StyleCop\.Analyzers' }
+        - content_regex: { files: "**/Directory.*.props", pattern: 'Include="StyleCop\.Analyzers' }
+    - facet: lint
+      value: sonar
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="SonarAnalyzer\.CSharp' }
+        - content_regex: { files: "**/Directory.*.props", pattern: 'Include="SonarAnalyzer\.CSharp' }
+    - facet: lint
+      value: meziantou
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'Include="Meziantou\.Analyzer' }
+        - content_regex: { files: "**/Directory.*.props", pattern: 'Include="Meziantou\.Analyzer' }
+    - facet: format
+      value: csharpier
+      any:
+        - content_regex: { files: ".config/dotnet-tools.json", pattern: '(?i)"csharpier"' }
+        - config_file: .csharpierrc
+        - config_file: .csharpierrc.json
+        - config_file: .csharpierrc.yaml
+    - facet: format
+      value: dotnet-format
+      any:
+        - content_regex: { files: ".editorconfig", pattern: '(?m)^[ \t]*(?:dotnet_|csharp_)' }
+    - facet: compiler
+      value: nullable
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: '<Nullable>\s*enable\s*</Nullable>' }
+        - content_regex: { files: "**/Directory.Build.props", pattern: '<Nullable>\s*enable\s*</Nullable>' }
+    - facet: compiler
+      value: warnings-as-errors
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: '<TreatWarningsAsErrors>\s*true' }
+        - content_regex: { files: "**/Directory.Build.props", pattern: '<TreatWarningsAsErrors>\s*true' }
+    - facet: packages
+      value: central
+      any:
+        - file_exists: Directory.Packages.props
+    - facet: packages
+      value: lockfile
+      any:
+        - glob: "**/packages.lock.json"
+    - facet: deploy
+      value: docker
+      any:
+        - file_exists: Dockerfile
+        - glob: "src/*/Dockerfile"
+        - glob: "*/Dockerfile"
+# Commands the pre-commit hook runs before Claude commits (see verify in the schema).
+# `dotnet build` and `dotnet test` need exactly one solution or project at the root.
+verify:
+  - name: build
+    run: "dotnet build --nologo"
+    when: '(entry == "sln" && entry != "slnx" && entry != "csproj") || (entry == "slnx" && entry != "sln" && entry != "csproj") || (entry == "csproj" && entry != "sln" && entry != "slnx")'
+  - name: test
+    run: "dotnet test --nologo --no-build"
+    when: 'test && ((entry == "sln" && entry != "slnx" && entry != "csproj") || (entry == "slnx" && entry != "sln" && entry != "csproj") || (entry == "csproj" && entry != "sln" && entry != "slnx"))'
+# No dep_audit: `dotnet list package --vulnerable` needs the network and a restore. NuGet
+# audit already warns during restore, and csharp.vulnerable-dependency catches the
+# best-known versions offline.
+roles:
+  backend: ""
+skills:
+  - id: csharp-api-endpoint
+    template: templates/skills/csharp-api-endpoint.md
+    when: 'framework == "aspnetcore"'
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: csharp-efcore
+    template: templates/skills/csharp-efcore.md
+    when: 'orm == "efcore"'
+    role: backend
+  - id: csharp-async-concurrency
+    template: templates/skills/csharp-async-concurrency.md
+    role: backend
+  - id: csharp-errors-observability
+    template: templates/skills/csharp-errors-observability.md
+    role: backend
+  - id: csharp-testing
+    template: templates/skills/csharp-testing.md
+    role: backend
+    agents: [dev, reviewer, test]
+  - id: csharp-security
+    template: templates/skills/csharp-security.md
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: csharp-qa
+    template: templates/skills/csharp-qa.md
+    role: backend
+    agents: [qa]
+# Audit checks (see checks in the schema). Patterns are RE2 over the whole file, so anchors need (?m).
+# Source checks skip docs, samples, benchmarks, build output, and generated EF Core migrations.
+checks:
+  - id: csharp.sql-injection
+    category: security
+    severity: high
+    confidence: 0.8
+    title: SQL built by string interpolation or concatenation
+    fix: "Use parameters: EF Core LINQ or `FromSql($\"... {value}\")` (which parameterizes), Dapper with `@name` and an object, or `SqlParameter`; never `FromSqlRaw`, `ExecuteSqlRaw`, or a command text built from input."
+    regex:
+      files: ["**/*.cs"]
+      exclude: &source-exclude ["docs/**", "**/samples/**", "**/Samples/**", "**/sample/**", "**/examples/**", "**/Examples/**", "**/snippets/**", "**/Snippets/**", "**/bench/**", "**/benchmarks/**", "**/Benchmarks/**", "**/*.Benchmarks/**", "**/obj/**", "**/bin/**", "**/Migrations/**"]
+      ignore_comments: true
+      pattern: '\.(?:FromSqlRaw|ExecuteSqlRaw|ExecuteSqlRawAsync|SqlQueryRaw)(?:<[^>()]*>)?\(\s*(?:\$@?"[^"\n]*(?:\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b[^"\n]*\{|\{[^"\n]*\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b)|@\$"[^"\n]*(?:\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b[^"\n]*\{|\{[^"\n]*\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b)|@?"[^"\n]*\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b[^"\n]*"\s*\+\s*[A-Za-z_(]|[Ss]tring\.Format\(\s*@?"[^"\n]*\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b)|\bnew\s+(?:Sql|Npgsql|Sqlite|SQLite|MySql|OleDb|Odbc)Command\(\s*(?:\$@?"[^"\n]*(?:\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b[^"\n]*\{|\{[^"\n]*\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b)|@\$"[^"\n]*(?:\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b[^"\n]*\{|\{[^"\n]*\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b)|@?"[^"\n]*\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b[^"\n]*"\s*\+\s*[A-Za-z_(]|[Ss]tring\.Format\(\s*@?"[^"\n]*\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b)|\.CommandText\s*=\s*(?:\$@?"[^"\n]*(?:\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b[^"\n]*\{|\{[^"\n]*\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b)|@\$"[^"\n]*(?:\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b[^"\n]*\{|\{[^"\n]*\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b)|@?"[^"\n]*\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b[^"\n]*"\s*\+\s*[A-Za-z_(]|[Ss]tring\.Format\(\s*@?"[^"\n]*\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b)|\.(?:Query|QueryAsync|QueryFirst|QueryFirstAsync|QueryFirstOrDefault|QueryFirstOrDefaultAsync|QuerySingle|QuerySingleAsync|QuerySingleOrDefault|QuerySingleOrDefaultAsync|QueryMultiple|QueryMultipleAsync|Execute|ExecuteAsync|ExecuteScalar|ExecuteScalarAsync|ExecuteReader|ExecuteReaderAsync)(?:<[^>()]*>)?\(\s*(?:\$@?"[^"\n]*(?:\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b[^"\n]*\{|\{[^"\n]*\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b)|@\$"[^"\n]*(?:\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b[^"\n]*\{|\{[^"\n]*\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b)|@?"[^"\n]*\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b[^"\n]*"\s*\+\s*[A-Za-z_(]|[Ss]tring\.Format\(\s*@?"[^"\n]*\b(?i:select|insert|update|delete|where|from|exec|execute|values|join|union)\b)'
+  - id: csharp.command-injection
+    category: security
+    severity: high
+    confidence: 0.7
+    title: Command run through a shell (cmd, sh, or PowerShell)
+    fix: "Start the program itself with `ProcessStartInfo` and `ArgumentList.Add(...)` for each argument, set `UseShellExecute = false`, and validate input arguments against an allowlist."
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '(?:\bProcess\.Start\(|\bnew\s+ProcessStartInfo\(|\bFileName\s*=)\s*"(?:cmd(?:\.exe)?|(?:/usr)?(?:/bin/)?(?:sh|bash|zsh)|powershell(?:\.exe)?|pwsh(?:\.exe)?)"'
+  - id: csharp.unsafe-deserialization
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Data deserialized with BinaryFormatter or Json.NET type names
+    fix: "Use `System.Text.Json` with concrete types (polymorphism only through `[JsonDerivedType]`); remove `BinaryFormatter` and set Json.NET `TypeNameHandling` to `None`."
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\bnew\s+(?:BinaryFormatter|SoapFormatter|NetDataContractSerializer|LosFormatter|ObjectStateFormatter)\s*\(|\bTypeNameHandling\s*=\s*(?:[\w.]+\.)?TypeNameHandling\.(?:All|Auto|Objects|Arrays)\b|\bnew\s+JavaScriptSerializer\(\s*new\s+SimpleTypeResolver'
+  - id: csharp.xxe
+    category: security
+    severity: high
+    confidence: 0.8
+    title: XML parser set to process DTDs or resolve external entities
+    fix: "Keep the defaults: `DtdProcessing.Prohibit` (or `Ignore`) and `XmlResolver = null`; never parse input with `DtdProcessing.Parse` or an `XmlUrlResolver`."
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\bDtdProcessing\s*=\s*DtdProcessing\.Parse\b|\bXmlResolver\s*=\s*new\s+XmlUrlResolver\b|\bProhibitDtd\s*=\s*false\b'
+  - id: csharp.tls-no-verify
+    category: security
+    severity: high
+    confidence: 0.9
+    title: TLS certificate validation is disabled
+    fix: "Remove the callback that returns true; for a private CA, validate the chain against that CA in the callback, or install the CA in the trust store."
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\bDangerousAcceptAnyServerCertificateValidator\b|\b(?:ServerCertificateCustomValidationCallback|ServerCertificateValidationCallback|RemoteCertificateValidationCallback|CertificateValidationCallback)\s*\+?=\s*(?:\([^)]*\)|\w+)\s*=>\s*true\b|\b(?:ServerCertificateCustomValidationCallback|ServerCertificateValidationCallback|RemoteCertificateValidationCallback)\s*\+?=\s*delegate\b[^{]*\{\s*return\s+true\s*;|\bnew\s+RemoteCertificateValidationCallback\(\s*\([^)]*\)\s*=>\s*true\b'
+  - id: csharp.weak-hash
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: MD5 or SHA-1 used as a hash
+    fix: "Use `SHA256.HashData` (or better) for integrity, `HMACSHA256` for signatures, and ASP.NET Core Identity's `PasswordHasher` or `Rfc2898DeriveBytes.Pbkdf2` for passwords."
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\b(?:MD5|SHA1)\.(?:Create|HashData|HashDataAsync)\(|\bnew\s+(?:MD5CryptoServiceProvider|SHA1CryptoServiceProvider|SHA1Managed|MD5Cng|SHA1Cng)\(|\bHashAlgorithm\.Create\(\s*"(?:MD5|SHA1|SHA)"'
+  - id: csharp.weak-cipher
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Data encrypted with a broken cipher or ECB mode
+    fix: "Use `AesGcm` (or `ChaCha20Poly1305`) with a fresh random 12-byte nonce per message; never DES, TripleDES, RC2, or ECB mode."
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\b(?:DES|TripleDES|RC2)\.Create\(|\bnew\s+(?:DESCryptoServiceProvider|TripleDESCryptoServiceProvider|RC2CryptoServiceProvider)\(|\bCipherMode\.ECB\b|\.(?:EncryptEcb|DecryptEcb)\('
+  - id: csharp.insecure-random
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Token or secret generated with System.Random
+    fix: "Use `RandomNumberGenerator.GetBytes`, `RandomNumberGenerator.GetInt32`, or `RandomNumberGenerator.GetHexString` for tokens, keys, salts, and one-time codes."
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '(?i)\b\w*(?:token|secret|password|passwd|apikey|api_key|nonce|otp|salt|sessionid|resetcode)\w*\s*=[^=;\n]*(?:\bnew\s+Random\(|\bRandom\.Shared\b)'
+  - id: csharp.jwt-validation-off
+    category: security
+    severity: high
+    confidence: 0.7
+    title: JWT signature, lifetime, issuer, or audience validation turned off
+    fix: "Keep the `TokenValidationParameters` defaults on and set `ValidIssuer`, `ValidAudience`, and `IssuerSigningKey` from configuration; never replace the `SignatureValidator`."
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\b(?:ValidateIssuerSigningKey|ValidateLifetime|ValidateIssuer|ValidateAudience|RequireSignedTokens|RequireExpirationTime)\s*=\s*false\b|\bSignatureValidator\s*='
+  - id: csharp.jwt-literal-key
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Signing key written as a string literal
+    fix: "Load a long random key from configuration or a secret store (`builder.Configuration[\"Jwt:Key\"]` set from the environment or user secrets), and rotate the committed one."
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\bnew\s+SymmetricSecurityKey\(\s*(?:Encoding\.(?:UTF8|ASCII|Unicode|Default)\.GetBytes|Convert\.FromBase64String)\(\s*@?"'
+  - id: csharp.path-traversal-upload
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Uploaded file saved under the name the client sent
+    fix: "Store the file under a generated name (`Guid.NewGuid()` plus a checked extension) inside the upload directory; never use `IFormFile.FileName` in a path."
+    when: 'framework == "aspnetcore"'
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\b(?:Path\.Combine|Path\.Join|File\.Create|File\.OpenWrite|File\.WriteAllBytes(?:Async)?|new\s+FileStream)\((?:[^;\n()]|\([^()\n]*\))*,\s*\w+\.FileName\s*[,)]'
+  - id: csharp.open-redirect
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Redirect target taken from request data
+    fix: "Use `LocalRedirect(returnUrl)` or check `Url.IsLocalUrl(returnUrl)` first; for external targets, map an input key to a URL from an allowlist."
+    when: 'framework == "aspnetcore"'
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\b(?:Redirect|RedirectPermanent)\(\s*(?:returnUrl|returnURL|ReturnUrl|redirectUrl|redirectUri|redirectTo|returnTo|nextUrl|next|target|url)\s*[,)]|\.Redirect\(\s*(?:context\.|HttpContext\.)?Request\.(?:Query|Form)\['
+      unless: 'IsLocalUrl\(|IsValidReturnUrl\('
+  - id: csharp.cors-any-origin
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: CORS allows any origin
+    fix: "List the allowed origins from configuration with `policy.WithOrigins(origins)`; never `AllowAnyOrigin()` or an origin check that always returns true, and never either one with credentials."
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\.AllowAnyOrigin\(\)|\.WithOrigins\(\s*"\*"\s*\)|\.SetIsOriginAllowed\(\s*(?:_|\w+)\s*=>\s*true\s*\)'
+  - id: csharp.csrf-disabled
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: Antiforgery validation turned off
+    fix: "Keep antiforgery on for endpoints that use cookie authentication and accept forms; turn it off only for endpoints authenticated by a bearer token."
+    when: 'framework == "aspnetcore"'
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\[\s*IgnoreAntiforgeryToken\b|\.DisableAntiforgery\(\)|\bnew\s+IgnoreAntiforgeryTokenAttribute\('
+  - id: csharp.error-details-exposed
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: Exception details shown outside Development
+    fix: "Call `UseDeveloperExceptionPage` (and Blazor `DetailedErrors`) only inside `if (app.Environment.IsDevelopment())`; elsewhere use `UseExceptionHandler` with `ProblemDetails`."
+    when: 'framework in ["aspnetcore", "blazor"]'
+    regex:
+      files: ["**/*.cs", "**/appsettings*.json"]
+      exclude: ["docs/**", "**/samples/**", "**/sample/**", "**/examples/**", "**/obj/**", "**/bin/**", "**/appsettings.Development.json"]
+      ignore_comments: true
+      pattern: '\.UseDeveloperExceptionPage\(\)|\bDetailedErrors\s*=\s*true\b|"DetailedErrors"\s*:\s*true'
+      unless: 'IsDevelopment\(\)'
+  - id: csharp.sensitive-data-logging
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: EF Core logs parameter values outside Development
+    fix: "Pass the environment: `options.EnableSensitiveDataLogging(builder.Environment.IsDevelopment())`; parameter values in logs leak passwords and personal data."
+    when: 'orm == "efcore"'
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\.EnableSensitiveDataLogging\(\s*(?:true\s*)?\)'
+      unless: 'IsDevelopment\(\)'
+  - id: csharp.connection-string-password
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Database password written in a connection string
+    fix: "Keep the password out of `appsettings*.json` and code: set `ConnectionStrings__Default` in the environment (user secrets locally), and rotate the committed one."
+    regex:
+      files: ["**/appsettings*.json", "**/*.cs"]
+      exclude: ["docs/**", "**/samples/**", "**/sample/**", "**/examples/**", "**/obj/**", "**/bin/**", "**/appsettings.Development.json"]
+      ignore_comments: true
+      pattern: '(?i)[;"](?:Password|Pwd)\s*=\s*[^;"''\s{$<][^;"''\n]*'
+      # A file whose connection strings point at the local machine holds dev credentials.
+      unless: '(?i)(?:Server|Host|Data Source)\s*=\s*(?:tcp:)?(?:127\.0\.0\.1|localhost|\(localdb\)|\.)[;,\\]'
+  - id: csharp.cookie-insecure
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Cookie set without Secure or HttpOnly
+    fix: "Keep cookies `HttpOnly = true`, `SecurePolicy = CookieSecurePolicy.Always`, and `SameSite = SameSiteMode.Lax` or `Strict`."
+    when: 'framework == "aspnetcore"'
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\bHttpOnly\s*=\s*false\b|\bCookieSecurePolicy\.None\b|\bSecure\s*=\s*false\b'
+  - id: csharp.raw-html
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: HTML written without encoding (Html.Raw or MarkupString)
+    fix: "Let Razor encode the value (`@value`); if HTML is required, sanitize it with an allowlist sanitizer (HtmlSanitizer) before `Html.Raw` or `MarkupString`."
+    when: 'framework in ["aspnetcore", "blazor"]'
+    regex:
+      files: ["**/*.cshtml", "**/*.razor", "**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\bHtml\.Raw\(|\(\s*MarkupString\s*\)|\bnew\s+(?:HtmlString|MarkupString)\('
+  - id: csharp.vulnerable-dependency
+    category: security
+    severity: high
+    confidence: 0.9
+    title: NuGet package version with a known serious vulnerability
+    fix: "Upgrade Newtonsoft.Json to 13.0.1+, System.Text.Encodings.Web to 4.5.1/4.7.2/5.0.1+, log4net to 2.0.10+, YamlDotNet to 5.0.0+, SharpZipLib to 1.3.3+, and replace DotNetZip."
+    regex:
+      files: ["**/*.csproj", "**/Directory.Packages.props", "**/Directory.Build.props", "**/packages.config"]
+      pattern: '(?i)(?:Include|id)="(?:Newtonsoft\.Json"\s+version="(?:[0-9]|1[0-2])\.|System\.Text\.Encodings\.Web"\s+version="(?:4\.(?:[0-4]\.|5\.0"|6\.|7\.[01]")|5\.0\.0")|log4net"\s+version="(?:1\.|2\.0\.[0-9]")|YamlDotNet"\s+version="[0-4]\.|SharpZipLib"\s+version="(?:0\.|1\.[0-2]\.|1\.3\.[0-2]")|DotNetZip")'
+  - id: csharp.async-void
+    category: quality
+    severity: medium
+    confidence: 0.8
+    title: async void method (exceptions crash the process)
+    fix: "Return `Task` (or `ValueTask`) and await it; keep `async void` only for UI event handlers that take `(object sender, ...EventArgs e)`."
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      # Overrides of void framework methods cannot return Task; handlers take (object sender, ...).
+      pattern: '(?m)^[ \t]*(?:(?:public|private|protected|internal|static|sealed|new|unsafe|partial)\s+)*async\s+void\s+\w+\s*\(\s*(?:\)|[^oO)\s]|[oO][^b]|[oO]b[^j])'
+  - id: csharp.blocking-async
+    category: quality
+    severity: medium
+    confidence: 0.7
+    title: Async work blocked with .Result, .Wait(), or GetResult()
+    fix: "Make the caller `async` and `await` the task; blocking on it starves the thread pool and deadlocks under a synchronization context."
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\.GetAwaiter\(\)\s*\.GetResult\(\)|\)\s*\.Result\s*[;,)\].]|\)\s*\.Wait\(\s*\)'
+  - id: csharp.empty-catch
+    category: quality
+    severity: low
+    confidence: 0.8
+    title: Exception caught and silently ignored
+    fix: "Catch the specific exception you expect and handle it, or log it with context and rethrow with `throw;`; never leave a catch block empty."
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      pattern: 'catch(?:\s*\([^)]*\))?\s*\{\s*\}'
+  - id: csharp.throw-ex
+    category: quality
+    severity: low
+    confidence: 0.7
+    title: Caught exception rethrown with throw ex (stack trace lost)
+    fix: "Rethrow with `throw;`, or wrap it: `throw new DomainException(\"what failed\", ex);`."
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\bthrow\s+(?:ex|e|exception|exc)\s*;'
+  - id: csharp.console-logging
+    category: quality
+    severity: low
+    confidence: 0.8
+    title: Console output in a server app instead of ILogger
+    fix: "Inject `ILogger<T>` and log with message templates (`logger.LogInformation(\"Saved {Id}\", id)`) so output is structured, leveled, and reaches the log pipeline."
+    when: 'framework in ["aspnetcore", "worker", "azure-functions"]'
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\bConsole\.(?:Error\.|Out\.)?Write(?:Line)?\('
+  - id: csharp.httpclient-per-call
+    category: quality
+    severity: medium
+    confidence: 0.8
+    title: HttpClient created and disposed per call
+    fix: "Get clients from `IHttpClientFactory` (`services.AddHttpClient<T>()`) or reuse one static `HttpClient` with `PooledConnectionLifetime` set; a client per call exhausts sockets."
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\busing\s*\(?\s*(?:var|HttpClient)\s+\w+\s*=\s*new\s+HttpClient\('
+  - id: csharp.dbcontext-singleton
+    category: quality
+    severity: medium
+    confidence: 0.8
+    title: DbContext registered as a singleton
+    fix: "Register it with `AddDbContext` (scoped) or `AddDbContextFactory` for singletons and background services; a `DbContext` is not thread-safe."
+    when: 'orm == "efcore"'
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\.AddSingleton<\s*\w*DbContext\s*>|\.AddDbContext(?:Pool)?<[^>]+>\([^;]*ServiceLifetime\.Singleton'
+  - id: csharp.lock-on-public
+    category: quality
+    severity: low
+    confidence: 0.9
+    title: lock on this, a type, or a string
+    fix: "Lock on a private field: `private readonly Lock _gate = new();` (.NET 9+) or `private readonly object _gate = new();`."
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\block\s*\(\s*(?:this|typeof\s*\([^)]*\)|"[^"]*")\s*\)'
+  - id: csharp.thread-sleep
+    category: quality
+    severity: low
+    confidence: 0.8
+    title: Thread.Sleep in a server app
+    fix: "Use `await Task.Delay(delay, cancellationToken)` (or a `PeriodicTimer` in background services) so the thread returns to the pool."
+    when: 'framework in ["aspnetcore", "worker", "azure-functions"]'
+    regex:
+      files: ["**/*.cs"]
+      exclude: *source-exclude
+      ignore_comments: true
+      pattern: '\bThread\.Sleep\('
+  - id: csharp.nullable-disabled
+    category: quality
+    severity: low
+    title: Nullable reference types are not enabled
+    fix: "Add `<Nullable>enable</Nullable>` to `Directory.Build.props` (or each project) and fix the warnings, starting with public APIs."
+    absent_regex:
+      files: ["**/*.csproj", "**/Directory.Build.props"]
+      pattern: '<Nullable>\s*enable\s*</Nullable>'
+  - id: csharp.warnings-not-errors
+    category: quality
+    severity: low
+    title: Compiler warnings do not fail the build
+    fix: "Set `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` in `Directory.Build.props`, or build with `-warnaserror` in CI, so new warnings cannot be merged."
+    absent_regex:
+      files: ["**/*.csproj", "**/Directory.Build.props", ".github/workflows/*.yml", ".github/workflows/*.yaml"]
+      pattern: '(?i)<TreatWarningsAsErrors>\s*true|[-/]warnaserror\b|TreatWarningsAsErrors=true'
+  - id: csharp.no-analyzers
+    category: quality
+    severity: low
+    title: No code analysis level or analyzer package configured
+    fix: "Set `<AnalysisMode>Recommended</AnalysisMode>` (or `<AnalysisLevel>latest-recommended</AnalysisLevel>`) in `Directory.Build.props`, or add an analyzer package such as Roslynator or SonarAnalyzer.CSharp."
+    when: "!lint"
+    absent_regex:
+      files: ["**/*.csproj", "**/Directory.Build.props", "**/Directory.Packages.props", ".editorconfig", ".globalconfig"]
+      pattern: '<AnalysisMode>|<AnalysisLevel>|<EnforceCodeStyleInBuild>\s*true|Roslynator|StyleCop\.Analyzers|SonarAnalyzer|SecurityCodeScan|Meziantou\.Analyzer|dotnet_analyzer_diagnostic'
+rules:
+  - id: csharp.stack.language
+    section: stack
+    level: info
+    text: "C# on .NET{{if has \"target_framework\" \"net11\"}} 11{{else if has \"target_framework\" \"net10\"}} 10{{else if has \"target_framework\" \"net9\"}} 9{{else if has \"target_framework\" \"net8\"}} 8{{end}}. Keep the target framework the projects set."
+  - id: csharp.stack.aspnetcore
+    section: stack
+    level: info
+    when: 'framework == "aspnetcore"'
+    text: "ASP.NET Core app with {{if has \"api\" \"controllers\"}}controllers{{if has \"api\" \"minimal\"}} and minimal APIs{{end}}{{else}}minimal APIs{{end}}; services registered in `Program.cs`, configuration from `appsettings*.json` and the environment."
+  - id: csharp.stack.ui
+    section: stack
+    level: info
+    when: 'framework in ["blazor", "maui", "wpf", "winforms"]'
+    text: "{{if has \"framework\" \"blazor\"}}Blazor: markup in `.razor`, logic in injected services{{else}}UI logic in view models (MVVM), not code-behind{{end}}; never block the UI thread with `.Result`, `.Wait()`, or synchronous I/O."
+  - id: csharp.stack.data
+    section: stack
+    level: info
+    when: "orm"
+    text: "Data access: {{if has \"orm\" \"efcore\"}}EF Core{{else}}Dapper{{end}}{{if has \"database\" \"postgres\"}} on PostgreSQL{{else if has \"database\" \"sqlserver\"}} on SQL Server{{else if has \"database\" \"sqlite\"}} on SQLite{{end}}."
+  - id: csharp.stack.migrations
+    section: stack
+    level: must
+    when: "migrations"
+    text: "Change the schema only with a new {{if has \"migrations\" \"efcore\"}}EF Core migration (`dotnet ef migrations add`){{else}}{{facet \"migrations\"}} migration{{end}}; never edit an applied one or call `EnsureCreated` outside tests."
+  - id: csharp.stack.packages
+    section: stack
+    level: should
+    text: "Add packages with `dotnet add package`{{if has \"packages\" \"central\"}} and pin the version in `Directory.Packages.props`{{end}}. Prefer the BCL and `Microsoft.Extensions.*`; ask before adding a package, and never commit DLLs."
+  - id: csharp.commands.build
+    section: commands
+    level: info
+    text: "Build and test: `dotnet build` and `dotnet test`{{if not (facet \"entry\")}} with the solution or project path{{end}}."
+  - id: csharp.commands.test-one
+    section: commands
+    level: info
+    text: "One test class: `dotnet test {{if and (has \"test_runner\" \"mtp\") (has \"test\" \"xunit\")}}--filter-class \"*ClassName\"{{else}}--filter \"FullyQualifiedName~ClassName\"{{end}}`."
+  - id: csharp.commands.run
+    section: commands
+    level: info
+    when: 'framework in ["aspnetcore", "worker", "aspire", "blazor"]'
+    text: "Run locally: `dotnet run --project <{{if has \"framework\" \"aspire\"}}the AppHost project{{else}}the app's .csproj{{end}}>`{{if has \"framework\" \"aspnetcore\"}}; it listens on the URLs in `Properties/launchSettings.json`{{end}}."
+  - id: csharp.commands.format
+    section: commands
+    level: info
+    text: "Format: `{{if has \"format\" \"csharpier\"}}dotnet csharpier format .{{else}}dotnet format{{end}}`; CI checks it with `{{if has \"format\" \"csharpier\"}}dotnet csharpier check .{{else}}dotnet format --verify-no-changes{{end}}`."
+  - id: csharp.commands.vuln
+    section: commands
+    level: info
+    text: "Vulnerabilities: `dotnet list package --vulnerable --include-transitive` in CI; keep NuGet audit on (`<NuGetAuditMode>all</NuGetAuditMode>`) so restore warns about vulnerable packages."
+  - id: csharp.commands.verify
+    section: commands
+    level: must
+    text: "Before calling a task done, build and run the tests, and fix every failure and every compiler or analyzer warning you introduced; never hide one with `#pragma warning disable` or `<NoWarn>` without a reason."
+  - id: csharp.architecture.layers
+    section: architecture
+    level: must
+    when: 'framework == "aspnetcore"'
+    text: "Keep endpoints and controllers thin: bind and validate input, call a service, map the result to a response DTO. Business logic lives in services; data access behind them."
+  - id: csharp.architecture.dto
+    section: architecture
+    level: never
+    when: 'orm == "efcore"'
+    text: "Never return EF Core entities from endpoints or bind request bodies to them; use `record` DTOs and project queries with `Select` to the fields you need."
+  - id: csharp.architecture.di
+    section: architecture
+    level: must
+    text: "Use constructor injection (primary constructors are fine) with interfaces at boundaries; never `new` up services, use static service locators, or resolve from `IServiceProvider` in business code."
+  - id: csharp.architecture.lifetimes
+    section: architecture
+    level: never
+    when: "framework || orm"
+    text: "Never inject a scoped service (a `DbContext`, a per-request service) into a singleton or hosted service; create a scope with `IServiceScopeFactory`{{if has \"orm\" \"efcore\"}} or use `IDbContextFactory<T>`{{end}}."
+  - id: csharp.architecture.async
+    section: architecture
+    level: must
+    text: "Async all the way: `async Task` methods named `...Async` that take a `CancellationToken` and pass it on; never `.Result`, `.Wait()`, `GetAwaiter().GetResult()`, or `async void` outside UI event handlers."
+  - id: csharp.architecture.nullable
+    section: architecture
+    level: must
+    text: "Keep nullable reference types on (`<Nullable>enable</Nullable>`): annotate with `?`, check at boundaries, and never silence a warning with `!` unless a comment says why it cannot be null."
+  - id: csharp.architecture.errors
+    section: architecture
+    level: never
+    text: "Never swallow exceptions, catch `Exception` without rethrowing, or `throw ex;` (use `throw;`); throw specific exceptions and map them in one place{{if has \"framework\" \"aspnetcore\"}} (an `IExceptionHandler`){{end}}."
+  - id: csharp.architecture.resources
+    section: architecture
+    level: must
+    text: "Dispose what you create with `using` declarations (`await using` for `IAsyncDisposable`); get HTTP clients from `IHttpClientFactory`, never `new HttpClient()` per call."
+  - id: csharp.architecture.config
+    section: architecture
+    level: must
+    text: "Bind configuration to typed options (`AddOptions<T>().BindConfiguration(\"Section\").ValidateOnStart()`), never read `IConfiguration` strings deep in the code; add every new environment variable to `.env.example`."
+  - id: csharp.architecture.logging
+    section: architecture
+    level: should
+    text: "Log with `ILogger<T>` and message templates (`logger.LogInformation(\"Saved {Id}\", id)`), never string interpolation or `Console.WriteLine`; never log secrets, tokens, or full request bodies."
+  - id: csharp.architecture.time
+    section: architecture
+    level: should
+    when: "target_framework"
+    text: "Inject `TimeProvider` instead of reading `DateTime.Now`, and store and compare times in UTC (`DateTimeOffset`)."
+  - id: csharp.architecture.types
+    section: architecture
+    level: should
+    text: "Prefer `record` types and `init` properties for data, `IReadOnlyList<T>` in public signatures, and `sealed` classes unless a class is designed for inheritance."
+  - id: csharp.security.sql
+    section: security
+    level: never
+    text: "Never build SQL with interpolation or `+`: use EF Core LINQ, `FromSql($\"...\")` (it parameterizes), Dapper with `@params`, or `SqlParameter`; never `FromSqlRaw` or `ExecuteSqlRaw` with input."
+  - id: csharp.security.input
+    section: security
+    level: must
+    when: 'framework == "aspnetcore"'
+    text: "Validate every request DTO{{if has \"validation\" \"fluentvalidation\"}} with a FluentValidation validator{{else}} with data annotations (`[Required]`, `[StringLength]`, `[Range]`){{end}} and cap sizes before it reaches a service."
+  - id: csharp.security.authz
+    section: security
+    level: must
+    when: 'framework == "aspnetcore"'
+    text: "Deny by default: a fallback authorization policy or `RequireAuthorization()` on route groups, `[AllowAnonymous]` only on public endpoints, and resource ownership checked in the service, not only the role."
+  - id: csharp.security.jwt
+    section: security
+    level: must
+    when: 'auth == "jwt"'
+    text: "Validate JWT issuer, audience, lifetime, and signing key (keep the `TokenValidationParameters` checks on), with the key from configuration, never a literal."
+  - id: csharp.security.passwords
+    section: security
+    level: must
+    text: "Hash passwords with Identity's `PasswordHasher<T>` or `Rfc2898DeriveBytes.Pbkdf2` (SHA-256, 600,000 iterations); generate tokens with `RandomNumberGenerator`, never `Random`."
+  - id: csharp.security.deserialize
+    section: security
+    level: never
+    text: "Never use `BinaryFormatter` or Json.NET `TypeNameHandling` other than `None` on untrusted data; use `System.Text.Json` with concrete types, and never enable DTD processing for XML input."
+  - id: csharp.security.commands
+    section: security
+    level: never
+    text: "Never pass input to `cmd /c`, `sh -c`, or PowerShell; start the program directly with `ProcessStartInfo.ArgumentList` and validate arguments against an allowlist."
+  - id: csharp.security.http
+    section: security
+    level: must
+    text: "Keep TLS certificate validation on (no callback that returns `true`), and set a `Timeout` and a resilience policy on every outbound `HttpClient`."
+  - id: csharp.security.secrets
+    section: security
+    level: never
+    text: "Never put secrets or passwords in code or `appsettings*.json`; use `dotnet user-secrets` locally and environment variables or a vault in production."
+  - id: csharp.security.web
+    section: security
+    level: must
+    when: 'framework in ["aspnetcore", "blazor"]'
+    text: "Show exception details only in Development, allow CORS only for configured origins, keep antiforgery on for cookie auth, mark cookies `Secure` and `HttpOnly`, and never `Html.Raw` or `MarkupString` user content."
+  - id: csharp.security.paths
+    section: security
+    level: must
+    text: "Resolve user-supplied file names with `Path.GetFullPath` against a base directory and reject paths outside it; store uploads under a generated name, never `IFormFile.FileName`."
+  - id: csharp.testing.unit
+    section: testing
+    level: must
+    text: "Write {{if has \"test\" \"xunit\"}}xUnit{{else if has \"test\" \"nunit\"}}NUnit{{else if has \"test\" \"mstest\"}}MSTest{{else}}unit{{end}} tests for every behavior change, including invalid input, not found, and unauthorized cases."
+  - id: csharp.testing.web
+    section: testing
+    level: should
+    when: 'framework == "aspnetcore"'
+    text: "Test endpoints through `WebApplicationFactory<Program>` and its `HttpClient`, not by calling controllers directly; replace external services in `ConfigureTestServices`."
+  - id: csharp.testing.database
+    section: testing
+    level: should
+    when: "orm"
+    text: "Test database code against the real engine{{if has \"test\" \"testcontainers\"}} with Testcontainers{{end}}, not the EF Core in-memory provider or mocked repositories."
+  - id: csharp.testing.mocks
+    section: testing
+    level: should
+    text: "Mock only at boundaries{{if has \"mock\" \"moq\"}} with Moq{{else if has \"mock\" \"nsubstitute\"}} with NSubstitute{{end}} (external APIs, `TimeProvider`); never mock the class under test, and prefer small hand-written fakes."

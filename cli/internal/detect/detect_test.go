@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"testing"
 
 	"github.com/burhon97/senior-kit/cli/internal/pack"
@@ -253,6 +254,78 @@ func TestCppFacets(t *testing.T) {
 		"language": {"cpp"}, "build": {"cmake"}, "cxx_standard": {"cxx23"}, "framework": {"qt"},
 		"test": {"catch2", "ctest", "gtest"}, "http": {"boost-beast"}, "database": {"postgres"},
 		"threads": {"std-thread"}, "package_manager": {"conan"}, "format": {"clang-format"},
+	}
+	for f, vs := range want {
+		if got := res.Facets[f]; !reflect.DeepEqual(got, vs) {
+			t.Errorf("%s = %v, want %v", f, got, vs)
+		}
+	}
+}
+
+// The C# pack applies to a solution or a project at the root, one level
+// down, or under src/, and not to a repository with only stray .cs files.
+func TestCsharpPackApplies(t *testing.T) {
+	packs, err := pack.LoadAll(pack.Embedded())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name  string
+		files map[string]string
+		want  bool
+	}{
+		{"slnx at the root", map[string]string{"App.slnx": "<Solution />\n"}, true},
+		{"project at the root", map[string]string{"App.csproj": "<Project Sdk=\"Microsoft.NET.Sdk\" />\n", "Program.cs": ""}, true},
+		{"projects under src", map[string]string{"src/App.Api/App.Api.csproj": "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />\n"}, true},
+		{"one level down", map[string]string{"tool/Tool.csproj": "<Project Sdk=\"Microsoft.NET.Sdk\" />\n"}, true},
+		{"stray sources only", map[string]string{"scripts/build/Gen.cs": "", "package.json": "{}"}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			res, err := Detect(project(t, tt.files), packs)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := slices.ContainsFunc(res.Packs, func(p PackRef) bool { return p.ID == "csharp" })
+			if got != tt.want {
+				t.Errorf("csharp applies = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestCsharpFacets(t *testing.T) {
+	packs, err := pack.LoadAll(pack.Embedded())
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := Detect(project(t, map[string]string{
+		"Shop.sln": "",
+		"Directory.Build.props": "<Project><PropertyGroup><TargetFrameworks>net8.0;net10.0</TargetFrameworks>" +
+			"<Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup></Project>\n",
+		"Directory.Packages.props": "<Project><ItemGroup><PackageVersion Include=\"Npgsql.EntityFrameworkCore.PostgreSQL\" Version=\"10.0.0\" />" +
+			"<PackageVersion Include=\"Dapper\" Version=\"2.1.66\" /></ItemGroup></Project>\n",
+		"global.json": "{\"test\": {\"runner\": \"Microsoft.Testing.Platform\"}}\n",
+		"src/Shop.Api/Shop.Api.csproj": "<Project Sdk=\"Microsoft.NET.Sdk.Web\"><ItemGroup>" +
+			"<PackageReference Include=\"Npgsql.EntityFrameworkCore.PostgreSQL\" />" +
+			"<PackageReference Include=\"Microsoft.AspNetCore.Authentication.JwtBearer\" />" +
+			"<PackageReference Include=\"FluentValidation.AspNetCore\" />" +
+			"<PackageReference Include=\"Roslynator.Analyzers\" /></ItemGroup></Project>\n",
+		"src/Shop.Api/Program.cs":                        "app.MapGroup(\"/orders\").MapGet(\"/\", List);\n",
+		"src/Shop.Api/Migrations/ShopDbModelSnapshot.cs": "",
+		"src/Shop.Web/Components/App.razor":              "<h1>Shop</h1>\n",
+		"tests/Shop.Tests/Shop.Tests.csproj":             "<Project><ItemGroup><PackageReference Include=\"xunit.v3\" /><PackageReference Include=\"NSubstitute\" /></ItemGroup></Project>\n",
+		".editorconfig":                                  "[*.cs]\ndotnet_sort_system_directives_first = true\n",
+	}), packs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]string{
+		"language": {"csharp"}, "entry": {"sln"}, "target_framework": {"net10", "net8"},
+		"framework": {"aspnetcore", "blazor"}, "api": {"minimal"}, "orm": {"dapper", "efcore"},
+		"database": {"postgres"}, "migrations": {"efcore"}, "auth": {"jwt"}, "validation": {"fluentvalidation"},
+		"test": {"xunit"}, "test_runner": {"mtp"}, "mock": {"nsubstitute"}, "lint": {"roslynator"},
+		"format": {"dotnet-format"}, "compiler": {"nullable", "warnings-as-errors"}, "packages": {"central"},
 	}
 	for f, vs := range want {
 		if got := res.Facets[f]; !reflect.DeepEqual(got, vs) {

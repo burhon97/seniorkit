@@ -511,3 +511,12 @@ func TestAllowedToolsForCpp(t *testing.T) {
 		}
 	}
 }
+
+func TestAllowedToolsForCsharp(t *testing.T) {
+	for _, langs := range [][]string{{"csharp"}, {"csharp", "typescript"}} {
+		got := allowedTools([]detect.Workspace{{Facets: detect.Facets{"language": langs}}})
+		if !slices.Contains(got, "Bash(dotnet:*)") {
+			t.Errorf("%v: missing Bash(dotnet:*) in %v", langs, got)
+		}
+	}
+}
