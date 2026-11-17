@@ -264,6 +264,8 @@ func TestIsTestFile(t *testing.T) {
 		"src/parser.cc": false, "src/latest.cpp": false, "src/contest_test.h": false,
 		"src/Shop.Tests/OrderServiceTests.cs": true, "src/Shop.UnitTests/Orders/Fakes.cs": true, "src/Shop.Api/OrderTest.cs": true,
 		"src/Shop.Api/Contest.cs": false, "src/Shop.Api/Orders/OrderService.cs": false, "src/Tests.md": false,
+		"src/notes/tests.rs": true, "src/parser_test.rs": true, "tests/api.rs": true, "src/contests.rs": false, "src/lib.rs": false,
+		"axum/src/test_helpers/client.rs": true, "internal/testutil/db.go": true,
 	} {
 		if IsTestFile(p) != want {
 			t.Errorf("IsTestFile(%q) = %v", p, !want)

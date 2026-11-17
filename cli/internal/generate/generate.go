@@ -422,7 +422,9 @@ var frameworkNames = map[string]string{
 	"django": "Django", "fastapi": "FastAPI", "flask": "Flask",
 	"spring-boot": "Spring Boot", "quarkus": "Quarkus", "micronaut": "Micronaut",
 	"qt": "Qt", "aspnetcore": "ASP.NET Core", "blazor": "Blazor", "worker": "Worker Service",
-	"azure-functions": "Azure Functions", "aspire": "Aspire", "maui": ".NET MAUI", "wpf": "WPF", "winforms": "Windows Forms", "chi": "chi", "gin": "Gin", "echo": "Echo", "fiber": "Fiber", "net-http": "net/http",
+	"azure-functions": "Azure Functions", "aspire": "Aspire", "maui": ".NET MAUI", "wpf": "WPF", "winforms": "Windows Forms",
+	"axum": "axum", "actix-web": "Actix Web", "rocket": "Rocket", "warp": "warp", "poem": "Poem", "loco": "Loco",
+	"tonic": "tonic", "tauri": "Tauri", "leptos": "Leptos", "dioxus": "Dioxus", "yew": "Yew", "bevy": "Bevy", "chi": "chi", "gin": "Gin", "echo": "Echo", "fiber": "Fiber", "net-http": "net/http",
 }
 
 // stackLabel names a pack's stack by the frameworks actually detected, e.g.

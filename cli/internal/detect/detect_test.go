@@ -333,3 +333,71 @@ func TestCsharpFacets(t *testing.T) {
 		}
 	}
 }
+
+func TestRustPackApplies(t *testing.T) {
+	packs, err := pack.LoadAll(pack.Embedded())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name  string
+		files map[string]string
+		want  bool
+	}{
+		{"package at the root", map[string]string{"Cargo.toml": "[package]\nname = \"app\"\n", "src/main.rs": "fn main() {}\n"}, true},
+		{"virtual workspace", map[string]string{"Cargo.toml": "[workspace]\nmembers = [\"crates/*\"]\n"}, true},
+		{"stray sources only", map[string]string{"scripts/gen.rs": "fn main() {}\n", "package.json": "{}"}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			res, err := Detect(project(t, tt.files), packs)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := slices.ContainsFunc(res.Packs, func(p PackRef) bool { return p.ID == "rust" })
+			if got != tt.want {
+				t.Errorf("rust applies = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRustFacets(t *testing.T) {
+	packs, err := pack.LoadAll(pack.Embedded())
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := Detect(project(t, map[string]string{
+		"Cargo.toml": "[workspace]\nmembers = [\"crates/*\"]\n\n[workspace.package]\nedition = \"2024\"\nrust-version = \"1.85\"\n\n" +
+			"[workspace.dependencies]\ntokio = { version = \"1\", features = [\"full\"] }\n" +
+			"sqlx = { version = \"0.8\", features = [\n  \"runtime-tokio\",\n  \"postgres\",\n] }\n\n" +
+			"[workspace.lints.rust]\nunsafe_code = \"forbid\"\n\n[workspace.lints.clippy]\nunwrap_used = \"warn\"\n",
+		"crates/api/Cargo.toml": "[package]\nname = \"api\"\nedition.workspace = true\n\n[dependencies]\n" +
+			"actix-web = \"4\"\ntokio.workspace = true\nsqlx.workspace = true\nanyhow = \"1\"\ntracing = \"0.1\"\n" +
+			"jsonwebtoken = \"10\"\nargon2 = \"0.5\"\n\n[dev-dependencies]\ninsta = \"1\"\n",
+		"crates/api/src/main.rs": "fn main() {}\n",
+		"crates/core/Cargo.toml": "[package]\nname = \"core\"\n\n[dependencies]\nthiserror = \"2\"\n",
+		"crates/core/src/lib.rs": "pub fn f() {}\n",
+		"crates/api/src/db.rs":   "pub async fn migrate(p: &sqlx::PgPool) { sqlx::migrate!().run(p).await.ok(); }\n",
+		".config/nextest.toml":   "[profile.default]\n",
+		"deny.toml":              "[advisories]\n",
+		"rust-toolchain.toml":    "[toolchain]\nchannel = \"stable\"\n",
+		"Cargo.lock":             "version = 4\n",
+	}), packs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]string{
+		"language": {"rust"}, "layout": {"workspace"}, "crate": {"bin", "lib"}, "edition": {"e2024"},
+		"runtime": {"tokio"}, "framework": {"actix-web"}, "app": {"web"}, "db_access": {"sqlx"},
+		"database": {"postgres"}, "migrations": {"sqlx"}, "auth": {"jwt"}, "password_hash": {"argon2"},
+		"errors": {"anyhow", "thiserror"}, "logging": {"tracing"}, "test": {"insta", "nextest"},
+		"lint": {"clippy-config"}, "audit": {"cargo-deny"}, "toolchain": {"pinned"},
+		"compiler": {"forbid-unsafe", "msrv"}, "packages": {"lockfile"},
+	}
+	for f, vs := range want {
+		if got := res.Facets[f]; !reflect.DeepEqual(got, vs) {
+			t.Errorf("%s = %v, want %v", f, got, vs)
+		}
+	}
+}

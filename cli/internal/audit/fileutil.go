@@ -38,7 +38,14 @@ func IsTestFile(p string) bool {
 			}
 		}
 	}
-	for _, dir := range []string{"__tests__", "testdata", "fixtures", "e2e", "tests", "test"} {
+	// Rust: a tests.rs module file and foo_test.rs; integration tests live in tests/.
+	if strings.HasSuffix(base, ".rs") {
+		stem := strings.TrimSuffix(base, ".rs")
+		if stem == "tests" || strings.HasSuffix(stem, "_test") || strings.HasSuffix(stem, "_tests") {
+			return true
+		}
+	}
+	for _, dir := range []string{"__tests__", "testdata", "fixtures", "e2e", "tests", "test", "test_helpers", "test_utils", "test-utils", "testutil", "testutils"} {
 		if strings.HasPrefix(p, dir+"/") || strings.Contains(p, "/"+dir+"/") {
 			return true
 		}

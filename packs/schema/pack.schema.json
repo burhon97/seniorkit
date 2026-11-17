@@ -179,7 +179,7 @@
         "when": { "type": "string" },
         "experimental": { "type": "boolean" },
         "regex": {
-          "description": "One finding per match. unless skips files that also match it; tests includes test files.",
+          "description": "One finding per match. unless skips files that also match it; tests includes test files and #[cfg(test)] items in Rust files.",
           "type": "object",
           "additionalProperties": false,
           "required": ["files", "pattern"],

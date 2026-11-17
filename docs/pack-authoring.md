@@ -2,7 +2,7 @@
 
 A pack teaches SeniorKit one stack: how to detect it, which rules go into `CLAUDE.md` and `AGENTS.md`, which skills and hooks to generate, and which audit checks to run. A pack is data only. Adding a stack never changes core code (see [ADR-0002](adr/0002-pack-format.md)).
 
-The shipped packs, [`packs/go`](../packs/go/pack.yaml), [`packs/typescript`](../packs/typescript/pack.yaml), [`packs/python`](../packs/python/pack.yaml), [`packs/java`](../packs/java/pack.yaml), [`packs/c`](../packs/c/pack.yaml), [`packs/cpp`](../packs/cpp/pack.yaml), and [`packs/csharp`](../packs/csharp/pack.yaml), are the best reference. The Java, C, C++, and C# packs are data only: they detect dependencies with `content_regex` on build files (`pom.xml`, `build.gradle*`, `CMakeLists.txt`, `Makefile`, `*.csproj`) and sources, and the C and C++ packs pick their commands with `when` conditions instead of a template helper (the C++ pack also uses `language != "c"` so a mixed project runs each command once). `packs/schema/pack.schema.json` is the authoritative format, and the loader reports the file and field of every violation.
+The shipped packs, [`packs/go`](../packs/go/pack.yaml), [`packs/typescript`](../packs/typescript/pack.yaml), [`packs/python`](../packs/python/pack.yaml), [`packs/java`](../packs/java/pack.yaml), [`packs/c`](../packs/c/pack.yaml), [`packs/cpp`](../packs/cpp/pack.yaml), [`packs/csharp`](../packs/csharp/pack.yaml), and [`packs/rust`](../packs/rust/pack.yaml), are the best reference. The Java, C, C++, C#, and Rust packs are data only: they detect dependencies with `content_regex` on build files (`pom.xml`, `build.gradle*`, `CMakeLists.txt`, `Makefile`, `*.csproj`, `Cargo.toml`) and sources, and the C and C++ packs pick their commands with `when` conditions instead of a template helper (the C++ pack also uses `language != "c"` so a mixed project runs each command once). `packs/schema/pack.schema.json` is the authoritative format, and the loader reports the file and field of every violation.
 
 ## Layout
 
@@ -112,7 +112,7 @@ checks:
 
 | Detector | One finding when |
 |---|---|
-| `regex: { files, pattern, exclude?, unless?, tests?, ignore_comments? }` | per match; `unless` skips files that also match it, `tests: true` includes test files, `ignore_comments: true` skips lines that hold only a comment (`#`, `//`, `/*`, `*`). The pattern runs over the whole file, so use `(?m)` for `^` and `$` per line |
+| `regex: { files, pattern, exclude?, unless?, tests?, ignore_comments? }` | per match; `unless` skips files that also match it, `tests: true` includes test files and `#[cfg(test)]` items in Rust files, `ignore_comments: true` skips lines that hold only a comment (`#`, `//`, `/*`, `*`; this includes Rust attributes such as `#[derive(...)]`, so leave it off when the match starts at one). The pattern runs over the whole file, so use `(?m)` for `^` and `$` per line |
 | `absent_regex: { files, pattern }` | no matching file contains the pattern |
 | `absent_file: [paths]` | none of the files exist |
 | `json_path_missing: { file, path }` | the dotted path is missing from the JSON file |

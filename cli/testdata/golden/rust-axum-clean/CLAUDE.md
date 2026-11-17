@@ -1,0 +1,78 @@
+<!-- seniorkit:begin id=intro hash=82ab49b35507 -->
+# CLAUDE.md
+
+Project guidance for Claude Code. Blocks between `seniorkit` markers are managed by
+SeniorKit (`seniorkit update`); add your own rules outside them and they are kept.
+<!-- seniorkit:end id=intro -->
+
+<!-- seniorkit:begin id=communication hash=7f01d9ae4564 -->
+## Communication
+
+- Keep replies short and clear: lead with the result, then only what the user needs to decide or do.
+- Use plain words; explain any technical term in a few words. No filler, and do not repeat the question or earlier answers.
+- Prefer a short list or table over long paragraphs; show code or command output only when it matters.
+<!-- seniorkit:end id=communication -->
+
+<!-- seniorkit:begin id=stack hash=100c13ab91b7 -->
+## Stack
+
+- Rust 2024 with Cargo; toolchain pinned in `rust-toolchain.toml`.
+- HTTP service on axum; routes, state, and middleware are wired once at startup.
+- Data access: SQLx on SQLite.
+- Change the schema only with a new migration (`sqlx migrate add -r <name>`); never edit an applied one.
+- Add crates with `cargo add`; prefer std and crates already in the tree, check maintenance and `unsafe` use before adding one, ask before adding a dependency, and keep default features off when you need one feature.
+<!-- seniorkit:end id=stack -->
+
+<!-- seniorkit:begin id=commands hash=4b2ef2f2e29f -->
+## Commands
+
+- Check and lint: `cargo clippy --workspace --all-targets -- -D warnings`. Build: `cargo build --release`.
+- Test: `cargo test --workspace`; one test: `cargo test <name filter>`.
+- Format: `cargo fmt --all`; CI checks it with `cargo fmt --all -- --check`.
+- Vulnerabilities: `cargo deny check` against the RustSec database, in CI and after changing `Cargo.lock`.
+- Run locally: `cargo run` with `RUST_LOG=debug` for more logs.
+- Before calling a task done, run Clippy with `-D warnings`, the tests, and `cargo fmt --check`, and fix every failure; never silence a lint with `#[allow]` without a comment saying why.
+<!-- seniorkit:end id=commands -->
+
+<!-- seniorkit:begin id=architecture hash=34410dfe9fd7 -->
+## Architecture
+
+- Return `Result` and propagate with `?`: typed error enums (`thiserror`) in libraries. Never `unwrap()` fallible I/O or input.
+- Never panic on recoverable errors: no `unwrap()`, `expect()`, indexing that can go out of bounds, or `todo!()` on paths input can reach; `expect("why it cannot fail")` only for true invariants.
+- Borrow (`&str`, `&[T]`, `impl AsRef<Path>`) in parameters and return owned values; clone only when ownership is really needed; prefer moving or borrowing over `Rc<RefCell<_>>` and `Arc<Mutex<_>>`.
+- Make invalid states unrepresentable: newtypes for ids and units, enums instead of bool flags and stringly-typed fields, `Option` instead of sentinel values, and parse input into validated types at the edge.
+- Avoid `unsafe`; when it is needed, keep it in a small module behind a safe API, write a `// SAFETY:` comment on every block stating the invariant, and test it under Miri (`cargo +nightly miri test`).
+- Never block the async runtime: no `std::thread::sleep`, blocking I/O, or long CPU work in `async fn` (use `spawn_blocking`), and never hold a `std::sync::Mutex` guard across `.await`.
+- Keep spawned tasks owned: hold the `JoinHandle` or a `JoinSet`, propagate a `CancellationToken` for shutdown, and handle `JoinError`; never fire and forget work that must finish.
+- Keep handlers thin: extract and validate input, call a service, map the result to a response type. Share state through `State<AppState>` with `Arc` inside, never global `static mut`.
+- Map errors to responses in one place (an error enum implementing `IntoResponse`): 4xx for client errors, a generic 500 body for the rest, with the cause only in the logs.
+- Read configuration once at startup into a typed struct (env vars or a config file), fail fast on missing values, and add every new environment variable to `.env.example`.
+- Log with `tracing` (`#[instrument]`, fields like `user_id = %id`), not `println!`; never log secrets, tokens, or full request bodies.
+- Keep the public API small and documented (`///` with an example on every `pub` item), implement common traits (`Debug`, `Clone`, `PartialEq`, `Default`) where they make sense, and mark growing enums `#[non_exhaustive]`.
+<!-- seniorkit:end id=architecture -->
+
+<!-- seniorkit:begin id=security hash=6622e6aea928 -->
+## Security
+
+- Never build SQL with `format!` or `+`: bind values (`sqlx::query!` or `.bind()`) and pick identifiers such as tables and sort columns from an allowlist.
+- Validate every body, path, and query value before it reaches a service; cap sizes and use `#[serde(deny_unknown_fields)]`.
+- Deny by default: authentication middleware on every router except public routes, and resource ownership checked in the service for every read and write by id, not only the role.
+- Validate JWT algorithm, signature, expiry, issuer, and audience (`Validation` with `set_issuer`/`set_audience`), with the key from configuration, never a literal.
+- Hash passwords with Argon2id and a random salt, compare secrets in constant time (`subtle`), and generate tokens with `OsRng` or `getrandom`.
+- Never pass input to `sh -c` or `cmd /C`; run the program with `Command::new(prog).arg(...)` and validate arguments against an allowlist (a value starting with `-` is an option).
+- Never disable TLS verification (`danger_accept_invalid_certs`, custom verifiers that accept all); set timeouts on every outbound HTTP client.
+- Never put secrets in code, `Cargo.toml`, or committed config; read them from the environment, keep them in `secrecy::SecretString`, and never derive `Debug` on structs that hold them.
+- Resolve user-supplied paths against a base directory and reject `..`, absolute paths, and symlinks out of it; use `enclosed_name()` for zip entries and generated names for uploads.
+- Allow CORS only for configured origins, mark cookies `Secure`, `HttpOnly`, and `SameSite`, set request body and timeout limits, and let templates escape output (no `|safe` on user content).
+- Keep `Cargo.lock` committed for binaries, run `cargo audit` or `cargo deny` on dependency changes, and upgrade a crate with a RustSec advisory before adding workarounds.
+<!-- seniorkit:end id=security -->
+
+<!-- seniorkit:begin id=testing hash=aee44dc0a23d -->
+## Testing
+
+- Write tests for every behavior change: unit tests in a `#[cfg(test)] mod tests` next to the code, integration tests in `tests/`, covering error and edge cases, not only the happy path.
+- Test async code with `#[tokio::test]`; control time with `tokio::time::pause()` instead of sleeping, and never share a runtime-bound resource across tests without isolation.
+- Test handlers through the router: `app.oneshot(Request::builder()...)` with `tower::ServiceExt`, asserting status and body.
+- Test database code against the real engine (`#[sqlx::test]` gives each test a fresh database), not mocked repositories.
+- Use property tests (`proptest`) for parsers, encoders, and invariants (round trips, ordering), and keep doc examples compiling as doc tests.
+<!-- seniorkit:end id=testing -->

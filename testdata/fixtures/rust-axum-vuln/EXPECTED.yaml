@@ -1,0 +1,65 @@
+# Facets detection must produce (SC1) and every issue planted in this fixture (SC3, SC22).
+# The audit benchmark requires exactly these findings: check id, file, and line (0 = file-level).
+# Never built: Cargo.lock lists only the vulnerable versions the checks look for.
+facets:
+  app: [web]
+  archive: [zip]
+  auth: [jwt]
+  crate: [bin]
+  database: [postgres, sqlite]
+  db_access: [rusqlite, sqlx]
+  edition: [e2021]
+  framework: [axum]
+  http_client: [reqwest]
+  language: [rust]
+  packages: [lockfile]
+  runtime: [tokio]
+  templates: [askama]
+findings:
+  - { check: ai.missing-agents-md, file: "", line: 0 }
+  - { check: ai.missing-claude-md, file: "", line: 0 }
+  - { check: ai.no-hooks, file: "", line: 0 }
+  - { check: quality.no-ci, file: "", line: 0 }
+  - { check: quality.no-tests, file: "", line: 0 }
+  - { check: rust.blocking-in-async, file: "src/legacy.rs", line: 29 }
+  - { check: rust.body-limit-disabled, file: "src/main.rs", line: 21 }
+  - { check: rust.clippy-not-in-ci, file: "", line: 0 }
+  - { check: rust.command-injection, file: "src/legacy.rs", line: 8 }
+  - { check: rust.cookie-insecure, file: "src/handlers.rs", line: 50 }
+  - { check: rust.cookie-insecure, file: "src/handlers.rs", line: 51 }
+  - { check: rust.cors-any-origin, file: "src/main.rs", line: 20 }
+  - { check: rust.dbg-left, file: "src/legacy.rs", line: 32 }
+  - { check: rust.error-details-exposed, file: "src/handlers.rs", line: 21 }
+  - { check: rust.error-discarded, file: "src/handlers.rs", line: 33 }
+  - { check: rust.error-discarded, file: "src/handlers.rs", line: 48 }
+  - { check: rust.error-discarded, file: "src/legacy.rs", line: 44 }
+  - { check: rust.http-client-per-call, file: "src/legacy.rs", line: 31 }
+  - { check: rust.insecure-random, file: "src/auth.rs", line: 38 }
+  - { check: rust.jwt-literal-key, file: "src/auth.rs", line: 20 }
+  - { check: rust.jwt-literal-key, file: "src/auth.rs", line: 21 }
+  - { check: rust.jwt-validation-off, file: "src/auth.rs", line: 27 }
+  - { check: rust.jwt-validation-off, file: "src/auth.rs", line: 28 }
+  - { check: rust.no-dependency-audit, file: "", line: 0 }
+  - { check: rust.open-redirect, file: "src/handlers.rs", line: 26 }
+  - { check: rust.password-fast-hash, file: "src/auth.rs", line: 34 }
+  - { check: rust.path-traversal-upload, file: "src/handlers.rs", line: 31 }
+  - { check: rust.print-logging, file: "src/handlers.rs", line: 34 }
+  - { check: rust.raw-html, file: "templates/note.html", line: 2 }
+  - { check: rust.secret-logged, file: "src/auth.rs", line: 7 }
+  - { check: rust.secret-logged, file: "src/auth.rs", line: 33 }
+  - { check: rust.sql-injection, file: "src/handlers.rs", line: 16 }
+  - { check: rust.sql-injection, file: "src/handlers.rs", line: 46 }
+  - { check: rust.sql-injection, file: "src/handlers.rs", line: 48 }
+  - { check: rust.static-mut, file: "src/main.rs", line: 10 }
+  - { check: rust.string-error, file: "src/legacy.rs", line: 20 }
+  - { check: rust.tls-no-verify, file: "src/legacy.rs", line: 22 }
+  - { check: rust.todo-left, file: "src/legacy.rs", line: 36 }
+  - { check: rust.unsafe-not-forbidden, file: "", line: 0 }
+  - { check: rust.unsafe-without-safety-comment, file: "src/legacy.rs", line: 50 }
+  - { check: rust.vulnerable-dependency, file: "Cargo.lock", line: 6 }
+  - { check: rust.vulnerable-dependency, file: "Cargo.lock", line: 11 }
+  - { check: rust.vulnerable-dependency, file: "Cargo.lock", line: 21 }
+  - { check: rust.weak-cipher, file: "src/legacy.rs", line: 4 }
+  - { check: rust.weak-cipher, file: "src/legacy.rs", line: 17 }
+  - { check: rust.weak-hash, file: "src/legacy.rs", line: 13 }
+  - { check: rust.zip-slip, file: "src/legacy.rs", line: 45 }

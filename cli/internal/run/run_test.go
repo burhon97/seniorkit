@@ -520,3 +520,12 @@ func TestAllowedToolsForCsharp(t *testing.T) {
 		}
 	}
 }
+
+func TestAllowedToolsForRust(t *testing.T) {
+	for _, langs := range [][]string{{"rust"}, {"rust", "typescript"}} {
+		got := allowedTools([]detect.Workspace{{Facets: detect.Facets{"language": langs}}})
+		if !slices.Contains(got, "Bash(cargo:*)") {
+			t.Errorf("%v: missing Bash(cargo:*) in %v", langs, got)
+		}
+	}
+}
