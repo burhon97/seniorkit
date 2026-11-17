@@ -1,8 +1,9 @@
-# TypeScript pack: React / Next.js / Vite, Vue / Nuxt, and Angular on the front; Node (Express, Fastify) and Nuxt server routes on the back.
+# TypeScript pack: React / Next.js / Vite, Vue / Nuxt, Angular, and Svelte / SvelteKit on the front;
+# Node (Express, Fastify, NestJS) and Nuxt and SvelteKit server routes on the back.
 schema: 1
 id: typescript
-version: 0.2.0
-name: TypeScript (React, Next.js, Vue, Angular, Node)
+version: 0.3.0
+name: TypeScript (React, Next.js, Vue, Angular, Svelte, Node)
 detect:
   applies:
     - file_exists: package.json
@@ -44,6 +45,21 @@ detect:
         - json_path: { file: package.json, path: dependencies.@angular/core }
         - json_path: { file: package.json, path: devDependencies.@angular/core }
     - facet: framework
+      value: svelte
+      any:
+        - json_path: { file: package.json, path: dependencies.svelte }
+        - json_path: { file: package.json, path: devDependencies.svelte }
+    - facet: framework
+      value: sveltekit
+      any:
+        - json_path: { file: package.json, path: dependencies.@sveltejs/kit }
+        - json_path: { file: package.json, path: devDependencies.@sveltejs/kit }
+    - facet: framework
+      value: nestjs
+      any:
+        - json_path: { file: package.json, path: dependencies.@nestjs/core }
+        - json_path: { file: package.json, path: devDependencies.@nestjs/core }
+    - facet: framework
       value: express
       any:
         - json_path: { file: package.json, path: dependencies.express }
@@ -72,11 +88,23 @@ detect:
       any:
         - json_path: { file: package.json, path: dependencies.typescript }
         - json_path: { file: package.json, path: devDependencies.typescript }
+    # .svelte files are type-checked only by svelte-check.
+    - facet: typechecker
+      value: svelte-check
+      any:
+        - json_path: { file: package.json, path: dependencies.svelte-check }
+        - json_path: { file: package.json, path: devDependencies.svelte-check }
     - facet: typechecker
       value: vue-tsc
       any:
         - json_path: { file: package.json, path: dependencies.vue-tsc }
         - json_path: { file: package.json, path: devDependencies.vue-tsc }
+    # SvelteKit generates .svelte-kit/ (types for $app, $env, ./$types) in `svelte-kit sync`.
+    - facet: typegen
+      value: sveltekit
+      any:
+        - json_path: { file: package.json, path: dependencies.@sveltejs/kit }
+        - json_path: { file: package.json, path: devDependencies.@sveltejs/kit }
     # A solution-style tsconfig.json ("files": [] plus references, as in Nuxt 4
     # and Angular) makes `tsc --noEmit` check nothing; `tsc -b` follows them.
     - facet: tsconfig
@@ -164,6 +192,11 @@ detect:
         - json_path: { file: package.json, path: dependencies.lucia }
         - json_path: { file: package.json, path: devDependencies.lucia }
     - facet: validation
+      value: class-validator
+      any:
+        - json_path: { file: package.json, path: dependencies.class-validator }
+        - json_path: { file: package.json, path: devDependencies.class-validator }
+    - facet: validation
       value: zod
       any:
         - json_path: { file: package.json, path: dependencies.zod }
@@ -197,6 +230,8 @@ detect:
         - json_path: { file: package.json, path: devDependencies.@testing-library/vue }
         - json_path: { file: package.json, path: dependencies.@testing-library/angular }
         - json_path: { file: package.json, path: devDependencies.@testing-library/angular }
+        - json_path: { file: package.json, path: dependencies.@testing-library/svelte }
+        - json_path: { file: package.json, path: devDependencies.@testing-library/svelte }
     - facet: test
       value: karma
       any:
@@ -233,20 +268,20 @@ verify:
     run: "{{run \"lint\"}}"
     when: "script == \"lint\""
   - name: typecheck
-    run: "{{if has \"script\" \"typecheck\"}}{{run \"typecheck\"}}{{else}}{{run \"type-check\"}}{{end}}"
-    when: "script in [\"typecheck\", \"type-check\"]"
+    run: "{{if has \"script\" \"typecheck\"}}{{run \"typecheck\"}}{{else if has \"script\" \"type-check\"}}{{run \"type-check\"}}{{else}}{{run \"check\"}}{{end}}"
+    when: "(script in [\"typecheck\", \"type-check\"] || (script == \"check\" && typechecker == \"svelte-check\"))"
   - name: typegen
-    run: "npx --no-install next typegen"
-    when: "typegen == \"next\" && script != \"typecheck\""
-  - name: typegen
-    run: "npx --no-install nuxi prepare"
-    when: "typegen == \"nuxt\" && typechecker && !(script in [\"typecheck\", \"type-check\"])"
+    run: "npx --no-install {{if has \"typegen\" \"next\"}}next typegen{{else if has \"typegen\" \"nuxt\"}}nuxi prepare{{else}}svelte-kit sync{{end}}"
+    when: "(typegen == \"next\" && script != \"typecheck\") || (typegen == \"nuxt\" && typechecker && !(script in [\"typecheck\", \"type-check\"])) || (typegen == \"sveltekit\" && typechecker == \"svelte-check\" && !(script in [\"typecheck\", \"type-check\"]) && !(script == \"check\" && typechecker == \"svelte-check\"))"
   - name: typecheck
     run: "npx --no-install vue-tsc{{if has \"tsconfig\" \"solution\"}} -b{{end}} --noEmit"
     when: "typechecker == \"vue-tsc\" && !(script in [\"typecheck\", \"type-check\"])"
   - name: typecheck
+    run: "npx --no-install svelte-check --tsconfig ./{{if has \"tsconfig\" \"solution\"}}tsconfig.app.json{{else}}tsconfig.json{{end}}"
+    when: "typechecker == \"svelte-check\" && typechecker != \"vue-tsc\" && !(script in [\"typecheck\", \"type-check\"]) && !(script == \"check\" && typechecker == \"svelte-check\")"
+  - name: typecheck
     run: "npx --no-install {{if has \"framework\" \"angular\"}}ngc -p tsconfig.app.json{{else}}tsc{{if has \"tsconfig\" \"solution\"}} -b{{end}}{{end}} --noEmit"
-    when: "language == \"typescript\" && typechecker != \"vue-tsc\" && (framework != \"nuxt\" || typechecker == \"tsc\") && !(script in [\"typecheck\", \"type-check\"])"
+    when: "language == \"typescript\" && !(typechecker in [\"vue-tsc\", \"svelte-check\"]) && framework != \"sveltekit\" && (framework != \"nuxt\" || typechecker == \"tsc\") && !(script in [\"typecheck\", \"type-check\"])"
   - name: test
     run: "{{run \"test\"}}"
     when: "script == \"test\""
@@ -261,45 +296,45 @@ dep_audit:
     when: "package_manager == \"npm\" || !package_manager"
 # Project sides this pack provides; each gets a <side>-dev and <side>-reviewer agent.
 roles:
-  frontend: "framework in [\"react\", \"vite\", \"next\", \"vue\", \"nuxt\", \"angular\"]"
-  backend: "framework in [\"next\", \"nuxt\", \"express\", \"fastify\"]"
+  frontend: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\"]))"
+  backend: "framework in [\"next\", \"nuxt\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"]"
 # The senior skill set of each role (see skills in the schema).
 skills:
   - id: typescript-frontend-architecture
     template: templates/skills/typescript-frontend-architecture.md
-    when: "framework in [\"react\", \"vite\", \"next\", \"vue\", \"nuxt\", \"angular\"]"
+    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\"]))"
     role: frontend
   - id: typescript-frontend-data
     template: templates/skills/typescript-frontend-data.md
-    when: "framework in [\"react\", \"vite\", \"next\", \"vue\", \"nuxt\", \"angular\"]"
+    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\"]))"
     role: frontend
   - id: typescript-frontend-performance
     template: templates/skills/typescript-frontend-performance.md
-    when: "framework in [\"react\", \"vite\", \"next\", \"vue\", \"nuxt\", \"angular\"]"
+    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\"]))"
     role: frontend
   - id: typescript-frontend-accessibility
     template: templates/skills/typescript-frontend-accessibility.md
-    when: "framework in [\"react\", \"vite\", \"next\", \"vue\", \"nuxt\", \"angular\"]"
+    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\"]))"
     role: frontend
     agents: [dev, reviewer, test, qa]
   - id: typescript-frontend-testing
     template: templates/skills/typescript-frontend-testing.md
-    when: "framework in [\"react\", \"vite\", \"next\", \"vue\", \"nuxt\", \"angular\"]"
+    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\"]))"
     role: frontend
     agents: [dev, reviewer, test]
   - id: typescript-frontend-security
     template: templates/skills/typescript-frontend-security.md
-    when: "framework in [\"react\", \"vite\", \"next\", \"vue\", \"nuxt\", \"angular\"]"
+    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\"]))"
     role: frontend
     agents: [dev, reviewer, security]
   - id: typescript-frontend-qa
     template: templates/skills/typescript-frontend-qa.md
-    when: "framework in [\"react\", \"vite\", \"next\", \"vue\", \"nuxt\", \"angular\"]"
+    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\"]))"
     role: frontend
     agents: [qa]
   - id: typescript-api-endpoint
     template: templates/skills/typescript-api-endpoint.md
-    when: "framework in [\"next\", \"nuxt\", \"express\", \"fastify\"]"
+    when: "framework in [\"next\", \"nuxt\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"]"
     role: backend
     agents: [dev, reviewer, security]
   - id: typescript-db-migration
@@ -308,25 +343,25 @@ skills:
     role: backend
   - id: typescript-backend-errors
     template: templates/skills/typescript-backend-errors.md
-    when: "framework in [\"next\", \"nuxt\", \"express\", \"fastify\"]"
+    when: "framework in [\"next\", \"nuxt\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"]"
     role: backend
   - id: typescript-backend-async
     template: templates/skills/typescript-backend-async.md
-    when: "framework in [\"next\", \"nuxt\", \"express\", \"fastify\"]"
+    when: "framework in [\"next\", \"nuxt\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"]"
     role: backend
   - id: typescript-backend-testing
     template: templates/skills/typescript-backend-testing.md
-    when: "framework in [\"next\", \"nuxt\", \"express\", \"fastify\"]"
+    when: "framework in [\"next\", \"nuxt\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"]"
     role: backend
     agents: [dev, reviewer, test]
   - id: typescript-backend-security
     template: templates/skills/typescript-backend-security.md
-    when: "framework in [\"next\", \"nuxt\", \"express\", \"fastify\"]"
+    when: "framework in [\"next\", \"nuxt\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"]"
     role: backend
     agents: [dev, reviewer, security]
   - id: typescript-backend-qa
     template: templates/skills/typescript-backend-qa.md
-    when: "framework in [\"next\", \"nuxt\", \"express\", \"fastify\"]"
+    when: "framework in [\"next\", \"nuxt\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"]"
     role: backend
     agents: [qa]
 # Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
@@ -422,22 +457,63 @@ checks:
     regex:
       files: ["nuxt.config.*", "**/*.ts", "**/*.vue", ".env.example"]
       pattern: 'NUXT_PUBLIC_[A-Z0-9_]*(?:SECRET|PRIVATE|PASSWORD|SERVICE_ROLE)|\bpublic\s*:\s*\{[^}]*?\b\w*(?i:secret|password|privatekey|private_key|servicerole|service_role)\w*\s*:'
+  - id: typescript.svelte-html
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: HTML injected with {@html} without sanitizing
+    when: "framework in [\"svelte\", \"sveltekit\"]"
+    fix: "Render the content with `{expression}`, which escapes it, or sanitize it with DOMPurify before passing it to {@html}."
+    regex:
+      files: ["**/*.svelte"]
+      pattern: '\{@html\s'
+      unless: 'DOMPurify|sanitize(?:Html)?\('
+  - id: typescript.sveltekit-public-secret
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Secret exposed to the browser through a SvelteKit PUBLIC_ variable
+    when: "framework == \"sveltekit\""
+    fix: "Rename it without the PUBLIC_ prefix and read it from `$env/static/private` or `$env/dynamic/private` in server modules only; PUBLIC_ values are sent to the client."
+    regex:
+      files: ["**/*.ts", "**/*.js", "**/*.svelte", ".env.example"]
+      pattern: '\bPUBLIC_[A-Z0-9_]*(?:SECRET|PRIVATE|PASSWORD|SERVICE_ROLE)'
+  - id: typescript.nest-no-validation-pipe
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: No ValidationPipe validates NestJS request data
+    when: "framework == \"nestjs\""
+    fix: "Register `app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }))` in main.ts (or a Zod pipe), and type every @Body/@Query/@Param with a DTO."
+    absent_regex:
+      files: ["src/**/*.ts"]
+      pattern: '\b(?:Zod)?ValidationPipe\b'
+  - id: typescript.nest-untyped-body
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: NestJS request data typed as any, so no DTO validates it
+    when: "framework == \"nestjs\""
+    fix: "Declare a DTO class with class-validator decorators (or a Zod schema) and use it as the parameter type, so ValidationPipe checks and strips the input."
+    regex:
+      files: ["**/*.ts"]
+      pattern: '@(?:Body|Query|Param)\([^)]*\)\s*\w+\s*:\s*(?:(?:any|object|unknown)\b|Record<)'
   - id: typescript.no-security-headers
     category: security
     severity: medium
     confidence: 0.8
     title: No security headers configured
-    when: "framework in [\"next\", \"nuxt\"]"
-    fix: "Send security headers (Content-Security-Policy, X-Content-Type-Options, Referrer-Policy): Next.js from `headers()` in next.config or middleware, Nuxt from `routeRules` or the nuxt-security module."
+    when: "framework in [\"next\", \"nuxt\", \"sveltekit\"]"
+    fix: "Send security headers (CSP, X-Content-Type-Options, Referrer-Policy): Next.js from `headers()` in next.config or middleware, Nuxt from `routeRules` or nuxt-security, SvelteKit from `hooks.server.ts` or `kit.csp`."
     absent_regex:
-      files: ["next.config.*", "middleware.ts", "middleware.js", "src/middleware.ts", "nuxt.config.*", "server/middleware/*.ts"]
-      pattern: 'Content-Security-Policy|X-Content-Type-Options|nuxt-security'
+      files: ["next.config.*", "middleware.ts", "middleware.js", "src/middleware.ts", "nuxt.config.*", "server/middleware/*.ts", "svelte.config.*", "src/hooks.server.*"]
+      pattern: 'Content-Security-Policy|X-Content-Type-Options|nuxt-security|\bcsp\s*:'
   - id: typescript.no-helmet
     category: security
     severity: medium
     confidence: 0.9
     title: No security headers middleware (helmet)
-    when: "framework in [\"express\", \"fastify\"]"
+    when: "framework in [\"express\", \"fastify\", \"nestjs\"]"
     fix: "Add `helmet` (Express) or `@fastify/helmet` and register it before the routes."
     absent_regex:
       files: ["package.json"]
@@ -460,7 +536,7 @@ checks:
     severity: low
     title: No ESLint or Biome configuration
     fix: "Add an ESLint flat config (eslint.config.js) or biome.json and run it in CI."
-    absent_file: ["eslint.config.*", ".eslintrc", ".eslintrc.*", "biome.json", "biome.jsonc"]
+    absent_file: ["eslint.config.*", ".eslintrc", ".eslintrc.*", "biome.json", "biome.jsonc", ".oxlintrc.json", "oxlint.config.*"]
 rules:
   - id: typescript.stack.next
     section: stack
@@ -470,8 +546,8 @@ rules:
   - id: typescript.stack.vite
     section: stack
     level: info
-    when: "framework in [\"vite\", \"vue\"] && !(framework in [\"next\", \"nuxt\"])"
-    text: "{{if has \"framework\" \"vue\"}}Vue 3{{else if has \"framework\" \"react\"}}React{{end}} single-page app{{if has \"framework\" \"vite\"}} built with Vite{{end}}."
+    when: "(framework in [\"react\", \"vue\", \"svelte\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\"]))) && !(framework in [\"next\", \"nuxt\", \"sveltekit\"])"
+    text: "{{if has \"framework\" \"vue\"}}Vue 3{{else if has \"framework\" \"svelte\"}}Svelte 5{{else if has \"framework\" \"react\"}}React{{else}}TypeScript{{end}} single-page app{{if has \"framework\" \"vite\"}} built with Vite{{end}}."
   - id: typescript.stack.meta
     section: stack
     level: info
@@ -502,6 +578,16 @@ rules:
     level: info
     when: "auth"
     text: "Authentication: {{facet \"auth\"}}."
+  - id: typescript.stack.sveltekit
+    section: stack
+    level: info
+    when: "framework == \"sveltekit\""
+    text: "SvelteKit (Svelte 5) with TypeScript; server code lives in `+page.server.ts`, `+server.ts`, `hooks.server.ts`, and `$lib/server/`."
+  - id: typescript.stack.nestjs
+    section: stack
+    level: info
+    when: "framework == \"nestjs\""
+    text: "Node API on NestJS: feature modules, controllers, and providers wired by dependency injection."
   - id: typescript.commands.test
     section: commands
     level: info
@@ -515,18 +601,23 @@ rules:
   - id: typescript.commands.typecheck
     section: commands
     level: info
-    when: "script in [\"typecheck\", \"type-check\"]"
-    text: "Typecheck: `{{if has \"script\" \"typecheck\"}}{{run \"typecheck\"}}{{else}}{{run \"type-check\"}}{{end}}`"
+    when: "(script in [\"typecheck\", \"type-check\"] || (script == \"check\" && typechecker == \"svelte-check\"))"
+    text: "Typecheck: `{{if has \"script\" \"typecheck\"}}{{run \"typecheck\"}}{{else if has \"script\" \"type-check\"}}{{run \"type-check\"}}{{else}}{{run \"check\"}}{{end}}`"
   - id: typescript.commands.typecheck-tsc
     section: commands
     level: info
-    when: "language == \"typescript\" && typechecker != \"vue-tsc\" && framework != \"angular\" && (framework != \"nuxt\" || typechecker) && !(script in [\"typecheck\", \"type-check\"])"
+    when: "language == \"typescript\" && !(typechecker in [\"vue-tsc\", \"svelte-check\"]) && !(framework in [\"angular\", \"sveltekit\"]) && (framework != \"nuxt\" || typechecker) && !(script in [\"typecheck\", \"type-check\"])"
     text: "Typecheck: `{{if has \"typegen\" \"next\"}}npx --no-install next typegen && {{end}}{{if has \"typegen\" \"nuxt\"}}npx --no-install nuxi prepare && {{end}}npx --no-install tsc{{if has \"tsconfig\" \"solution\"}} -b{{end}} --noEmit`"
   - id: typescript.commands.typecheck-vue
     section: commands
     level: info
     when: "typechecker == \"vue-tsc\" && !(script in [\"typecheck\", \"type-check\"])"
     text: "Typecheck: `{{if has \"typegen\" \"nuxt\"}}npx --no-install nuxi prepare && {{end}}npx --no-install vue-tsc{{if has \"tsconfig\" \"solution\"}} -b{{end}} --noEmit`"
+  - id: typescript.commands.typecheck-svelte
+    section: commands
+    level: info
+    when: "typechecker == \"svelte-check\" && typechecker != \"vue-tsc\" && !(script in [\"typecheck\", \"type-check\"]) && !(script == \"check\" && typechecker == \"svelte-check\")"
+    text: "Typecheck: `{{if has \"typegen\" \"sveltekit\"}}npx --no-install svelte-kit sync && {{end}}npx --no-install svelte-check --tsconfig ./{{if has \"tsconfig\" \"solution\"}}tsconfig.app.json{{else}}tsconfig.json{{end}}`"
   - id: typescript.commands.typecheck-ng
     section: commands
     level: info
@@ -559,13 +650,28 @@ rules:
   - id: typescript.architecture.vite-env
     section: architecture
     level: never
-    when: "framework in [\"vite\", \"nuxt\", \"angular\"] && framework != \"next\""
+    when: "(framework in [\"nuxt\", \"angular\"] || (framework == \"vite\" && (framework in [\"react\", \"vue\", \"svelte\"] || !(framework in [\"express\", \"fastify\", \"nestjs\"])))) && !(framework in [\"next\", \"sveltekit\"])"
     text: "Never put secrets in {{if has \"framework\" \"nuxt\"}}`runtimeConfig.public` or `NUXT_PUBLIC_*` variables{{else if has \"framework\" \"angular\"}}`environment*.ts` files{{else}}`VITE_*` variables{{end}}: they are bundled into the browser."
   - id: typescript.architecture.prisma-client
     section: architecture
     level: must
     when: "orm == \"prisma\""
     text: "Reuse one shared Prisma client instance; never create a client per request."
+  - id: typescript.architecture.sveltekit-server
+    section: architecture
+    level: must
+    when: "framework == \"sveltekit\""
+    text: "Keep secrets, database access, and privileged logic in server-only modules (`*.server.ts`, `$lib/server/`); never import them from components or universal `load` files."
+  - id: typescript.architecture.sveltekit-env
+    section: architecture
+    level: never
+    when: "framework == \"sveltekit\""
+    text: "Never put secrets in `PUBLIC_*` variables: they are bundled into the browser. Read secrets from `$env/static/private` or `$env/dynamic/private` in server modules."
+  - id: typescript.architecture.nest-layers
+    section: architecture
+    level: should
+    when: "framework == \"nestjs\""
+    text: "Keep controllers thin: map the request, call a provider, return a DTO. Business logic lives in providers injected through constructors; one module per feature."
   - id: typescript.architecture.conventions
     section: architecture
     level: should
@@ -582,13 +688,38 @@ rules:
   - id: typescript.security.validate-missing
     section: security
     level: must
-    when: "!validation"
+    when: "!validation && framework != \"nestjs\""
     text: "Validate every external input at the boundary with a schema library (add Zod); never trust request data."
   - id: typescript.security.public-endpoints
     section: security
     level: must
     when: "framework in [\"next\", \"nuxt\"]"
     text: "Treat every {{if has \"framework\" \"next\"}}Route Handler and Server Action{{else}}`server/api` and `server/routes` handler{{end}} as a public endpoint: check authentication and authorization inside it."
+  - id: typescript.security.sveltekit-endpoints
+    section: security
+    level: must
+    when: "framework == \"sveltekit\""
+    text: "Treat every `+server.ts` handler and form action as a public endpoint: check authentication and authorization inside it (from `event.locals`), not only in a layout `load`."
+  - id: typescript.security.svelte-html
+    section: security
+    level: never
+    when: "framework in [\"svelte\", \"sveltekit\"]"
+    text: "Never pass non-constant data to `{@html}`, `eval`, or `new Function`."
+  - id: typescript.security.headers-sveltekit
+    section: security
+    level: should
+    when: "framework == \"sveltekit\""
+    text: "Set security headers in `hooks.server.ts` (`event.setHeaders` or the `handle` response) and a Content Security Policy in `svelte.config.js` (`kit.csp`)."
+  - id: typescript.security.nest-validation
+    section: security
+    level: must
+    when: "framework == \"nestjs\""
+    text: "Validate every `@Body()`, `@Param()`, and `@Query()` through a DTO and a global `ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })`; never type them `any`."
+  - id: typescript.security.nest-guards
+    section: security
+    level: must
+    when: "framework == \"nestjs\""
+    text: "Protect routes with guards (`@UseGuards`) and deny by default; then check in the service that the caller may act on this resource, not only that they are signed in."
   - id: typescript.security.secrets
     section: security
     level: never
@@ -616,7 +747,7 @@ rules:
   - id: typescript.security.headers-node
     section: security
     level: must
-    when: "framework in [\"express\", \"fastify\"]"
+    when: "framework in [\"express\", \"fastify\", \"nestjs\"]"
     text: "Send security headers (`helmet` or `@fastify/helmet`) and set session cookies `httpOnly`, `secure`, and `sameSite`."
   - id: typescript.security.headers-next
     section: security

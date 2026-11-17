@@ -5,7 +5,7 @@ description: Keep this TypeScript frontend fast - bundle size, rendering cost, i
 
 # Frontend performance
 
-Measure first: record the metric you are fixing (bundle size, render count in the {{if has "framework" "angular"}}Angular DevTools profiler{{else if has "framework" "vue"}}Vue DevTools performance tab{{else}}React Profiler{{end}}, LCP/INP/CLS in Lighthouse) before you change anything, and again after. An optimization without a measurement is a guess.
+Measure first: record the metric you are fixing (bundle size, render count in the {{if has "framework" "angular"}}Angular DevTools profiler{{else if has "framework" "svelte"}}browser Performance panel{{else if has "framework" "vue"}}Vue DevTools performance tab{{else}}React Profiler{{end}}, LCP/INP/CLS in Lighthouse) before you change anything, and again after. An optimization without a measurement is a guess.
 
 ## Loading
 
@@ -14,6 +14,11 @@ Measure first: record the metric you are fixing (bundle size, render count in th
 1. **Ship less JavaScript.** Keep the `angular.json` bundle budgets and fix what breaks them instead of raising them. Import only what you use; check new dependencies' size before adding them.
 2. **Split by route and by interaction.** Lazy-load every feature route (`loadComponent`/`loadChildren`) and heavy, below-the-fold UI with `@defer (on viewport)`: editors, charts, modals.
 3. **Images and fonts.** Use `NgOptimizedImage` (`ngSrc`) with `width`/`height` and mark the LCP image `priority`; self-host fonts with `font-display: swap`.
+{{- else if has "framework" "svelte"}}
+
+1. **Ship less JavaScript.** Import only what you use; check new dependencies' size before adding them, since Svelte's own runtime is small and libraries dominate the bundle.
+2. **Split by route and by interaction.** {{if has "framework" "sveltekit"}}Routes are split automatically; {{end}}lazy-load heavy, below-the-fold UI with a dynamic `import()` (`{#await import('./Chart.svelte') then { default: Chart }}`): editors, charts, modals.
+3. **Images and fonts.** {{if has "framework" "sveltekit"}}Use `@sveltejs/enhanced-img` (`<enhanced:img>`) for sized, modern-format images{{else}}Serve sized, modern-format images with `width`/`height` set and `loading="lazy"` below the fold{{end}}; self-host fonts with `font-display: swap`. Mark the LCP image as priority.
 {{- else if has "framework" "vue"}}
 
 1. **Ship less JavaScript.** Import only what you use (`import debounce from "lodash-es/debounce"`, never the whole library); check new dependencies' size before adding them.
@@ -36,6 +41,13 @@ Measure first: record the metric you are fixing (bundle size, render count in th
 3. **Cheap templates.** No method calls or new objects in bindings; derive with `computed()` or pure pipes.
 4. **Large lists.** `@for` with a stable `track` id; paginate or virtualize (CDK `cdk-virtual-scroll-viewport`) beyond a few hundred rows.
 5. **Keep interactions responsive.** Debounce input-driven work (`debounceTime`); move heavy computation to a Web Worker.
+{{- else if has "framework" "svelte"}}
+
+1. **Find the cause.** Record the interaction in the browser Performance panel and find the slow updates before optimizing.
+2. **Fine-grained by default.** Svelte updates only what reads changed state; keep state close to where it is read, and derive with `$derived`, never with `$effect` writing to `$state`.
+3. **Reactivity cost.** Hold large, read-only data in `$state.raw` and replace it instead of mutating; avoid deep `$state` proxies for big lists.
+4. **Large lists.** Key `{#each}` blocks (`(item.id)`); paginate or virtualize lists beyond a few hundred rows.
+5. **Keep interactions responsive.** Debounce input-driven work; move heavy computation off the main thread.
 {{- else if has "framework" "vue"}}
 
 1. **Find the cause.** Use Vue DevTools to see which components re-render and why before optimizing.

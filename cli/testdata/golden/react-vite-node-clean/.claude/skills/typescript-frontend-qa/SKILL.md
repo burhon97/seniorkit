@@ -13,7 +13,7 @@ Framework: express, react, vite.
 npm run dev
 ```
 
-Run it in the background and wait until the URL responds (`http://localhost:5173`). Stop it when you are done. If the port is already taken (`lsof -i :<port>`), start on a free one instead and use that URL; never stop a process you did not start. If the app calls an API, start that too, or note which flows you could not test.
+Run it in the background and wait until the URL responds (`http://localhost:5173`). Stop it when you are done. If the port is already taken (`lsof -i :<port>`), start on a free one instead (`-- --port 5174`) and use that URL; never stop a process you did not start. If the app calls an API, start that too, or note which flows you could not test.
 
 ## Tools
 

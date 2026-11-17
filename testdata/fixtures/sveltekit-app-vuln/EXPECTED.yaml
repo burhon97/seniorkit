@@ -1,0 +1,21 @@
+# Facets detection must produce (SC1) and every issue planted in this fixture (SC3).
+# The audit benchmark requires exactly these findings: check id, file, and line (0 = file-level).
+facets:
+  framework: [svelte, sveltekit, vite]
+  language: [typescript]
+  script: [build, dev]
+  typechecker: [tsc]
+  typegen: [sveltekit]
+findings:
+  - { check: ai.missing-agents-md, file: "", line: 0 }
+  - { check: ai.missing-claude-md, file: "", line: 0 }
+  - { check: ai.no-hooks, file: "", line: 0 }
+  - { check: quality.no-ci, file: "", line: 0 }
+  - { check: quality.no-tests, file: "", line: 0 }
+  - { check: security.missing-lockfile, file: "", line: 0 }
+  - { check: typescript.no-linter, file: "", line: 0 }
+  - { check: typescript.no-security-headers, file: "", line: 0 }
+  - { check: typescript.no-test-script, file: "package.json", line: 0 }
+  - { check: typescript.svelte-html, file: "src/routes/post/+page.svelte", line: 5 }
+  - { check: typescript.sveltekit-public-secret, file: "src/lib/config.ts", line: 1 }
+  - { check: typescript.sveltekit-public-secret, file: "src/lib/config.ts", line: 3 }

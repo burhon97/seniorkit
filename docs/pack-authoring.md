@@ -67,7 +67,7 @@ rules:
     targets: both            # both (default), claude, agents
 ```
 
-- At most 40 rules per pack, each at most 240 characters and 2 lines. These limits keep the generated files under the 150-line budget, because a long `CLAUDE.md` makes the model worse.
+- At most 60 rules per pack, each at most 240 characters and 2 lines. A pack that covers several frameworks needs one rule per framework-specific instruction, but each project renders only the rules whose `when` matches; the golden test keeps every generated file under the 150-line budget, because a long `CLAUDE.md` makes the model worse.
 - Every rule must be concrete and checkable. "Write clean code" is rejected in review; "Wrap errors with `%w` and context" is accepted.
 - Rules render in declaration order within a section. Put the most important rule first.
 - `text` is a Go template with these helpers: `facet "name"` (the joined values), `has "name" "value"`, `run "script"` (the project's command for a package script, using the detected JavaScript package manager), `py "tool args"` (a Python tool run in the project environment: `uv run`, `poetry run`, `pdm run`, `pipenv run`, or `python -m`), and `jvm "maven args" "gradle args"` (a Java build goal with the detected tool, through `./mvnw` or `./gradlew` when the wrapper is committed, else `mvn` or `gradle`; it reads the `build` and `wrapper` facets).
@@ -86,7 +86,7 @@ verify:
 
 ### `skills`: Claude Code skills
 
-At most 2 per pack, so a project that matches two packs stays within the 4-skill budget. Each skill is a template rendered to `.claude/skills/<id>/SKILL.md`, at most 80 lines, with valid skill frontmatter (a golden test checks it).
+At most 14 per pack (7 per role). A skill can branch on facets (`{{if has "framework" "vue"}}`), so one skill serves several frameworks and each project renders only its own version. Each skill is a template rendered to `.claude/skills/<id>/SKILL.md`, at most 80 lines, with valid skill frontmatter (a golden test checks it).
 
 ```yaml
 skills:

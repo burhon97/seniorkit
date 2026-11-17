@@ -1,0 +1,10 @@
+# Facets that detection must produce for this fixture (golden: SC1).
+facets:
+  framework: [nestjs]
+  language: [typescript]
+  lint: [eslint]
+  package_manager: [npm]
+  script: [build, lint, start, "start:dev", test, "test:e2e"]
+  test: [vitest]
+  typechecker: [tsc]
+  validation: [class-validator]

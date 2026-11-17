@@ -1,0 +1,56 @@
+<!-- seniorkit:begin id=intro hash=376a47bf52b8 -->
+# AGENTS.md
+
+Project guidance for AI coding agents. Blocks between `seniorkit` markers are managed by
+SeniorKit (`seniorkit update`); add your own rules outside them and they are kept.
+<!-- seniorkit:end id=intro -->
+
+<!-- seniorkit:begin id=communication hash=7f01d9ae4564 -->
+## Communication
+
+- Keep replies short and clear: lead with the result, then only what the user needs to decide or do.
+- Use plain words; explain any technical term in a few words. No filler, and do not repeat the question or earlier answers.
+- Prefer a short list or table over long paragraphs; show code or command output only when it matters.
+<!-- seniorkit:end id=communication -->
+
+<!-- seniorkit:begin id=stack hash=ce0bd9ad9e04 -->
+## Stack
+
+- Node API on NestJS: feature modules, controllers, and providers wired by dependency injection.
+<!-- seniorkit:end id=stack -->
+
+<!-- seniorkit:begin id=commands hash=9147a605cd63 -->
+## Commands
+
+- Test: `npm test`
+- Lint: `npm run lint`
+- Typecheck: `npx --no-install tsc --noEmit`
+- Build: `npm run build`
+- Before calling a task done, run the lint, typecheck, and test commands above and fix every failure.
+<!-- seniorkit:end id=commands -->
+
+<!-- seniorkit:begin id=architecture hash=c70c674efebe -->
+## Architecture
+
+- Keep TypeScript strict: no `any`, `@ts-ignore`, or non-null `!` to silence errors; fix the types instead.
+- Keep controllers thin: map the request, call a provider, return a DTO. Business logic lives in providers injected through constructors; one module per feature.
+- Match the existing folder structure, naming, and patterns before introducing new ones; keep modules small and focused.
+- Ask before adding a dependency; prefer the platform and the libraries already in `package.json`.
+<!-- seniorkit:end id=architecture -->
+
+<!-- seniorkit:begin id=security hash=43b2dfe7f4ba -->
+## Security
+
+- Validate every `@Body()`, `@Param()`, and `@Query()` through a DTO and a global `ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })`; never type them `any`.
+- Protect routes with guards (`@UseGuards`) and deny by default; then check in the service that the caller may act on this resource, not only that they are signed in.
+- Never hardcode secrets, tokens, or connection strings; read them from env and add new variables to `.env.example`.
+- Send security headers (`helmet` or `@fastify/helmet`) and set session cookies `httpOnly`, `secure`, and `sameSite`.
+- Return generic error messages to clients; log details server-side without secrets or personal data.
+<!-- seniorkit:end id=security -->
+
+<!-- seniorkit:begin id=testing hash=b58cbd64c029 -->
+## Testing
+
+- Add or update Vitest tests for every behavior change, following the existing test file locations.
+- Test the rejection path of every validated input and every authorization check, not only the happy path.
+<!-- seniorkit:end id=testing -->

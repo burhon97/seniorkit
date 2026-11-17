@@ -10,7 +10,7 @@ Test runner: {{if has "test" "vitest"}}Vitest{{else if has "test" "jest"}}Jest{{
 ## Layers
 
 1. **Services (unit).** Pure business rules tested with plain inputs; fake only the boundaries (clock, external APIs), not the code under test.
-2. **Endpoints (integration).** Call the real route{{if has "framework" "fastify"}} with `app.inject()`{{else if has "framework" "express"}} with `supertest`{{else if has "framework" "next"}} by invoking the Route Handler with a `Request`{{else if has "framework" "nuxt"}} with `$fetch` from `@nuxt/test-utils/e2e` against the built app (`await setup({ server: true })`){{end}} and assert status, body shape, and side effects.
+2. **Endpoints (integration).** Call the real route{{if has "framework" "fastify"}} with `app.inject()`{{else if has "framework" "express"}} with `supertest`{{else if has "framework" "next"}} by invoking the Route Handler with a `Request`{{else if has "framework" "nuxt"}} with `$fetch` from `@nuxt/test-utils/e2e` against the built app (`await setup({ server: true })`){{else if has "framework" "nestjs"}} through `Test.createTestingModule` and `supertest` against `app.getHttpServer()`, with the same global pipes, guards, and filters as `main.ts`{{else if has "framework" "sveltekit"}} by calling the exported `+server.ts` handler or form action with a `RequestEvent` (`request`, `params`, `locals`){{end}} and assert status, body shape, and side effects.
 3. **Data access** runs against a real database of the same engine{{if has "database" "postgres"}} (Postgres in Docker or Testcontainers){{end}}, never a mock of the ORM. Each test starts from a known state (transaction rollback or truncate).
 
 ## Cases every endpoint needs

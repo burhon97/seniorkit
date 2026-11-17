@@ -1,0 +1,16 @@
+name: ci
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run check --if-present
+      - run: npm test
+      - run: npm audit --audit-level=high
