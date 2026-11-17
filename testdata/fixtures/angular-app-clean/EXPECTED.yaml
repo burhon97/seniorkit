@@ -1,0 +1,10 @@
+# Facets that detection must produce for this fixture (golden: SC1).
+facets:
+  framework: [angular]
+  language: [typescript]
+  lint: [eslint]
+  package_manager: [npm]
+  script: [build, lint, ng, start, test]
+  test: [testing-library, vitest]
+  tsconfig: [solution]
+  typechecker: [tsc]

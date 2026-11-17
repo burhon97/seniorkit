@@ -1,0 +1,56 @@
+<!-- seniorkit:begin id=intro hash=82ab49b35507 -->
+# CLAUDE.md
+
+Project guidance for Claude Code. Blocks between `seniorkit` markers are managed by
+SeniorKit (`seniorkit update`); add your own rules outside them and they are kept.
+<!-- seniorkit:end id=intro -->
+
+<!-- seniorkit:begin id=communication hash=7f01d9ae4564 -->
+## Communication
+
+- Keep replies short and clear: lead with the result, then only what the user needs to decide or do.
+- Use plain words; explain any technical term in a few words. No filler, and do not repeat the question or earlier answers.
+- Prefer a short list or table over long paragraphs; show code or command output only when it matters.
+<!-- seniorkit:end id=communication -->
+
+<!-- seniorkit:begin id=stack hash=2a77330777f4 -->
+## Stack
+
+- Angular with TypeScript, built with the Angular CLI.
+<!-- seniorkit:end id=stack -->
+
+<!-- seniorkit:begin id=commands hash=f6bebf9fb996 -->
+## Commands
+
+- Test: `npm test`
+- Lint: `npm run lint`
+- Typecheck (TypeScript and templates): `npx --no-install ngc -p tsconfig.app.json --noEmit`
+- Build: `npm run build`
+- Before calling a task done, run the lint, typecheck, and test commands above and fix every failure.
+<!-- seniorkit:end id=commands -->
+
+<!-- seniorkit:begin id=architecture hash=7d801de45f7a -->
+## Architecture
+
+- Keep TypeScript strict: no `any`, `@ts-ignore`, or non-null `!` to silence errors; fix the types instead.
+- Never put secrets in `environment*.ts` files: they are bundled into the browser.
+- Match the existing folder structure, naming, and patterns before introducing new ones; keep modules small and focused.
+- Ask before adding a dependency; prefer the platform and the libraries already in `package.json`.
+<!-- seniorkit:end id=architecture -->
+
+<!-- seniorkit:begin id=security hash=b76f4723332b -->
+## Security
+
+- Validate every external input at the boundary with a schema library (add Zod); never trust request data.
+- Never hardcode secrets, tokens, or connection strings; read them from env and add new variables to `.env.example`.
+- Never pass non-constant data to `DomSanitizer.bypassSecurityTrust*`, `eval`, or `new Function`.
+- Return generic error messages to clients; log details server-side without secrets or personal data.
+<!-- seniorkit:end id=security -->
+
+<!-- seniorkit:begin id=testing hash=d4795f29a775 -->
+## Testing
+
+- Add or update Vitest tests for every behavior change, following the existing test file locations.
+- Test components through Testing Library queries by role and label, not implementation details.
+- Test the rejection path of every validated input and every authorization check, not only the happy path.
+<!-- seniorkit:end id=testing -->

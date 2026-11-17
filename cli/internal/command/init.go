@@ -150,7 +150,12 @@ func runPlan(cmd *cobra.Command, name string, f planFlags) error {
 
 	var applied []string
 	switch {
-	case f.dryRun || !plan.Pending():
+	case f.dryRun:
+	case !plan.Pending():
+		// Only the detected stack changed: record it, so audit stops calling the config stale.
+		if f.yes || interactive {
+			err = plan.SaveStack()
+		}
 	case f.yes:
 		applied, err = plan.Apply(func(generate.FilePlan) bool { return true })
 	case interactive:

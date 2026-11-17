@@ -5,6 +5,7 @@ facets:
   language: [typescript]
   orm: [prisma]
   script: [build, dev]
+  typechecker: [tsc]
   typegen: [next]
 findings:
   - { check: ai.bloated-config, file: "CLAUDE.md", line: 0 }

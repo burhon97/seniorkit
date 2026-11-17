@@ -30,7 +30,7 @@ var ErrTooLarge = errors.New("file exceeds read limit")
 // skipDirs are never descended into, regardless of .gitignore.
 var skipDirs = map[string]bool{
 	".git": true, "node_modules": true, "vendor": true, "dist": true, "build": true,
-	".next": true, ".turbo": true, ".cache": true, "coverage": true, ".seniorkit": true,
+	".next": true, ".nuxt": true, ".output": true, ".angular": true, ".turbo": true, ".cache": true, "coverage": true, ".seniorkit": true,
 	// Python: virtualenvs and tool caches hold third-party or generated code.
 	".venv": true, "venv": true, "__pycache__": true, ".tox": true, ".nox": true,
 	".mypy_cache": true, ".pytest_cache": true, ".ruff_cache": true,

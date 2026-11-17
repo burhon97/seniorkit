@@ -11,26 +11,43 @@ Framework: {{facet "framework"}}. Find how the codebase already fetches and cach
 
 | State | Where it lives |
 | --- | --- |
+{{- if has "framework" "angular"}}
+| Server data | A service that calls `HttpClient` (or `httpResource()`), exposed as signals; components never call `HttpClient` directly |
+| Shareable view state (filters, tab, page) | The URL (query params, read with `withComponentInputBinding` or `ActivatedRoute`) |
+| Form input | Reactive forms (`FormGroup` with typed controls) |
+| UI-only state (open, hover) | A `signal()` in the lowest component that needs it |
+| Cross-cutting client state | A `providedIn: 'root'` service holding signals, only when inputs cannot reach |
+{{- else if has "framework" "vue"}}
+| Server data | {{if has "framework" "nuxt"}}`useFetch`/`useAsyncData` with an explicit `key` (or the existing query cache){{else}}The existing query cache (e.g. TanStack Query for Vue) keyed by resource and params{{end}} |
+| Shareable view state (filters, tab, page) | The URL (`useRoute().query`) |
+| Form input | The form library or local `ref`s |
+| UI-only state (open, hover) | A local `ref` in the lowest component that needs it |
+| Cross-cutting client state | A small Pinia store{{if has "framework" "nuxt"}} or `useState`{{end}}, only when props cannot reach |
+{{- else}}
 | Server data | {{if has "framework" "next"}}Server Components / route loaders, or the existing query cache on the client{{else}}The existing query cache (e.g. TanStack Query) keyed by resource and params{{end}} |
 | Shareable view state (filters, tab, page) | The URL (search params) |
 | Form input | The form library or local component state |
 | UI-only state (open, hover) | Local `useState` in the lowest component that needs it |
 | Cross-cutting client state | A small context or store, only when props cannot reach |
+{{- end}}
 
 Never copy server data into a global store; that creates two sources of truth.
 
 ## Fetching
 
-1. **No waterfalls.** Start independent requests together (`Promise.all`, parallel queries{{if has "framework" "next"}}, parallel `await`s in a Server Component{{end}}). Fetch in the parent once instead of in every list item.
-2. **One request per resource.** Reuse the query cache key; do not refetch data the page already has. Deduplicate by key, not by ad-hoc flags.
+1. **No waterfalls.** Start independent requests together (`Promise.all`, parallel queries{{if has "framework" "next"}}, parallel `await`s in a Server Component{{else if has "framework" "nuxt"}}, several `useFetch` calls without awaiting each in turn{{else if has "framework" "angular"}}, `forkJoin`/`combineLatest`{{end}}). Fetch in the parent once instead of in every list item.
+2. **One request per resource.** Reuse the {{if has "framework" "angular"}}service's cached signal or `shareReplay`{{else}}query cache key{{end}}; do not refetch data the page already has. Deduplicate by key, not by ad-hoc flags.
+{{- if has "framework" "nuxt"}}
+   During server rendering, load data with `useFetch`/`useAsyncData`, never a bare `$fetch` in `setup`, or the request runs again on the client.
+{{- end}}
 3. **Typed and validated.** Responses go through the typed API client; validate untrusted shapes{{if has "validation" "zod"}} with Zod{{end}} at the boundary.
-4. **Cancel.** Abort in-flight requests when the component unmounts or the input changes (`AbortController`, or the query library's `signal`).
+4. **Cancel.** Abort in-flight requests when the component unmounts or the input changes ({{if has "framework" "angular"}}`switchMap`, `takeUntilDestroyed`{{else}}`AbortController`, or the query library's `signal`{{end}}).
 5. **States.** Render loading, empty, error (with retry), and success explicitly. Never show a blank screen on error.
 
 ## Mutations
 
 - Disable the submit control while pending to prevent double submits; make the server endpoint idempotent anyway.
-- After success, invalidate or update exactly the affected cache keys{{if has "framework" "next"}} (or `revalidatePath`/`revalidateTag` in a Server Action){{end}}.
+- After success, invalidate or update exactly the affected cache keys{{if has "framework" "next"}} (or `revalidatePath`/`revalidateTag` in a Server Action){{else if has "framework" "nuxt"}} (`refreshNuxtData(key)` or the returned `refresh()`){{end}}.
 - Use optimistic updates only with a rollback on error.
 
 ## Forms

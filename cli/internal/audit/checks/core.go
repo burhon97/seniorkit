@@ -20,7 +20,7 @@ import (
 const MaxConfigLines = 200
 
 // codeFiles are the source files the cross-stack checks read.
-var codeFiles = []string{"**/*.go", "**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.py", "**/*.java", "**/*.c", "**/*.h", "**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx", "**/*.cs", "**/*.rs"}
+var codeFiles = []string{"**/*.go", "**/*.ts", "**/*.tsx", "**/*.vue", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.py", "**/*.java", "**/*.c", "**/*.h", "**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx", "**/*.cs", "**/*.rs"}
 
 // Builtin returns every built-in check.
 func Builtin() []*audit.Check {

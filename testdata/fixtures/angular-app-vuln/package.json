@@ -1,0 +1,15 @@
+{
+  "name": "angular-app-vuln",
+  "private": true,
+  "scripts": {
+    "start": "ng serve",
+    "build": "ng build"
+  },
+  "dependencies": {
+    "@angular/core": "21.0.3",
+    "@angular/platform-browser": "21.0.3"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

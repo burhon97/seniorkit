@@ -1,0 +1,12 @@
+# Facets that detection must produce for this fixture (golden: SC1).
+facets:
+  framework: [nuxt, vue]
+  language: [typescript]
+  lint: [eslint]
+  package_manager: [pnpm]
+  script: [build, dev, lint, postinstall, preview, test, typecheck]
+  test: [testing-library, vitest]
+  tsconfig: [solution]
+  typechecker: [tsc, vue-tsc]
+  typegen: [nuxt]
+  validation: [zod]
