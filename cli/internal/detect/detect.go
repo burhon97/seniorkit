@@ -128,6 +128,28 @@ func workspaceOf(dir string, r *Result, idx *scan.FileIndex) Workspace {
 	return w
 }
 
+// fixtureDirs hold sample projects for a project's own tests; their build
+// files are not the project's stack (SeniorKit's own Kotlin fixtures must not
+// make it a Kotlin project).
+var fixtureDirs = []string{"testdata", "fixtures", "__fixtures__"}
+
+// projectFiles drops, for a pattern that searches subdirectories (**), the
+// files inside test fixture directories. A pattern naming a fixture
+// directory itself keeps them.
+func projectFiles(files []string, pattern string) []string {
+	if !strings.Contains(pattern, "**") || slices.ContainsFunc(fixtureDirs, func(d string) bool { return strings.Contains(pattern, d) }) {
+		return files
+	}
+	return slices.DeleteFunc(files, func(f string) bool {
+		for _, d := range fixtureDirs {
+			if strings.HasPrefix(f, d+"/") || strings.Contains(f, "/"+d+"/") {
+				return true
+			}
+		}
+		return false
+	})
+}
+
 // detectOne runs every pack's rules against idx. A pack contributes facets
 // only when one of its applies conditions matches.
 func detectOne(idx *scan.FileIndex, packs []*pack.Pack) (*Result, error) {
@@ -233,7 +255,7 @@ func (e *evaluator) eval(c pack.Condition) (match, error) {
 			return match{ok: true, evidence: []string{rootRelative + c.ConfigFile}}, nil
 		}
 	case c.Glob != "":
-		if hits := e.idx.Glob(c.Glob); len(hits) > 0 {
+		if hits := projectFiles(e.idx.Glob(c.Glob), c.Glob); len(hits) > 0 {
 			return match{ok: true, evidence: hits}, nil
 		}
 	case c.GomodRequire != "":
@@ -274,7 +296,7 @@ func (e *evaluator) eval(c pack.Condition) (match, error) {
 		sort.Strings(keys)
 		return match{ok: true, evidence: []string{c.JSONKeys.File}, values: keys}, nil
 	case c.ContentRegex != nil:
-		files := e.idx.Glob(c.ContentRegex.Files)
+		files := projectFiles(e.idx.Glob(c.ContentRegex.Files), c.ContentRegex.Files)
 		if len(files) > contentMaxFiles {
 			files = files[:contentMaxFiles]
 		}

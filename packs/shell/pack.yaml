@@ -1,0 +1,285 @@
+# Shell add-on pack: Bash, POSIX sh, Zsh, and PowerShell scripts inside any project (build,
+# deploy, install, and CI scripts), or a repository of scripts on its own.
+schema: 1
+id: shell
+version: 0.1.0
+name: Shell scripts (Bash, Zsh, PowerShell)
+addon: true
+detect:
+  # Script files by extension, or extensionless scripts with a shell shebang in bin/ or
+  # scripts/. Scripts are read as text; nothing is run.
+  applies:
+    - glob: "**/*.sh"
+    - glob: "**/*.bash"
+    - glob: "**/*.zsh"
+    - glob: "**/*.ps1"
+    - glob: "**/*.psm1"
+    - glob: "**/*.bats"
+    - content_regex: { files: "bin/*", pattern: '\A#!\s*/(?:usr/)?(?:bin/)?(?:env\s+)?(?:ba|z|da)?sh\b' }
+    - content_regex: { files: "scripts/*", pattern: '\A#!\s*/(?:usr/)?(?:bin/)?(?:env\s+)?(?:ba|z|da)?sh\b' }
+  facets:
+    - facet: shell
+      value: bash
+      any:
+        - glob: "**/*.sh"
+        - glob: "**/*.bash"
+        - content_regex: { files: "bin/*", pattern: '\A#!\s*/(?:usr/)?(?:bin/)?(?:env\s+)?(?:ba|da)?sh\b' }
+        - content_regex: { files: "scripts/*", pattern: '\A#!\s*/(?:usr/)?(?:bin/)?(?:env\s+)?(?:ba|da)?sh\b' }
+    - facet: shell
+      value: zsh
+      any:
+        - glob: "**/*.zsh"
+        - content_regex: { files: "bin/*", pattern: '\A#!\s*/(?:usr/)?(?:bin/)?(?:env\s+)?zsh\b' }
+    - facet: shell
+      value: powershell
+      any:
+        - glob: "**/*.ps1"
+        - glob: "**/*.psm1"
+    - facet: lint
+      value: shellcheck
+      any:
+        - file_exists: .shellcheckrc
+        - content_regex: { files: ".github/workflows/*.y*ml", pattern: 'shellcheck' }
+        - content_regex: { files: ".pre-commit-config.yaml", pattern: 'shellcheck' }
+        - content_regex: { files: "Makefile", pattern: 'shellcheck' }
+    - facet: lint
+      value: psscriptanalyzer
+      any:
+        - file_exists: PSScriptAnalyzerSettings.psd1
+        - glob: "**/PSScriptAnalyzerSettings.psd1"
+    - facet: format
+      value: shfmt
+      any:
+        - content_regex: { files: ".github/workflows/*.y*ml", pattern: '\bshfmt\b' }
+        - content_regex: { files: ".pre-commit-config.yaml", pattern: '\bshfmt\b' }
+        - content_regex: { files: "Makefile", pattern: '\bshfmt\b' }
+        - content_regex: { files: ".editorconfig", pattern: 'shell_variant|binary_next_line|switch_case_indent' }
+    - facet: test
+      value: bats
+      any:
+        - glob: "**/*.bats"
+    - facet: test
+      value: pester
+      any:
+        - glob: "**/*.Tests.ps1"
+# Commands the pre-commit hook runs before Claude commits (see verify in the schema).
+# ShellCheck checks every script; without the project's own ShellCheck setup it reports
+# errors only, so warnings in old scripts do not block every commit.
+verify:
+  - name: shellcheck
+    run: "shellcheck --severity=warning --external-sources"
+    args: ["**/*.sh", "**/*.bash"]
+    when: 'shell == "bash" && lint == "shellcheck"'
+  - name: shellcheck
+    run: "shellcheck --severity=error --external-sources"
+    args: ["**/*.sh", "**/*.bash"]
+    when: 'shell == "bash" && lint != "shellcheck"'
+  - name: shfmt
+    run: "shfmt -d"
+    args: ["**/*.sh", "**/*.bash"]
+    when: 'format == "shfmt"'
+  - name: bats
+    run: "bats"
+    args: ["**/*.bats"]
+    when: 'test == "bats"'
+  - name: psscriptanalyzer
+    run: "pwsh -NoProfile -NonInteractive -Command Invoke-ScriptAnalyzer -Path . -Recurse -Settings PSScriptAnalyzerSettings.psd1 -EnableExit"
+    when: 'shell == "powershell" && lint == "psscriptanalyzer"'
+  - name: pester
+    run: "pwsh -NoProfile -NonInteractive -Command Invoke-Pester -CI"
+    when: 'test == "pester"'
+skills:
+  - id: shell-scripting
+    template: templates/skills/shell-scripting.md
+    when: 'shell in ["bash", "zsh"]'
+    agents: [dev, reviewer, security]
+  - id: shell-powershell
+    template: templates/skills/shell-powershell.md
+    when: 'shell == "powershell"'
+    agents: [dev, reviewer, security]
+# Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
+checks:
+  - id: shell.curl-pipe-shell
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: Script downloaded and run in one step (curl | sh)
+    fix: "Download to a file, verify its checksum or signature against a pinned value, then run it; or install from a package manager."
+    regex:
+      files: ["**/*.sh", "**/*.bash", "**/*.zsh", "bin/*", "scripts/*", "Dockerfile", "**/Dockerfile*", "Makefile"]
+      pattern: '\b(?:curl|wget)\b[^|\n#]*\|\s*(?:sudo\s+(?:-\w+\s+)*)?(?:env\s+\S+\s+)*(?:ba|z|da)?sh\b'
+  - id: shell.tls-insecure
+    category: security
+    severity: high
+    confidence: 0.9
+    title: TLS verification turned off for a download
+    fix: "Remove `-k`/`--insecure`/`--no-check-certificate`; point curl at the right CA bundle (`--cacert`) if a private CA is involved."
+    regex:
+      files: ["**/*.sh", "**/*.bash", "**/*.zsh", "bin/*", "scripts/*", "Dockerfile", "**/Dockerfile*", "Makefile"]
+      pattern: '(?m)^[^#\n]*\bcurl\b[^\n#]*(?:\s-k\b|\s-[a-zA-Z]*k[a-zA-Z]*\s|--insecure\b)|^[^#\n]*\bwget\b[^\n#]*--no-check-certificate'
+  - id: shell.eval-variable
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: eval of a variable or command output
+    fix: "Avoid eval: use arrays for argument lists (`args=(--flag \"$value\"); cmd \"${args[@]}\"`), `printf -v`, or `declare`; eval runs any text the variable holds."
+    regex:
+      files: ["**/*.sh", "**/*.bash", "**/*.zsh", "bin/*", "scripts/*"]
+      pattern: '(?m)^[^#\n]*\beval\s+["'']?(?:\$[{(]?[A-Za-z_@*]|`)'
+  - id: shell.rm-unguarded-var
+    category: security
+    severity: high
+    confidence: 0.7
+    title: rm -rf on a path built from a variable without a guard
+    fix: "Fail when the variable is empty: `rm -rf -- \"${BUILD_DIR:?}/\"` (or check it first), and quote it; an unset variable turns `$DIR/` into `/`."
+    regex:
+      files: ["**/*.sh", "**/*.bash", "**/*.zsh", "bin/*", "scripts/*"]
+      # Unquoted or double-quoted: '$DIR/' in single quotes does not expand.
+      pattern: '(?m)^[^#\n]*\brm\s+(?:-[a-zA-Z]*[rR][a-zA-Z]*\s+)+(?:--\s+)?"?\$\{?[A-Za-z_]\w*\}?"?/'
+  - id: shell.chmod-world-writable
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: Files made writable by everyone (chmod 777)
+    fix: "Grant only what is needed (`chmod 755` for executables, `chmod 644` for files, `chmod 600` for secrets) to the right owner."
+    regex:
+      files: ["**/*.sh", "**/*.bash", "**/*.zsh", "bin/*", "scripts/*", "Dockerfile", "**/Dockerfile*"]
+      pattern: '\bchmod\s+(?:-[Rf]+\s+)*0?777\b|\bchmod\s+(?:-[Rf]+\s+)*(?:a|ugo)\+rwx\b'
+  - id: shell.predictable-tmp
+    category: security
+    severity: low
+    title: Fixed file name in /tmp
+    fix: "Create temporary files with `tmp=$(mktemp)` (or `mktemp -d`) and remove them in a `trap ... EXIT`; fixed names in /tmp can be pre-created by another user."
+    regex:
+      files: ["**/*.sh", "**/*.bash", "**/*.zsh", "bin/*", "scripts/*"]
+      pattern: '(?m)^[^#\n]*(?:>>?|\btee\s+(?:-a\s+)?|\s-o\s+)["'']?/tmp/[\w.-]+'
+      unless: '\bmktemp\b'
+  - id: shell.no-strict-mode
+    category: quality
+    severity: low
+    title: Bash script without set -e (errors are ignored)
+    fix: "Start Bash scripts with `set -euo pipefail` (or handle each failure explicitly), so a failed command stops the script instead of continuing with bad state."
+    regex:
+      files: ["**/*.sh", "**/*.bash", "bin/*", "scripts/*"]
+      # A file that starts with a bash shebang (sh scripts and sourced libraries are left alone).
+      pattern: '\A#!\s*/(?:usr/)?(?:bin/)?(?:env\s+)?bash\b'
+      unless: '(?m)^\s*set\s+-[a-zA-Z]*e|set\s+-o\s+errexit|\|\|\s*exit|\|\|\s*return|trap\b[^\n]*ERR'
+  - id: shell.ps-invoke-expression
+    category: security
+    severity: high
+    confidence: 0.8
+    title: PowerShell Invoke-Expression of a variable or downloaded text
+    fix: "Call commands directly with splatting (`& $cmd @args`); never Invoke-Expression (iex) on variables, user input, or downloaded content."
+    regex:
+      files: ["**/*.ps1", "**/*.psm1"]
+      pattern: '(?i)(?:\bInvoke-Expression\b|(?:^|[\s|;(])iex\b)\s*(?:\(|\$|-Command\s+\$)|(?:DownloadString|Invoke-RestMethod|\birm\b|Invoke-WebRequest|\biwr\b)[^\n|]*\|\s*(?:Invoke-Expression|iex)\b'
+  - id: shell.ps-tls-skip
+    category: security
+    severity: high
+    confidence: 0.9
+    title: PowerShell skips certificate validation
+    fix: "Remove `-SkipCertificateCheck` and the always-true `ServerCertificateValidationCallback`; trust the right CA instead."
+    regex:
+      files: ["**/*.ps1", "**/*.psm1"]
+      pattern: '(?i)-SkipCertificateCheck\b|ServerCertificateValidationCallback\s*=\s*\{\s*\$true\s*\}'
+  - id: shell.ps-plaintext-secret
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Password turned into a SecureString from plain text
+    fix: "Read secrets with `Get-Credential`, `Read-Host -AsSecureString`, or the SecretManagement module; `ConvertTo-SecureString -AsPlainText` means the plain value is in the script or its input."
+    regex:
+      files: ["**/*.ps1", "**/*.psm1"]
+      pattern: '(?i)ConvertTo-SecureString\b[^\n]*-AsPlainText'
+  - id: shell.ps-execution-policy-bypass
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: PowerShell execution policy set to Bypass or Unrestricted
+    fix: "Sign scripts, or set `RemoteSigned` for the current user or process only; never weaken the machine-wide policy from a script."
+    regex:
+      files: ["**/*.ps1", "**/*.psm1", "**/*.cmd", "**/*.bat"]
+      # Machine-wide or user-wide (no -Scope means LocalMachine); -Scope Process lasts one session.
+      pattern: '(?im)Set-ExecutionPolicy\s+(?:-ExecutionPolicy\s+)?(?:Bypass|Unrestricted)(?:\s+-Force)?(?:\s+-Scope\s+(?:LocalMachine|CurrentUser)\b|\s*(?:-Force\s*)?(?:;|$))'
+  - id: shell.ps-no-strict-mode
+    category: quality
+    severity: low
+    title: PowerShell script without $ErrorActionPreference = 'Stop' or Set-StrictMode
+    fix: "Add `Set-StrictMode -Version Latest` and `$ErrorActionPreference = 'Stop'` at the top of scripts so errors stop them instead of being ignored."
+    regex:
+      files: ["**/*.ps1"]
+      exclude: ["**/*.Tests.ps1", "**/*.psd1"]
+      # A script with a param block or code, not a dot-sourced fragment without either setting.
+      pattern: '(?i)\A(?:\s*#[^\n]*\n|\s*<#[\s\S]*?#>\s*\n)*\s*(?:\[CmdletBinding|param\s*\(|\$|[A-Z][a-z]+-[A-Z])'
+      unless: '(?i)ErrorActionPreference\s*=\s*[''"]?Stop|Set-StrictMode'
+  - id: shell.no-shellcheck
+    category: quality
+    severity: low
+    title: Shell scripts without ShellCheck in the project setup
+    when: 'shell == "bash" && lint != "shellcheck"'
+    fix: "Run ShellCheck in CI (and add a `.shellcheckrc` for project settings) so every script is checked on every change."
+    absent_regex:
+      files: [".shellcheckrc", ".github/workflows/*.yml", ".github/workflows/*.yaml", ".pre-commit-config.yaml", "Makefile"]
+      pattern: 'shellcheck'
+rules:
+  - id: shell.stack.scripts
+    section: stack
+    level: info
+    text: "Shell scripts ({{facet \"shell\"}}){{if has \"test\" \"bats\"}}, tested with Bats{{else if has \"test\" \"pester\"}}, tested with Pester{{end}}."
+  - id: shell.commands.check
+    section: commands
+    level: info
+    when: 'shell == "bash"'
+    text: "Check shell scripts: `shellcheck path/to/script.sh`{{if has \"format\" \"shfmt\"}} and `shfmt -d path/to/script.sh`{{end}}{{if has \"test\" \"bats\"}}; tests: `bats -r test`{{end}}."
+  - id: shell.commands.powershell
+    section: commands
+    level: info
+    when: 'shell == "powershell"'
+    text: "Check PowerShell: `pwsh -c 'Invoke-ScriptAnalyzer -Path . -Recurse'`{{if has \"test\" \"pester\"}}; tests: `pwsh -c 'Invoke-Pester'`{{end}}."
+  - id: shell.architecture.strict
+    section: architecture
+    level: must
+    when: 'shell == "bash"'
+    text: "Start Bash scripts with `#!/usr/bin/env bash` and `set -euo pipefail`; quote every expansion (`\"$var\"`, `\"${arr[@]}\"`) and use `[[ ]]`, `local`, and functions instead of long top-level code."
+  - id: shell.architecture.portable
+    section: architecture
+    level: should
+    when: 'shell == "bash"'
+    text: "Scripts with `#!/bin/sh` stay POSIX (no arrays, `[[`, or `local`); prefer Bash for anything non-trivial, and a real language once a script needs data structures or passes ~200 lines."
+  - id: shell.architecture.cleanup
+    section: architecture
+    level: must
+    when: 'shell in ["bash", "zsh"]'
+    text: "Create temporary files and directories with `mktemp` and remove them in `trap cleanup EXIT`; guard destructive commands on variables with `${VAR:?}`."
+  - id: shell.architecture.powershell
+    section: architecture
+    level: must
+    when: 'shell == "powershell"'
+    text: "Start PowerShell scripts with `[CmdletBinding()]`, a typed `param()` block, `Set-StrictMode -Version Latest`, and `$ErrorActionPreference = 'Stop'`; use approved verbs (`Get-`, `Set-`) and splatting."
+  - id: shell.security.input
+    section: security
+    level: never
+    text: "Never `eval` or `Invoke-Expression` text from variables, arguments, or downloads, and never pass unquoted user input to commands; build argument lists as arrays."
+  - id: shell.security.downloads
+    section: security
+    level: never
+    text: "Never pipe a download into a shell or turn off TLS checks (`curl -k`, `--no-check-certificate`, `-SkipCertificateCheck`); download, verify a pinned checksum, then run."
+  - id: shell.security.secrets
+    section: security
+    level: never
+    text: "Never hardcode secrets in scripts, echo them, or pass them as command-line arguments (visible in `ps`); read them from the environment or a secret manager, and avoid `set -x` around them."
+  - id: shell.testing.bats
+    section: testing
+    level: must
+    when: 'test == "bats"'
+    text: "Add or update Bats tests (`@test`) for every behavior change in a script, including the failure paths (missing tools, bad arguments, unset variables)."
+  - id: shell.testing.scripts
+    section: testing
+    level: should
+    when: 'shell == "bash" && test != "bats"'
+    text: "Check every changed script with `bash -n` and ShellCheck; test non-trivial scripts with Bats, including the failure paths."
+  - id: shell.testing.pester
+    section: testing
+    level: should
+    when: 'shell == "powershell"'
+    text: "{{if has \"test\" \"pester\"}}Add or update Pester tests (`Describe`/`It`) for every behavior change{{else}}Test non-trivial scripts with Pester{{end}}, mocking external commands with `Mock`."

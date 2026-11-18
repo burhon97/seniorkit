@@ -7,5 +7,5 @@ import "embed"
 
 // FS holds every pack directory and the pack JSON Schema.
 //
-//go:embed all:typescript all:go all:python all:java all:c all:cpp all:csharp all:rust all:php all:kotlin all:swift all:dart all:schema
+//go:embed all:typescript all:go all:python all:java all:c all:cpp all:csharp all:rust all:php all:kotlin all:swift all:dart all:shell all:schema
 var FS embed.FS

@@ -362,7 +362,8 @@ func agentSet(assets *model.Assets, packs []*pack.Pack, det *detect.Result, skil
 				side.Dirs = append(side.Dirs, w.Dir)
 			}
 			for _, id := range w.Packs {
-				if !slices.Contains(ids, id) {
+				// Only the packs that provide this side name its stack (not an add-on's scripts).
+				if !slices.Contains(ids, id) && slices.Contains(assets.Roles([]string{id}, w.Facets), role) {
 					ids = append(ids, id)
 				}
 			}

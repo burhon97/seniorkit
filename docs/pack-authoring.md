@@ -91,6 +91,19 @@ verify:
     when: 'test == "pytest"'
 ```
 
+### Add-on packs
+
+`addon: true` marks a pack for code that lives inside other projects (shell scripts, SQL). It has no `roles`; its skills omit `role` and go to every side's agents, and it stays out of the sides' stack names. It applies next to the project's main pack, or alone (a repository of scripts gets the generic developer agents).
+
+A `verify` step can take `args`, globs whose matching files the hook appends to the command (linters such as `shellcheck` take files, and there is no shell to expand a glob); the step is skipped when nothing matches.
+
+```yaml
+verify:
+  - name: shellcheck
+    run: "shellcheck --severity=warning"
+    args: ["**/*.sh", "**/*.bash"]
+```
+
 ### `roles`: the project's sides
 
 `roles` maps each side the pack provides (`frontend`, `backend`, `mobile`) to a facet expression (empty = always). Each detected side gets a `<side>-dev` and a `<side>-reviewer` agent that preload the side's skills; the security reviewer, test writer, and QA engineer cover the whole project.

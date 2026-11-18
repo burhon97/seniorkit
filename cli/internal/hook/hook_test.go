@@ -407,6 +407,34 @@ func TestPreCommitRunsInWorkspaceDirectory(t *testing.T) {
 	}
 }
 
+// Args globs append the matching project files to the command (there is no
+// shell to expand them): .gitignore'd and other files are left out, and the
+// step is skipped when nothing matches.
+func TestPreCommitAppendsArgFiles(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("CLAUDE_PROJECT_DIR", "")
+	writeFile(t, root, ".gitignore", "generated.sh\n")
+	writeFile(t, root, "deploy.sh", "ok\n")
+	writeFile(t, root, "scripts/build.sh", "ok\n")
+	writeFile(t, root, "generated.sh", "bad\n")
+	writeFile(t, root, "notes.txt", "bad\n")
+	// Fails when any file it is given lacks "ok".
+	lint := func(globs ...string) *Checks {
+		return &Checks{Verify: []model.Command{{Name: "lint", Args: globs,
+			Argv: []string{"sh", "-c", `for f; do grep -q ok "$f" || { echo "$f"; exit 1; }; done`, "sh"}}}}
+	}
+	if res := PreCommit(t.Context(), commitInput(root), Options{Checks: lint("**/*.sh")}); res.Blocked {
+		t.Fatalf("clean scripts blocked: %s", res.Reason)
+	}
+	writeFile(t, root, "scripts/broken.sh", "bad\n")
+	if res := PreCommit(t.Context(), commitInput(root), Options{Checks: lint("**/*.sh")}); !res.Blocked || !strings.Contains(res.Reason, "scripts/broken.sh") {
+		t.Fatalf("bad script not reported: blocked=%v %s", res.Blocked, res.Reason)
+	}
+	if res := PreCommit(t.Context(), commitInput(root), Options{Checks: lint("**/*.ps1")}); res.Blocked {
+		t.Fatalf("no matching files, but the step ran: %s", res.Reason)
+	}
+}
+
 func TestAuditFindingsPipAudit(t *testing.T) {
 	vuln := `Found 1 known vulnerability in 1 package
 {"dependencies": [{"name": "flask", "version": "0.12", "vulns": [{"id": "PYSEC-2019-179", "fix_versions": ["1.0"]}]},
