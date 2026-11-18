@@ -235,6 +235,55 @@ func TestCAndCppPacksSplitByLanguage(t *testing.T) {
 	}
 }
 
+// A Flutter app's generated android/ and ios/ hosts (a kotlin-android Gradle
+// build, Runner.xcodeproj with an AppDelegate.swift) are not Kotlin or Swift
+// projects of their own: detect.unless keeps those packs off.
+func TestFlutterHostsAreNotKotlinOrSwift(t *testing.T) {
+	packs, err := pack.LoadAll(pack.Embedded())
+	if err != nil {
+		t.Fatal(err)
+	}
+	hosts := map[string]string{
+		"android/app/build.gradle.kts":                "plugins {\n    id(\"com.android.application\")\n    id(\"kotlin-android\")\n    id(\"dev.flutter.flutter-gradle-plugin\")\n}\n",
+		"android/app/src/main/kotlin/MainActivity.kt": "class MainActivity : FlutterActivity()\n",
+		"ios/Runner.xcodeproj/project.pbxproj":        "productType = \"com.apple.product-type.application\";\n",
+		"ios/Runner/AppDelegate.swift":                "@main\n@objc class AppDelegate: FlutterAppDelegate {}\n",
+	}
+	ids := func(files map[string]string) []string {
+		t.Helper()
+		res, err := Detect(project(t, files), packs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, p := range res.Packs {
+			got = append(got, p.ID)
+		}
+		return got
+	}
+	flutter := map[string]string{"pubspec.yaml": "name: app\ndependencies:\n  flutter:\n    sdk: flutter\n"}
+	for k, v := range hosts {
+		flutter[k] = v
+	}
+	if got := ids(flutter); slices.Contains(got, "kotlin") || slices.Contains(got, "swift") {
+		t.Errorf("Flutter app got native packs: %v", got)
+	}
+	// A host folder detected on its own (a Gradle workspace) is still recognized by Flutter's plugin.
+	if got := ids(hosts); slices.Contains(got, "kotlin") || slices.Contains(got, "swift") {
+		t.Errorf("Flutter host folders alone got native packs: %v", got)
+	}
+	// Native projects without Flutter's markers keep their packs.
+	native := map[string]string{
+		"android/app/build.gradle.kts":                "plugins {\n    id(\"com.android.application\")\n    id(\"kotlin-android\")\n}\n",
+		"android/app/src/main/kotlin/MainActivity.kt": "class MainActivity : ComponentActivity()\n",
+		"ios/Runner.xcodeproj/project.pbxproj":        "productType = \"com.apple.product-type.application\";\n",
+		"ios/Runner/AppDelegate.swift":                "@main\nclass AppDelegate: UIResponder, UIApplicationDelegate {}\n",
+	}
+	if got := ids(native); !slices.Contains(got, "kotlin") || !slices.Contains(got, "swift") {
+		t.Errorf("native projects: packs %v, want kotlin and swift", got)
+	}
+}
+
 func TestCppFacets(t *testing.T) {
 	packs, err := pack.LoadAll(pack.Embedded())
 	if err != nil {

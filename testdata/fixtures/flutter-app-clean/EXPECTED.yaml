@@ -1,0 +1,12 @@
+# Facets that detection must produce for this fixture (golden: SC1).
+facets:
+  framework: [flutter]
+  language: [dart]
+  lint: [analysis_options]
+  navigation: [go_router]
+  network: [dio]
+  platform: [android, ios]
+  state: [riverpod]
+  storage: [secure]
+  test: [flutter_test, mocktail]
+  tests: [root]

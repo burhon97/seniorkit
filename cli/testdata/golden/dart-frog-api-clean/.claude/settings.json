@@ -1,0 +1,31 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "seniorkit hook secret-scan",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "seniorkit hook pre-commit",
+            "timeout": 600
+          },
+          {
+            "type": "command",
+            "command": "seniorkit hook dep-audit",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}

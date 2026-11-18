@@ -1,0 +1,11 @@
+name: bank
+environment:
+  sdk: ^3.9.0
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_preferences: ^2.5.0
+  sqflite: ^2.4.0
+  webview_flutter: ^4.13.0
+  crypto: ^3.0.6
+  http: ^1.5.0

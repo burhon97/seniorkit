@@ -1,0 +1,4 @@
+# Stub lockfile: fixtures are never resolved.
+packages: {}
+sdks:
+  dart: ">=3.9.0 <4.0.0"

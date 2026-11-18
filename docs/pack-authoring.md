@@ -40,6 +40,13 @@ detect:
         - content_regex: { files: "pyproject.toml", pattern: "(?m)^\\s*\"?fastapi" }
 ```
 
+`unless` (optional) lists conditions that keep the pack off even when `applies` matches, e.g. the Kotlin and Swift packs skip a Flutter app, whose `android/` and `ios/` folders are generated hosts:
+
+```yaml
+  unless:
+    - content_regex: { files: "pubspec.yaml", pattern: '(?m)^\s+sdk:\s*flutter\b' }
+```
+
 Condition types:
 
 | Type | Matches when |
