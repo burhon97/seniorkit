@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -181,6 +182,10 @@ func verify(ctx context.Context, root string, opts Options) Result {
 		// missing tool, not a failed check.
 		if need := missingNeed(ctx, c.Argv[0]); need != "" {
 			res.warn("`%s` skipped: it needs %s, which is not installed; run `seniorkit doctor --fix` to install it", c, need)
+			continue
+		}
+		if tool := npxTool(c.Argv); tool != "" && !nodeBinExists(root, c.Dir, tool) {
+			res.warn("`%s` skipped: %s is not installed in node_modules; install the project's dependencies (`npm install`)", c, tool)
 			continue
 		}
 		r := run(ctx, filepath.Join(root, filepath.FromSlash(c.Dir)), c.Argv, left)
@@ -414,4 +419,36 @@ func indent(s string) string {
 		return ""
 	}
 	return "    " + strings.ReplaceAll(s, "\n", "\n    ")
+}
+
+// npxTool returns the package a `npx --no-install <tool>` command runs, or "".
+// Such a command fails, rather than reporting a missing tool, when the
+// project's dependencies are not installed.
+func npxTool(argv []string) string {
+	if len(argv) < 2 || argv[0] != "npx" || !slices.Contains(argv, "--no-install") {
+		return ""
+	}
+	for _, a := range argv[1:] {
+		if !strings.HasPrefix(a, "-") {
+			return a
+		}
+	}
+	return ""
+}
+
+// nodeBinExists reports whether node_modules/.bin/<tool> exists in dir or a
+// parent directory up to the repository root (workspaces hoist packages).
+func nodeBinExists(root, dir, tool string) bool {
+	d := filepath.Join(root, filepath.FromSlash(dir))
+	for {
+		for _, name := range []string{tool, tool + ".cmd"} {
+			if _, err := os.Stat(filepath.Join(d, "node_modules", ".bin", name)); err == nil {
+				return true
+			}
+		}
+		if d == root || filepath.Dir(d) == d || !strings.HasPrefix(d, root) {
+			return false
+		}
+		d = filepath.Dir(d)
+	}
 }

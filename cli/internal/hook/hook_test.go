@@ -489,3 +489,23 @@ func TestComposerAuditFindings(t *testing.T) {
 		t.Error("an error was read as a report")
 	}
 }
+
+// `npx --no-install tool` without the tool in node_modules is a missing
+// dependency, reported as a warning, not a failed check.
+func TestPreCommitSkipsNpxToolNotInstalled(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("CLAUDE_PROJECT_DIR", "")
+	writeFile(t, root, "a.css", "a{}\n")
+	checks := &Checks{Verify: []model.Command{{Name: "stylelint", Args: []string{"**/*.css"},
+		Argv: []string{"npx", "--no-install", "stylelint"}}}}
+	res := PreCommit(t.Context(), commitInput(root), Options{Checks: checks})
+	if res.Blocked || !strings.Contains(strings.Join(res.Warnings, "\n"), "stylelint is not installed in node_modules") {
+		t.Fatalf("blocked=%v warnings=%v reason=%s", res.Blocked, res.Warnings, res.Reason)
+	}
+	if !nodeBinExists(root, "", "x") {
+		writeFile(t, root, "node_modules/.bin/x", "")
+		if !nodeBinExists(filepath.Join(root), "sub/dir", "x") {
+			t.Fatal("hoisted node_modules/.bin not found from a subdirectory")
+		}
+	}
+}

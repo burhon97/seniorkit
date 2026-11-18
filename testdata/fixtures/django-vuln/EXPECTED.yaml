@@ -5,6 +5,7 @@ facets:
   database: [postgres]
   framework: [django]
   language: [python]
+  markup: [html]
   migrations: [django]
   orm: [django]
   package_manager: [pip]
