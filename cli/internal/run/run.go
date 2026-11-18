@@ -1592,6 +1592,20 @@ func allowedTools(scopes []detect.Workspace) []string {
 		if f.Has("shell", "powershell") {
 			add("Bash(pwsh:*)")
 		}
+		if f.Has("language", "solidity") {
+			if f.Has("framework", "foundry") {
+				add("Bash(forge:*)", "Bash(cast:*)", "Bash(anvil:*)")
+			}
+			if f.Has("framework", "hardhat") {
+				add("Bash(npx hardhat:*)")
+			}
+			if f.Has("lint", "slither") {
+				add("Bash(slither:*)")
+			}
+			if f.Has("lint", "aderyn") {
+				add("Bash(aderyn:*)")
+			}
+		}
 		if f.Has("lint", "sqlfluff") {
 			add("Bash(sqlfluff:*)")
 		}

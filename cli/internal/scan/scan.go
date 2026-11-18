@@ -11,6 +11,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -79,8 +80,29 @@ func Scan(root string) (*FileIndex, error) {
 	return scanFS(abs, os.DirFS(abs))
 }
 
+// submodulePathRe matches a `path = lib/forge-std` line of .gitmodules.
+var submodulePathRe = regexp.MustCompile(`(?m)^\s*path\s*=\s*(.+?)\s*$`)
+
+// gitSubmodules lists the root .gitmodules paths. Submodules are other
+// repositories (Foundry's lib/forge-std, vendored C libraries): their code is
+// not the project's, so it is neither detected nor audited.
+func gitSubmodules(fsys fs.FS) map[string]bool {
+	data, err := fs.ReadFile(fsys, ".gitmodules")
+	if err != nil {
+		return nil
+	}
+	paths := map[string]bool{}
+	for _, m := range submodulePathRe.FindAllStringSubmatch(string(data), -1) {
+		if p := path.Clean(strings.Trim(m[1], `"`)); p != "." && !strings.HasPrefix(p, "..") {
+			paths[p] = true
+		}
+	}
+	return paths
+}
+
 func scanFS(root string, fsys fs.FS) (*FileIndex, error) {
 	ignore := newIgnores(fsys)
+	submodules := gitSubmodules(fsys)
 	idx := &FileIndex{root: root, fsys: fsys, byPath: map[string]int{}}
 
 	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
@@ -99,7 +121,7 @@ func scanFS(root string, fsys fs.FS) (*FileIndex, error) {
 			return nil
 		}
 		if d.IsDir() {
-			if skipDirs[d.Name()] || ignore.matches(p, true) || isVirtualenv(fsys, p) {
+			if skipDirs[d.Name()] || submodules[p] || ignore.matches(p, true) || isVirtualenv(fsys, p) {
 				return fs.SkipDir
 			}
 			ignore.load(p)

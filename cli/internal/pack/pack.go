@@ -46,10 +46,12 @@ const (
 	RoleFrontend = "frontend"
 	RoleBackend  = "backend"
 	RoleMobile   = "mobile"
+	// RoleSmartContract is on-chain code (Solidity): its agents are smart-contract-dev and smart-contract-reviewer.
+	RoleSmartContract = "smart-contract"
 )
 
 // Roles lists every side in the order their agents are rendered.
-var Roles = []string{RoleFrontend, RoleBackend, RoleMobile}
+var Roles = []string{RoleFrontend, RoleBackend, RoleMobile, RoleSmartContract}
 
 // Agent kinds a skill can be given to.
 const (

@@ -51,6 +51,7 @@ const (
 	minDartTypes    = 15              // SC26
 	minShellTypes   = 10              // SC27
 	minSQLTypes     = 10              // SC28
+	minSolTypes     = 12              // SC29
 	propertyTest    = "TestPropertyUserTextPreserved"
 )
 
@@ -137,6 +138,7 @@ func main() {
 		{"SC26", fmt.Sprintf("Dart fixtures meet SC1-SC4 and SC14 with >= %d Dart issue types", minDartTypes)},
 		{"SC27", fmt.Sprintf("Shell fixtures meet SC1-SC4 and SC14 with >= %d Shell issue types", minShellTypes)},
 		{"SC28", fmt.Sprintf("SQL fixtures meet SC1-SC4 and SC14 with >= %d SQL issue types", minSQLTypes)},
+		{"SC29", fmt.Sprintf("Solidity fixtures meet SC1-SC4 and SC14 with >= %d Solidity issue types", minSolTypes)},
 	} {
 		sc[c[0]] = &result{id: c[0], title: c[1]}
 	}
@@ -223,6 +225,7 @@ func main() {
 	checkStack(sc, sc["SC26"], "Dart", "dart", minDartTypes, names, issueTypes)
 	checkStackFacet(sc, sc["SC27"], "Shell", "shell", "bash", "shell", minShellTypes, names, issueTypes)
 	checkStackFacet(sc, sc["SC28"], "SQL", "sql_code", "routines", "sql", minSQLTypes, names, issueTypes)
+	checkStack(sc, sc["SC29"], "Solidity", "solidity", minSolTypes, names, issueTypes)
 	if len(issueTypes) < minIssueTypes {
 		sc["SC3"].failf("vulnerable fixtures exercise %d issue types", len(issueTypes))
 	}
@@ -231,7 +234,7 @@ func main() {
 	checkBaseline(sc["SC15"], work)
 
 	failed := 0
-	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7", "SC8", "SC11", "SC14", "SC15", "SC17", "SC18", "SC19", "SC20", "SC21", "SC22", "SC23", "SC24", "SC25", "SC26", "SC27", "SC28"} {
+	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7", "SC8", "SC11", "SC14", "SC15", "SC17", "SC18", "SC19", "SC20", "SC21", "SC22", "SC23", "SC24", "SC25", "SC26", "SC27", "SC28", "SC29"} {
 		r := sc[id]
 		status := "PASS"
 		if len(r.fails) > 0 {
