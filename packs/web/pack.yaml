@@ -1,0 +1,229 @@
+# Web add-on pack: HTML pages and templates, CSS, SCSS, and Sass, inside any project
+# (a frontend app, server-rendered templates) or a static site on its own.
+schema: 1
+id: web
+version: 0.1.0
+name: Web (HTML, CSS, SCSS, Sass)
+addon: true
+detect:
+  # Pages and stylesheets are read as text. Generated reports and docs are skipped by the checks.
+  applies:
+    - glob: "**/*.html"
+    - glob: "**/*.css"
+    - glob: "**/*.scss"
+    - glob: "**/*.sass"
+  facets:
+    - facet: markup
+      value: html
+      any:
+        - glob: "**/*.html"
+    - facet: styles
+      value: css
+      any:
+        - glob: "**/*.css"
+    - facet: styles
+      value: scss
+      any:
+        - glob: "**/*.scss"
+    - facet: styles
+      value: sass
+      any:
+        - glob: "**/*.sass"
+    - facet: lint
+      value: stylelint
+      any:
+        - glob: ".stylelintrc*"
+        - glob: "stylelint.config.*"
+        - content_regex: { files: "package.json", pattern: '"stylelint"\s*:\s*\{' }
+    - facet: lint
+      value: html-validate
+      any:
+        - glob: ".htmlvalidate*"
+    - facet: lint
+      value: htmlhint
+      any:
+        - file_exists: .htmlhintrc
+    - facet: css_framework
+      value: tailwind
+      any:
+        - glob: "tailwind.config.*"
+        - content_regex: { files: "**/*.css", pattern: '@import\s+["'']tailwindcss["'']|@tailwind\s+base' }
+    - facet: css_framework
+      value: bootstrap
+      any:
+        - content_regex: { files: "package.json", pattern: '"bootstrap"\s*:' }
+        - content_regex: { files: "**/*.html", pattern: 'bootstrap(?:\.min)?\.(?:css|js)' }
+# Commands the pre-commit hook runs before Claude commits (see verify in the schema).
+# Linters run only with the project's own config; they need its node_modules.
+verify:
+  - name: stylelint
+    run: "npx --no-install stylelint --allow-empty-input"
+    args: ["**/*.css", "**/*.scss"]
+    when: 'lint == "stylelint"'
+  - name: html-validate
+    run: "npx --no-install html-validate"
+    args: ["**/*.html"]
+    when: 'lint == "html-validate"'
+  - name: htmlhint
+    run: "npx --no-install htmlhint"
+    args: ["**/*.html"]
+    when: 'lint == "htmlhint"'
+skills:
+  # TypeScript frontends have their own accessibility skill; these cover static sites and
+  # server-rendered templates (Django, Laravel, Spring, Go), for whichever side edits them.
+  - id: web-html
+    template: templates/skills/web-html.md
+    when: 'markup == "html" && language != "typescript"'
+    agents: [dev, reviewer, test, qa]
+  - id: web-css
+    template: templates/skills/web-css.md
+    when: 'styles && language != "typescript"'
+    agents: [dev, reviewer]
+# Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
+checks:
+  - id: web.missing-sri
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: Script from a public CDN without Subresource Integrity
+    fix: "Add `integrity=\"sha384-...\"` and `crossorigin=\"anonymous\"` (the CDN lists the hash), or serve the file from your own origin; a compromised CDN otherwise runs its code on your page."
+    regex:
+      files: ["**/*.html"]
+      exclude: ["**/htmlcov/**", "**/_build/**", "**/_site/**", "**/site/**", "**/apidocs/**", "**/javadoc/**", "**/storybook-static/**", "**/playwright-report/**", "**/test-results/**"]
+      pattern: '(?i)<script(?:\s+(?:[a-hj-z][\w:.-]*|i[a-mo-z][\w:.-]*|i|in[a-su-z][\w:.-]*|in|int[a-df-z][\w:.-]*|int|inte[a-fh-z][\w:.-]*|inte|integ[a-qs-z][\w:.-]*|integ|integr[a-hj-z][\w:.-]*|integr|integri[a-su-z][\w:.-]*|integri|integrit[a-xz][\w:.-]*|integrit|integrity[\w:.-]+)(?:\s*=\s*(?:"[^"]*"|''[^'']*''|[^\s>"'']+))?)*\s+src\s*=\s*["]?(?:https?:)?//(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|code\.jquery\.com|(?:stackpath|maxcdn|netdna)\.bootstrapcdn\.com|ajax\.googleapis\.com/ajax/libs)/[^"''\s>]*["'']?(?:\s+(?:[a-hj-z][\w:.-]*|i[a-mo-z][\w:.-]*|i|in[a-su-z][\w:.-]*|in|int[a-df-z][\w:.-]*|int|inte[a-fh-z][\w:.-]*|inte|integ[a-qs-z][\w:.-]*|integ|integr[a-hj-z][\w:.-]*|integr|integri[a-su-z][\w:.-]*|integri|integrit[a-xz][\w:.-]*|integrit|integrity[\w:.-]+)(?:\s*=\s*(?:"[^"]*"|''[^'']*''|[^\s>"'']+))?)*\s*/?>'
+  - id: web.mixed-content
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: Page loads a script, style, frame, image, or form over http://
+    fix: "Use `https://` (or a protocol-relative path to your own origin); browsers block or flag http resources on https pages, and anyone on the network can change them."
+    regex:
+      files: ["**/*.html"]
+      exclude: ["**/htmlcov/**", "**/_build/**", "**/_site/**", "**/site/**", "**/apidocs/**", "**/javadoc/**", "**/storybook-static/**", "**/playwright-report/**", "**/test-results/**"]
+      # A host name (not localhost or an IP) after http://.
+      pattern: '(?i)<(?:script|link|iframe|img|source|form)\b[^>]*\s(?:src|href|action)\s*=\s*["'']?http://(?:[a-km-z][\w-]*|l[a-np-z][\w-]*|lo[a-bd-z][\w-]*)(?:\.[\w-]+)+'
+  - id: web.inline-event-handler
+    category: security
+    severity: low
+    confidence: 0.7
+    title: Inline event handler attribute (onclick=...)
+    fix: "Attach handlers from a script (`addEventListener`); inline handlers need `unsafe-inline` in the Content Security Policy, which also lets injected scripts run."
+    regex:
+      files: ["**/*.html"]
+      exclude: ["**/htmlcov/**", "**/_build/**", "**/_site/**", "**/site/**", "**/apidocs/**", "**/javadoc/**", "**/storybook-static/**", "**/playwright-report/**", "**/test-results/**"]
+      pattern: '(?i)<[a-z][\w-]*\b[^>]*\son(?:click|dblclick|load|error|submit|change|input|focus|blur|key(?:down|up|press)|mouse(?:over|out|down|up|enter|leave))\s*=\s*["'']'
+  - id: web.img-no-alt
+    category: quality
+    severity: medium
+    confidence: 0.8
+    title: Image without alt text
+    fix: "Describe the image in `alt` (`alt=\"Sales by month, rising from 10 to 40\"`), or `alt=\"\"` for a purely decorative one; screen readers read the file name otherwise."
+    regex:
+      files: ["**/*.html"]
+      exclude: ["**/htmlcov/**", "**/_build/**", "**/_site/**", "**/site/**", "**/apidocs/**", "**/javadoc/**", "**/storybook-static/**", "**/playwright-report/**", "**/test-results/**"]
+      # Every attribute is a plain name other than alt, aria-label(ledby), or role; bound attributes ([alt], :alt) end the match.
+      pattern: '(?i)<img(?:\s+(?:a(?:|l(?:|t(?:[a-z0-9_:.\-][\w:.\-]*)|[a-su-z0-9_:.\-][\w:.\-]*)|r(?:|i(?:|a(?:|-(?:|l(?:|a(?:|b(?:|e(?:|l(?:l(?:|e(?:|d(?:|b(?:|y(?:[a-z0-9_:.\-][\w:.\-]*)|[a-xz0-9_:.\-][\w:.\-]*)|[ac-z0-9_:.\-][\w:.\-]*)|[a-ce-z0-9_:.\-][\w:.\-]*)|[a-df-z0-9_:.\-][\w:.\-]*)|[a-km-z0-9_:.\-][\w:.\-]*)|[a-km-z0-9_:.\-][\w:.\-]*)|[a-df-z0-9_:.\-][\w:.\-]*)|[ac-z0-9_:.\-][\w:.\-]*)|[b-z0-9_:.\-][\w:.\-]*)|[a-km-z0-9_:.\-][\w:.\-]*)|[a-z0-9_:.][\w:.\-]*)|[b-z0-9_:.\-][\w:.\-]*)|[a-hj-z0-9_:.\-][\w:.\-]*)|[a-km-qs-z0-9_:.\-][\w:.\-]*)|r(?:|o(?:|l(?:|e(?:[a-z0-9_:.\-][\w:.\-]*)|[a-df-z0-9_:.\-][\w:.\-]*)|[a-km-z0-9_:.\-][\w:.\-]*)|[a-np-z0-9_:.\-][\w:.\-]*)|[b-qs-z][\w:.\-]*)(?:\s*=\s*(?:"[^"]*"|''[^'']*''|[^\s>"'']+))?)*\s*/?>'
+  - id: web.html-no-lang
+    category: quality
+    severity: low
+    title: Page without a lang attribute
+    fix: "Set the page language (`<html lang=\"en\">`) so screen readers pronounce it correctly and browsers offer translation."
+    regex:
+      files: ["**/*.html"]
+      exclude: ["**/fragments/**", "**/partials/**", "**/includes/**", "**/_includes/**", "**/htmlcov/**", "**/_build/**", "**/_site/**", "**/site/**", "**/apidocs/**", "**/javadoc/**", "**/storybook-static/**", "**/playwright-report/**", "**/test-results/**"]
+      # No lang attribute; Thymeleaf pages that take their html element from a layout (th:replace, layout:decorate) are left out.
+      pattern: '(?i)<html(?:\s+(?:d(?:|a(?:|t(?:|a(?:|-(?:|l(?:|a(?:|y(?:|o(?:|u(?:|t(?:|-(?:|d(?:|e(?:|c(?:|o(?:|r(?:|a(?:|t(?:|e(?:[a-z0-9_:.\-][\w:.\-]*)|[a-df-z0-9_:.\-][\w:.\-]*)|[a-su-z0-9_:.\-][\w:.\-]*)|[b-z0-9_:.\-][\w:.\-]*)|[a-qs-z0-9_:.\-][\w:.\-]*)|[a-np-z0-9_:.\-][\w:.\-]*)|[a-bd-z0-9_:.\-][\w:.\-]*)|[a-df-z0-9_:.\-][\w:.\-]*)|[a-ce-z0-9_:.\-][\w:.\-]*)|[a-z0-9_:.][\w:.\-]*)|[a-su-z0-9_:.\-][\w:.\-]*)|[a-tv-z0-9_:.\-][\w:.\-]*)|[a-np-z0-9_:.\-][\w:.\-]*)|[a-xz0-9_:.\-][\w:.\-]*)|[b-z0-9_:.\-][\w:.\-]*)|[a-km-z0-9_:.\-][\w:.\-]*)|[a-z0-9_:.][\w:.\-]*)|[b-z0-9_:.\-][\w:.\-]*)|[a-su-z0-9_:.\-][\w:.\-]*)|[b-z0-9_:.\-][\w:.\-]*)|l(?:|a(?:|n(?:|g(?:[a-z0-9_:.\-][\w:.\-]*)|[a-fh-z0-9_:.\-][\w:.\-]*)|y(?:|o(?:|u(?:|t(?:|:(?:|d(?:|e(?:|c(?:|o(?:|r(?:|a(?:|t(?:|e(?:[a-z0-9_:.\-][\w:.\-]*)|[a-df-z0-9_:.\-][\w:.\-]*)|[a-su-z0-9_:.\-][\w:.\-]*)|[b-z0-9_:.\-][\w:.\-]*)|[a-qs-z0-9_:.\-][\w:.\-]*)|[a-np-z0-9_:.\-][\w:.\-]*)|[a-bd-z0-9_:.\-][\w:.\-]*)|[a-df-z0-9_:.\-][\w:.\-]*)|[a-ce-z0-9_:.\-][\w:.\-]*)|[a-z0-9_.\-][\w:.\-]*)|[a-su-z0-9_:.\-][\w:.\-]*)|[a-tv-z0-9_:.\-][\w:.\-]*)|[a-np-z0-9_:.\-][\w:.\-]*)|[a-mo-xz0-9_:.\-][\w:.\-]*)|[b-z0-9_:.\-][\w:.\-]*)|t(?:|h(?:|:(?:|f(?:|r(?:|a(?:|g(?:|m(?:|e(?:|n(?:|t(?:[a-z0-9_:.\-][\w:.\-]*)|[a-su-z0-9_:.\-][\w:.\-]*)|[a-mo-z0-9_:.\-][\w:.\-]*)|[a-df-z0-9_:.\-][\w:.\-]*)|[a-ln-z0-9_:.\-][\w:.\-]*)|[a-fh-z0-9_:.\-][\w:.\-]*)|[b-z0-9_:.\-][\w:.\-]*)|[a-qs-z0-9_:.\-][\w:.\-]*)|i(?:|n(?:|c(?:|l(?:|u(?:|d(?:|e(?:[a-z0-9_:.\-][\w:.\-]*)|[a-df-z0-9_:.\-][\w:.\-]*)|[a-ce-z0-9_:.\-][\w:.\-]*)|[a-tv-z0-9_:.\-][\w:.\-]*)|[a-km-z0-9_:.\-][\w:.\-]*)|s(?:|e(?:|r(?:|t(?:[a-z0-9_:.\-][\w:.\-]*)|[a-su-z0-9_:.\-][\w:.\-]*)|[a-qs-z0-9_:.\-][\w:.\-]*)|[a-df-z0-9_:.\-][\w:.\-]*)|[a-bd-rt-z0-9_:.\-][\w:.\-]*)|[a-mo-z0-9_:.\-][\w:.\-]*)|r(?:|e(?:|p(?:|l(?:|a(?:|c(?:|e(?:[a-z0-9_:.\-][\w:.\-]*)|[a-df-z0-9_:.\-][\w:.\-]*)|[a-bd-z0-9_:.\-][\w:.\-]*)|[b-z0-9_:.\-][\w:.\-]*)|[a-km-z0-9_:.\-][\w:.\-]*)|[a-oq-z0-9_:.\-][\w:.\-]*)|[a-df-z0-9_:.\-][\w:.\-]*)|[a-eg-hj-qs-z0-9_:.\-][\w:.\-]*)|[a-z0-9_.\-][\w:.\-]*)|[a-gi-z0-9_:.\-][\w:.\-]*)|[a-ce-km-su-z][\w:.\-]*)(?:\s*=\s*(?:"[^"]*"|''[^'']*''|[^\s>"'']+))?)*\s*/?>'
+  - id: web.zoom-disabled
+    category: quality
+    severity: medium
+    confidence: 0.9
+    title: Viewport stops users from zooming
+    fix: "Remove `user-scalable=no` and `maximum-scale` from the viewport meta tag (`<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">`); people with low vision need to zoom."
+    regex:
+      files: ["**/*.html"]
+      pattern: '(?i)<meta\b[^>]*name\s*=\s*["'']viewport["''][^>]*(?:user-scalable\s*=\s*(?:no|0)\b|maximum-scale\s*=\s*1(?:\.0)?\b)'
+  - id: web.positive-tabindex
+    category: quality
+    severity: low
+    confidence: 0.9
+    title: Positive tabindex changes the keyboard order
+    fix: "Use `tabindex=\"0\"` (focusable in document order) or `-1` (focusable from script), and order the markup the way it should be read."
+    regex:
+      files: ["**/*.html"]
+      exclude: ["**/htmlcov/**", "**/_build/**", "**/_site/**", "**/site/**", "**/apidocs/**", "**/javadoc/**", "**/storybook-static/**", "**/playwright-report/**", "**/test-results/**"]
+      pattern: '(?i)\stabindex\s*=\s*["'']?[1-9]'
+  - id: web.clickable-div
+    category: quality
+    severity: low
+    confidence: 0.7
+    title: div or span used as a button
+    fix: "Use `<button type=\"button\">` (or `<a href>` for navigation); a clickable div cannot be reached or pressed with the keyboard and is not announced as a button."
+    regex:
+      files: ["**/*.html"]
+      exclude: ["**/htmlcov/**", "**/_build/**", "**/_site/**", "**/site/**", "**/apidocs/**", "**/javadoc/**", "**/storybook-static/**", "**/playwright-report/**", "**/test-results/**"]
+      # Not when the element already carries a role and is focusable.
+      pattern: '(?i)<(?:div|span)\b(?:[^>r]|r[^>o]|ro[^>l]|rol[^>e])*\s(?:onclick|\(click\)|@click|v-on:click)\s*='
+  - id: web.outline-removed
+    category: quality
+    severity: low
+    confidence: 0.6
+    title: Focus outline removed without a replacement
+    fix: "Keep a visible focus style: style `:focus-visible` (`outline: 2px solid var(--focus)`) instead of removing the outline; keyboard users otherwise cannot see where they are."
+    regex:
+      files: ["**/*.css", "**/*.scss", "**/*.sass"]
+      exclude: ["**/vendor/**", "**/*.min.css", "**/htmlcov/**", "**/_build/**", "**/_site/**", "**/site/**", "**/apidocs/**", "**/javadoc/**", "**/storybook-static/**"]
+      # A :focus rule (not :focus-visible, and not [tabindex="-1"]:focus resets) that removes the outline.
+      pattern: '(?i)(?:^|[\s,{}]|[\w)\-]):focus[ \t]*\{[^}]*?(?P<at>\boutline\s*:\s*(?:none|0)\b)'
+      unless: '(?i):focus-visible|focus-ring'
+  - id: web.sass-import
+    category: quality
+    severity: low
+    confidence: 0.8
+    title: Sass @import (deprecated, removed in Dart Sass 3)
+    fix: "Load partials with `@use 'path' as *;` (or `@forward` from an index), which namespaces variables and loads each module once; run `npx sass-migrator module` to convert."
+    regex:
+      files: ["**/*.scss", "**/*.sass"]
+      exclude: ["**/node_modules/**", "**/vendor/**"]
+      # The first Sass import in a file (one finding per file); url(...) and plain .css imports stay CSS.
+      pattern: '\A(?s:.*?)(?P<at>(?m:^)[ \t]*@import\s+["''][^"'']*(?:[^"''s]|[^"''s]s|[^"''c]ss|[^"''.]css)["''])'
+rules:
+  - id: web.stack.site
+    section: stack
+    level: info
+    when: '!language'
+    text: "Static site: HTML{{if has \"styles\" \"scss\"}} and SCSS{{else if has \"styles\" \"sass\"}} and Sass{{else if facet \"styles\"}} and CSS{{end}}{{if has \"css_framework\" \"tailwind\"}} with Tailwind{{end}}."
+  - id: web.commands.lint
+    section: commands
+    level: info
+    when: 'lint in ["stylelint", "html-validate", "htmlhint"]'
+    text: "Lint{{if has \"lint\" \"stylelint\"}} styles: `npx stylelint \"**/*.{css,scss}\"`{{end}}{{if has \"lint\" \"html-validate\"}} pages: `npx html-validate \"**/*.html\"`{{else if has \"lint\" \"htmlhint\"}} pages: `npx htmlhint \"**/*.html\"`{{end}}."
+  - id: web.architecture.semantic
+    section: architecture
+    level: must
+    when: 'markup == "html" && language != "typescript"'
+    text: "Write semantic HTML: landmarks (`header`, `nav`, `main`, `footer`), one `h1` and ordered headings, `button` for actions and `a href` for navigation, `label` for every input, and `alt` on every image."
+  - id: web.architecture.css
+    section: architecture
+    level: should
+    when: 'css_framework != "tailwind"'
+    text: "Keep styles maintainable: design tokens as custom properties (`--color-primary`), `rem` for type and spacing, mobile-first media queries, low-specificity class selectors, and no `!important` outside utilities."
+  - id: web.architecture.tailwind
+    section: architecture
+    level: should
+    when: 'css_framework == "tailwind"'
+    text: "With Tailwind, style with utilities and theme tokens (no arbitrary values like `w-[37px]` when a scale step fits); extract repeated groups into components, not `@apply` everywhere."
+  - id: web.architecture.sass
+    section: architecture
+    level: must
+    when: 'styles in ["scss", "sass"]'
+    text: "Load Sass partials with `@use` and `@forward`, never `@import` (removed in Dart Sass 3); keep variables, mixins, and functions in modules and nest selectors at most three levels."
+  - id: web.security.thirdparty
+    section: security
+    level: never
+    when: 'markup == "html"'
+    text: "Never load scripts from a CDN without `integrity` and `crossorigin`, over `http://`, or with inline handlers (`onclick=`) and inline scripts that force `unsafe-inline` into the Content Security Policy."
+  - id: web.testing.a11y
+    section: testing
+    level: should
+    when: 'markup == "html" && language != "typescript"'
+    text: "Check changed pages with the keyboard alone (Tab, Enter, Escape, visible focus) and an automated scan (axe, Lighthouse); fix contrast below 4.5:1 and missing names before merging."

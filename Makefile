@@ -117,5 +117,5 @@ migrate: ## Apply migrations to $$DATABASE_URL (local Go toolchain)
 	cd backend && go run ./cmd/migrate up
 
 .PHONY: verify-mvp
-verify-mvp: build-cli ## Check the success criteria (SC1-SC8, SC11, SC14, SC15, SC17-SC29) against every fixture
+verify-mvp: build-cli ## Check the success criteria (SC1-SC8, SC11, SC14, SC15, SC17-SC30) against every fixture
 	cd cli && go run ./test/verifymvp -bin ../bin/seniorkit -fixtures ../testdata/fixtures -cli .

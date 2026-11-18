@@ -1,0 +1,15 @@
+:root {
+  --color-text: #1c1c1c;
+  --focus: #1a5fb4;
+}
+
+body {
+  margin: 0;
+  color: var(--color-text);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+.skip-link:focus-visible,
+.button:focus-visible {
+  outline: 2px solid var(--focus);
+}
