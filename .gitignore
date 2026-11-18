@@ -30,3 +30,8 @@ frontend/dist/
 !testdata/fixtures/*-vuln/.env
 frontend/test-results/
 frontend/playwright-report/
+
+# Build caches created when a fixture is opened or built locally.
+testdata/fixtures/**/.gradle/
+testdata/fixtures/**/.dart_tool/
+testdata/fixtures/**/.build/

@@ -54,6 +54,10 @@ func IsTestFile(p string) bool {
 			}
 		}
 	}
+	// Dart: foo_test.dart under test/ or integration_test/.
+	if strings.HasSuffix(base, "_test.dart") || strings.HasPrefix(p, "integration_test/") || strings.Contains(p, "/integration_test/") {
+		return true
+	}
 	// Kotlin: FooTest.kt; Android and Multiplatform test source sets.
 	if strings.HasSuffix(base, "Test.kt") || strings.HasSuffix(base, "Tests.kt") {
 		return true

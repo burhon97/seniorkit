@@ -1,0 +1,16 @@
+# Facets detection must produce (SC1) and every issue planted in this fixture (SC3).
+# The audit benchmark requires exactly these findings: check id, file, and line (0 = file-level).
+facets:
+  framework: [shelf]
+  language: [dart]
+findings:
+  - { check: ai.missing-agents-md, file: "", line: 0 }
+  - { check: ai.missing-claude-md, file: "", line: 0 }
+  - { check: ai.no-hooks, file: "", line: 0 }
+  - { check: dart.command-injection, file: "bin/server.dart", line: 12 }
+  - { check: dart.no-analysis-options, file: "", line: 0 }
+  - { check: dart.no-lockfile, file: "", line: 0 }
+  - { check: dart.server-cors-any, file: "bin/server.dart", line: 13 }
+  - { check: dart.server-path-traversal, file: "bin/server.dart", line: 9 }
+  - { check: quality.no-ci, file: "", line: 0 }
+  - { check: quality.no-tests, file: "", line: 0 }

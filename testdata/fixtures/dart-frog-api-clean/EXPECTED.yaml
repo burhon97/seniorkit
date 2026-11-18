@@ -1,0 +1,7 @@
+# Facets that detection must produce for this fixture (golden: SC1).
+facets:
+  framework: [dart_frog]
+  language: [dart]
+  lint: [analysis_options, very_good_analysis]
+  test: [mocktail, test]
+  tests: [root]

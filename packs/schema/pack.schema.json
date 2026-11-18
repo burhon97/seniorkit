@@ -21,6 +21,11 @@
           "minItems": 1,
           "items": { "$ref": "#/$defs/condition" }
         },
+        "unless": {
+          "description": "The pack does not apply when any condition matches, even if applies does.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/condition" }
+        },
         "facets": {
           "type": "array",
           "items": { "$ref": "#/$defs/facetRule" }

@@ -99,6 +99,11 @@ var catalog = []Tool{
 	{Name: "composer", Package: "Composer", Probe: []string{"--version"}, Needs: []string{"php"},
 		Methods: []Method{brew("composer")}, Manual: "https://getcomposer.org/download/"},
 
+	{Name: "flutter", Package: "Flutter", Probe: []string{"--version"},
+		Methods: []Method{brew("--cask", "flutter"), winget("Google.Flutter")}, Manual: "https://docs.flutter.dev/get-started/install"},
+	{Name: "dart", Package: "Dart SDK", Probe: []string{"--version"},
+		Methods: []Method{brew("dart-lang/dart/dart"), winget("Google.DartSDK")}, Manual: "https://dart.dev/get-dart"},
+
 	// swift and xcodebuild come with Xcode or the Command Line Tools (xcode-select --install).
 	{Name: "swiftlint", Package: "SwiftLint", Methods: []Method{brew("swiftlint")}, Manual: "https://github.com/realm/SwiftLint#installation"},
 	{Name: "swiftformat", Package: "SwiftFormat", Methods: []Method{brew("swiftformat")}, Manual: "https://github.com/nicklockwood/SwiftFormat#how-do-i-install-it"},

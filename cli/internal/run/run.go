@@ -1574,6 +1574,12 @@ func allowedTools(scopes []detect.Workspace) []string {
 				add("Bash(swiftformat:*)")
 			}
 		}
+		if f.Has("language", "dart") {
+			add("Bash(dart:*)")
+			if f.Has("framework", "flutter") {
+				add("Bash(flutter:*)")
+			}
+		}
 		// Laravel and Symfony apps ship a package.json for their assets, so PHP
 		// also adds its tools whatever the other languages are.
 		if f.Has("language", "php") {

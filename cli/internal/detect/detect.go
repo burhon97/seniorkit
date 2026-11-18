@@ -146,6 +146,18 @@ func detectOne(idx *scan.FileIndex, packs []*pack.Pack) (*Result, error) {
 				break
 			}
 		}
+		for _, c := range p.Detect.Unless {
+			if !applies {
+				break
+			}
+			m, err := e.eval(c)
+			if err != nil {
+				return nil, fmt.Errorf("pack %s: %w", p.ID, err)
+			}
+			if m.ok {
+				applies = false
+			}
+		}
 		if !applies {
 			continue
 		}

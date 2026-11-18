@@ -143,7 +143,11 @@ func (s Skill) AgentKinds() []string {
 // Detect holds the declarative detection rules.
 type Detect struct {
 	Applies []Condition `yaml:"applies"`
-	Facets  []FacetRule `yaml:"facets"`
+	// Unless keeps the pack off when any condition matches, even if Applies
+	// does: a Flutter app's android/ and ios/ folders are not Kotlin or Swift
+	// projects of their own.
+	Unless []Condition `yaml:"unless"`
+	Facets []FacetRule `yaml:"facets"`
 }
 
 // FacetRule sets Facet=Value when any condition matches. With an empty Value,
@@ -322,6 +326,11 @@ func (p *Pack) check() error {
 	for i := range p.Detect.Applies {
 		if err := compileCondition(&p.Detect.Applies[i]); err != nil {
 			errs = append(errs, fmt.Errorf("/detect/applies/%d: %w", i, err))
+		}
+	}
+	for i := range p.Detect.Unless {
+		if err := compileCondition(&p.Detect.Unless[i]); err != nil {
+			errs = append(errs, fmt.Errorf("/detect/unless/%d: %w", i, err))
 		}
 	}
 	for i := range p.Detect.Facets {
