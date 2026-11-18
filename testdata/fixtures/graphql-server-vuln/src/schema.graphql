@@ -1,0 +1,10 @@
+type User {
+  id: ID!
+  name: String!
+  login: String @deprecated
+}
+
+type Query {
+  user(id: ID!): User
+  users: [User!]!
+}

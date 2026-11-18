@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -394,7 +395,9 @@ func (p *Pack) check() error {
 		if !strings.HasPrefix(sk.ID, p.ID+"-") {
 			errs = append(errs, fmt.Errorf("/skills/%d/id: %q must start with %q", i, sk.ID, p.ID+"-"))
 		}
-		if _, ok := p.Roles[sk.Role]; sk.Role != "" && !ok {
+		// An add-on has no sides of its own; its skill may name any side to
+		// reach only that side's agents (GraphQL client skills: frontend).
+		if _, ok := p.Roles[sk.Role]; sk.Role != "" && !ok && (!p.Addon || !slices.Contains(Roles, sk.Role)) {
 			errs = append(errs, fmt.Errorf("/skills/%d/role: %q is not one of the pack's roles", i, sk.Role))
 		}
 	}
