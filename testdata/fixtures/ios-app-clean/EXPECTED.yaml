@@ -1,0 +1,11 @@
+# Facets that detection must produce for this fixture (golden: SC1).
+facets:
+  build: [xcode]
+  framework: [apple-app]
+  language: [swift]
+  lint: [swiftlint]
+  orm: [swiftdata]
+  platform: [ios]
+  swift_mode: [v6]
+  test: [swift-testing]
+  ui: [swiftui]

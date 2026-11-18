@@ -47,6 +47,7 @@ const (
 	minRustTypes    = 15              // SC22
 	minPhpTypes     = 15              // SC23
 	minKotlinTypes  = 15              // SC24
+	minSwiftTypes   = 15              // SC25
 	propertyTest    = "TestPropertyUserTextPreserved"
 )
 
@@ -129,6 +130,7 @@ func main() {
 		{"SC22", fmt.Sprintf("Rust fixtures meet SC1-SC4 and SC14 with >= %d Rust issue types", minRustTypes)},
 		{"SC23", fmt.Sprintf("PHP fixtures meet SC1-SC4 and SC14 with >= %d PHP issue types", minPhpTypes)},
 		{"SC24", fmt.Sprintf("Kotlin fixtures meet SC1-SC4 and SC14 with >= %d Kotlin issue types", minKotlinTypes)},
+		{"SC25", fmt.Sprintf("Swift fixtures meet SC1-SC4 and SC14 with >= %d Swift issue types", minSwiftTypes)},
 	} {
 		sc[c[0]] = &result{id: c[0], title: c[1]}
 	}
@@ -211,6 +213,7 @@ func main() {
 	checkStack(sc, sc["SC22"], "Rust", "rust", minRustTypes, names, issueTypes)
 	checkStack(sc, sc["SC23"], "PHP", "php", minPhpTypes, names, issueTypes)
 	checkStack(sc, sc["SC24"], "Kotlin", "kotlin", minKotlinTypes, names, issueTypes)
+	checkStack(sc, sc["SC25"], "Swift", "swift", minSwiftTypes, names, issueTypes)
 	if len(issueTypes) < minIssueTypes {
 		sc["SC3"].failf("vulnerable fixtures exercise %d issue types", len(issueTypes))
 	}
@@ -219,7 +222,7 @@ func main() {
 	checkBaseline(sc["SC15"], work)
 
 	failed := 0
-	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7", "SC8", "SC11", "SC14", "SC15", "SC17", "SC18", "SC19", "SC20", "SC21", "SC22", "SC23", "SC24"} {
+	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7", "SC8", "SC11", "SC14", "SC15", "SC17", "SC18", "SC19", "SC20", "SC21", "SC22", "SC23", "SC24", "SC25"} {
 		r := sc[id]
 		status := "PASS"
 		if len(r.fails) > 0 {
@@ -388,7 +391,7 @@ func checkSARIF(r *result, schema *jsonschema.Schema, name, dir string) {
 	}
 }
 
-// checkStack is SC17 (Python), SC18 (Java), SC19 (C), SC20 (C++), SC21 (C#), SC22 (Rust), SC23 (PHP), and SC24 (Kotlin): the stack's fixtures pass the
+// checkStack is SC17 (Python), SC18 (Java), SC19 (C), SC20 (C++), SC21 (C#), SC22 (Rust), SC23 (PHP), SC24 (Kotlin), and SC25 (Swift): the stack's fixtures pass the
 // per-fixture criteria (their failures carry the fixture name) and exercise
 // at least minTypes of the pack's checks. lang is the language facet value
 // and the pack id that prefixes its check ids.
