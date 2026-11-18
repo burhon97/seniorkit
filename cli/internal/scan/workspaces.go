@@ -154,3 +154,21 @@ func (x *FileIndex) Sub(dir string) (*FileIndex, error) {
 
 // Parent returns the repository index a Sub index came from, or nil.
 func (x *FileIndex) Parent() *FileIndex { return x.parent }
+
+// Outside returns an index of the repository's files that lie in no
+// workspace package: the root's own files in a monorepo.
+func (x *FileIndex) Outside() (*FileIndex, error) {
+	s := &FileIndex{root: x.root, fsys: x.fsys, byPath: map[string]int{}, parent: x}
+	for _, f := range x.files {
+		inside := slices.ContainsFunc(x.Workspaces, func(dir string) bool { return strings.HasPrefix(f.Path, dir+"/") })
+		if !inside {
+			s.byPath[f.Path] = len(s.files)
+			s.files = append(s.files, f)
+		}
+	}
+	var err error
+	if s.Manifests, err = parseManifests(s); err != nil {
+		return nil, err
+	}
+	return s, nil
+}

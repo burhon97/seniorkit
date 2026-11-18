@@ -1,0 +1,19 @@
+name: ci
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  sql:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
+        ports: ["5432:5432"]
+    steps:
+      - uses: actions/checkout@v5
+      - run: pipx install sqlfluff
+      - run: sqlfluff lint db test
+      - run: dbmate --wait up
+      - run: pg_prove test/*.sql

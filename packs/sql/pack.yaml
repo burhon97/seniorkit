@@ -1,0 +1,361 @@
+# SQL add-on pack: schema files, migrations, queries, and stored code (PL/pgSQL, T-SQL,
+# PL/SQL) inside any project, or a SQL / dbt repository on its own.
+schema: 1
+id: sql
+version: 0.1.0
+name: SQL (PostgreSQL, MySQL, SQL Server, Oracle, SQLite)
+addon: true
+detect:
+  # SQL files are read as text; no database is contacted.
+  applies:
+    - glob: "**/*.sql"
+    - glob: "**/*.pks"
+    - glob: "**/*.pkb"
+    - glob: "**/*.pls"
+    - glob: "**/*.plb"
+    - file_exists: dbt_project.yml
+  facets:
+    # Dialects share the database facet with the language packs (a Go service on pgx and
+    # its .sql migrations both say postgres). The project's sqlfluff dialect counts first.
+    - facet: database
+      value: postgres
+      any:
+        - content_regex: { files: ".sqlfluff", pattern: '(?m)^\s*dialect\s*=\s*postgres' }
+        - content_regex: { files: "**/*.sql", pattern: '(?i)LANGUAGE\s+plpgsql|\bBIGSERIAL\b|\bTIMESTAMPTZ\b|\bJSONB\b|CREATE\s+EXTENSION\b|\bSERIAL\s+PRIMARY\s+KEY|--\s*\+goose\b' }
+    - facet: database
+      value: mysql
+      any:
+        - content_regex: { files: ".sqlfluff", pattern: '(?m)^\s*dialect\s*=\s*(?:mysql|mariadb)' }
+        - content_regex: { files: "**/*.sql", pattern: '(?i)\bENGINE\s*=\s*(?:InnoDB|MyISAM)|\bAUTO_INCREMENT\b|(?m)^\s*DELIMITER\s' }
+    - facet: database
+      value: sqlserver
+      any:
+        - content_regex: { files: ".sqlfluff", pattern: '(?m)^\s*dialect\s*=\s*tsql' }
+        - glob: "**/*.sqlproj"
+        - content_regex: { files: "**/*.sql", pattern: '(?im)^\s*GO\s*$|\[dbo\]\.|\bNVARCHAR\s*\(\s*(?:MAX|\d)|\bIDENTITY\s*\(\s*1\s*,\s*1\s*\)|\bCREATE\s+OR\s+ALTER\s+PROC' }
+    - facet: database
+      value: oracle
+      any:
+        - content_regex: { files: ".sqlfluff", pattern: '(?m)^\s*dialect\s*=\s*oracle' }
+        - glob: "**/*.pks"
+        - glob: "**/*.pkb"
+        - content_regex: { files: "**/*.sql", pattern: '(?i)\bVARCHAR2\s*\(|\bEXECUTE\s+IMMEDIATE\b|CREATE\s+OR\s+REPLACE\s+PACKAGE\b|\bNUMBER\s*\(\s*\d+\s*(?:,\s*\d+\s*)?\)' }
+    - facet: database
+      value: sqlite
+      any:
+        - content_regex: { files: ".sqlfluff", pattern: '(?m)^\s*dialect\s*=\s*sqlite' }
+        - content_regex: { files: "**/*.sql", pattern: '\bAUTOINCREMENT\b|(?m)^\s*PRAGMA\s' }
+    - facet: database
+      value: snowflake
+      any:
+        - content_regex: { files: ".sqlfluff", pattern: '(?m)^\s*dialect\s*=\s*snowflake' }
+    - facet: database
+      value: bigquery
+      any:
+        - content_regex: { files: ".sqlfluff", pattern: '(?m)^\s*dialect\s*=\s*bigquery' }
+    - facet: database
+      value: redshift
+      any:
+        - content_regex: { files: ".sqlfluff", pattern: '(?m)^\s*dialect\s*=\s*redshift' }
+    - facet: database
+      value: duckdb
+      any:
+        - content_regex: { files: ".sqlfluff", pattern: '(?m)^\s*dialect\s*=\s*duckdb' }
+    # Functions, procedures, packages, and triggers: stored code with its own rules.
+    - facet: sql_code
+      value: routines
+      any:
+        - glob: "**/*.pks"
+        - glob: "**/*.pkb"
+        - content_regex: { files: "**/*.sql", pattern: '(?i)\bCREATE\s+(?:OR\s+(?:REPLACE|ALTER)\s+)?(?:DEFINER\s*=\s*\S+\s+)?(?:FUNCTION|PROCEDURE|PROC|PACKAGE|TRIGGER)\b' }
+    - facet: framework
+      value: dbt
+      any:
+        - file_exists: dbt_project.yml
+    - facet: migrations
+      value: flyway
+      any:
+        - file_exists: flyway.conf
+        - file_exists: flyway.toml
+        - glob: "**/db/migration/V*__*.sql"
+    - facet: migrations
+      value: liquibase
+      any:
+        - glob: "**/db.changelog*.xml"
+        - glob: "**/db.changelog*.yaml"
+        - glob: "**/db.changelog*.yml"
+    - facet: migrations
+      value: sqitch
+      any:
+        - file_exists: sqitch.plan
+    - facet: migrations
+      value: graphile-migrate
+      any:
+        - file_exists: .gmrc
+        - file_exists: .gmrc.js
+    - facet: migrations
+      value: supabase
+      any:
+        - file_exists: supabase/config.toml
+    - facet: migrations
+      value: dbmate
+      any:
+        - content_regex: { files: "**/*.sql", pattern: '(?m)^--\s*migrate:up\b' }
+    - facet: migrations
+      value: goose
+      any:
+        - content_regex: { files: "**/*.sql", pattern: '(?m)^--\s*\+goose\s+Up\b' }
+    - facet: lint
+      value: sqlfluff
+      any:
+        - file_exists: .sqlfluff
+        - content_regex: { files: "pyproject.toml", pattern: '(?m)^\[tool\.sqlfluff' }
+        - content_regex: { files: "setup.cfg", pattern: '(?m)^\[sqlfluff' }
+    - facet: lint
+      value: squawk
+      any:
+        - file_exists: .squawk.toml
+        - content_regex: { files: ".github/workflows/*.y*ml", pattern: '\bsquawk\b' }
+    - facet: test
+      value: pgtap
+      any:
+        - content_regex: { files: "**/*.sql", pattern: '(?i)CREATE\s+EXTENSION\s+(?:IF\s+NOT\s+EXISTS\s+)?pgtap|\bSELECT\s+plan\s*\(\s*\d|\bno_plan\s*\(\s*\)' }
+    - facet: test
+      value: tsqlt
+      any:
+        - content_regex: { files: "**/*.sql", pattern: '\btSQLt\.(?:NewTestClass|Run|AssertEquals)' }
+    - facet: test
+      value: utplsql
+      any:
+        - content_regex: { files: "**/*.pks", pattern: '--\s*%suite' }
+        - content_regex: { files: "**/*.sql", pattern: '--\s*%suite' }
+# Commands the pre-commit hook runs before Claude commits (see verify in the schema).
+# sqlfluff runs only with the project's own config, which names the dialect. dbt projects
+# lint through the dbt templater, which needs a warehouse connection, so CI runs it there.
+verify:
+  - name: sqlfluff
+    run: "sqlfluff lint --disable-progress-bar"
+    args: ["**/*.sql"]
+    when: 'lint == "sqlfluff" && framework != "dbt"'
+skills:
+  - id: sql-database
+    template: templates/skills/sql-database.md
+    agents: [dev, reviewer, security]
+  - id: sql-routines
+    template: templates/skills/sql-routines.md
+    when: 'sql_code == "routines"'
+    agents: [dev, reviewer, security]
+# Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
+checks:
+  - id: sql.dynamic-sql-concat
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: Dynamic SQL built by concatenating a variable (SQL injection)
+    fix: "If the variable can come from a caller, this is SQL injection. Pass values as bind parameters (`EXECUTE ... USING` in PL/pgSQL and PL/SQL) and quote identifiers with `format('%I', ...)`/`quote_ident` or `DBMS_ASSERT`; never paste a variable into the statement text."
+    regex:
+      files: ["**/*.sql", "**/*.pks", "**/*.pkb", "**/*.pls", "**/*.plb"]
+      # EXECUTE 'text' || v, or v_sql := 'SELECT ... ' || v; a function call such as quote_literal(v) is fine.
+      pattern: '(?im)\bEXECUTE\s+(?:IMMEDIATE\s+)?''(?:[^'';\n]|'''')*''\s*\|\|\s*[A-Za-z_][\w.]*\s*(?:\|\||;|USING\b|INTO\b|$)|:=\s*''(?:[^''\n]|'''')*?\b(?:SELECT|INSERT\s+INTO|UPDATE\s+[\w.\[\]"]+\s+SET|DELETE\s+FROM|FROM|WHERE|JOIN|EXEC|DROP|ALTER|CREATE|TRUNCATE)\b(?:[^''\n]|'''')*''\s*\|\|\s*[A-Za-z_][\w.]*\s*(?:\|\||;|$)'
+  - id: sql.tsql-exec-concat
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: T-SQL statement built by concatenating a variable (SQL injection)
+    fix: "If the variable can come from a caller, this is SQL injection. Run dynamic SQL with `sp_executesql` and parameters (`@p = @value`), and wrap identifiers in `QUOTENAME()`; never `+ @variable` into the statement text."
+    regex:
+      files: ["**/*.sql"]
+      pattern: '(?i)\bEXEC(?:UTE)?\s*\(\s*N?''(?:[^''\n]|'''')*''\s*\+\s*@\w+|\b(?:SET|SELECT)\s+@\w+\s*\+?=\s*N?''(?:[^''\n]|'''')*?\b(?:SELECT|INSERT\s+INTO|UPDATE\s+[\w.\[\]"]+\s+SET|DELETE\s+FROM|FROM|WHERE|JOIN|EXEC|DROP|ALTER|CREATE|TRUNCATE)\b(?:[^''\n]|'''')*''\s*\+\s*@\w+'
+  - id: sql.format-unsafe-placeholder
+    category: security
+    severity: low
+    confidence: 0.6
+    title: EXECUTE format() with %s (value pasted unquoted)
+    fix: "Use `%I` for identifiers and `%L` for literals in `format()` (`%s` is fine only for regclass/regprocedure values), or better, `EXECUTE format('... $1') USING value`."
+    regex:
+      files: ["**/*.sql"]
+      pattern: '(?i)\bEXECUTE\s+format\s*\(\s*''[^'']*%s'
+  - id: sql.security-definer-search-path
+    category: security
+    severity: high
+    confidence: 0.7
+    title: SECURITY DEFINER function without a fixed search_path
+    fix: "Add `SET search_path = pg_catalog, pg_temp` (plus the schemas it needs) to every SECURITY DEFINER function, and schema-qualify the objects it uses; otherwise a caller can run their own objects with the owner's rights."
+    when: 'database == "postgres"'
+    regex:
+      files: ["**/*.sql"]
+      # Not MySQL's `SQL SECURITY DEFINER` on views and procedures.
+      pattern: '(?im)(?:^[ \t]*|\)[ \t]*|\bLANGUAGE\s+''?\w+''?\s+|\b(?:IMMUTABLE|STABLE|VOLATILE|STRICT|LEAKPROOF|EXTERNAL)\s+)SECURITY\s+DEFINER\b'
+      unless: '(?i)\bSET\s+search_path\b'
+  - id: sql.hardcoded-password
+    category: security
+    severity: high
+    confidence: 0.7
+    title: Database user created with a password written in the script
+    fix: "Create users with a password from a variable the deploy tool fills in (`PASSWORD :'app_password'` in psql, a secret in the migration runner), or use IAM / integrated authentication; rotate the committed one."
+    regex:
+      files: ["**/*.sql"]
+      # Local and sample setups (dev containers, docker init scripts, samples) use throwaway passwords.
+      exclude: ["**/hack/**", "**/dev/**", "**/local/**", "**/docker-entrypoint-initdb.d/**", "**/samples/**", "**/examples/**"]
+      pattern: '(?i)\b(?:CREATE|ALTER)\s+(?:USER|ROLE|LOGIN)\b[^;]*?\b(?:PASSWORD\s*=?\s*N?''[^''$:{%<&][^'']*''|IDENTIFIED\s+BY\s+(?:"[^"&:$]+"|''[^''&:$]+''))'
+  - id: sql.grant-too-broad
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Write access granted to everyone or on every database
+    fix: "Grant only the privileges a role needs on the objects it uses (`GRANT SELECT, INSERT ON orders TO app`); never write access `TO PUBLIC` or `ALL PRIVILEGES ON *.*`."
+    regex:
+      files: ["**/*.sql"]
+      pattern: '(?i)\bGRANT\s+ALL(?:\s+PRIVILEGES)?\s+ON\s+\*\.\*|\bGRANT\s+(?:ALL|INSERT|UPDATE|DELETE|TRUNCATE)\b[^;]*?\bON\s+(?:TABLE\s+[\w."]+|ALL\s+TABLES\b[^;]*?|[\w"]+\.[\w"]+|[\w"]+)\s*(?:,[^;]*?)?\bTO\s+PUBLIC\b'
+  - id: sql.superuser-role
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Role given superuser or DBA rights
+    fix: "Run the application as a role that owns only its schema; keep superuser, DBA, and sysadmin for administrators."
+    regex:
+      files: ["**/*.sql"]
+      pattern: '(?i)\b(?:CREATE|ALTER)\s+(?:USER|ROLE)\b[^;]*?\bSUPERUSER\b|\bGRANT\s+(?:DBA|SYSDBA)\s+TO\b|\bsp_addsrvrolemember\b[^;]*sysadmin|\bALTER\s+SERVER\s+ROLE\s+\[?sysadmin\]?\s+ADD\s+MEMBER\b'
+  - id: sql.xp-cmdshell
+    category: security
+    severity: high
+    confidence: 0.9
+    title: xp_cmdshell enabled or called (operating-system commands from SQL)
+    fix: "Keep xp_cmdshell disabled; run operating-system work from an application or agent job with its own limited account."
+    regex:
+      files: ["**/*.sql"]
+      pattern: '(?i)sp_configure\s+N?''xp_cmdshell''\s*,\s*1|\bEXEC(?:UTE)?\s+(?:master\.(?:dbo)?\.)?xp_cmdshell\b'
+  - id: sql.trustworthy-on
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: Database set TRUSTWORTHY ON
+    fix: "Leave TRUSTWORTHY OFF and sign modules with a certificate when they need rights outside the database."
+    regex:
+      files: ["**/*.sql"]
+      # Not inside a string (dynamic SQL or a PRINT message) or a comment.
+      pattern: '(?im)^(?:[^''\n-]|-[^-''\n])*\bSET\s+TRUSTWORTHY\s+ON\b'
+  - id: sql.swallowed-exception
+    category: quality
+    severity: medium
+    confidence: 0.7
+    title: Error caught and ignored in stored code
+    fix: "Handle the specific error you expect, log it, or re-raise (`RAISE;`, `THROW;`); `WHEN OTHERS THEN NULL` and an empty CATCH hide failures and leave data half-written."
+    regex:
+      files: ["**/*.sql", "**/*.pks", "**/*.pkb", "**/*.pls", "**/*.plb"]
+      pattern: '(?i)\bWHEN\s+OTHERS\s+THEN\s+NULL\s*;|\bBEGIN\s+CATCH\s*;?\s*END\s+CATCH\b'
+  - id: sql.index-locks-table
+    category: quality
+    severity: low
+    confidence: 0.6
+    title: Index created without CONCURRENTLY on an existing table (blocks writes)
+    fix: "On a table that already has data, use `CREATE INDEX CONCURRENTLY` in its own migration (outside a transaction); a plain CREATE INDEX blocks every write until it finishes."
+    when: 'database == "postgres"'
+    regex:
+      files: ["**/migrations/**/*.sql", "**/migration/**/*.sql", "**/migrate/**/*.sql", "**/db/**/*.sql", "**/deploy/**/*.sql"]
+      # Tables created in the same migration are empty, so their indexes are fine.
+      pattern: '(?im)^[ \t]*CREATE\s+(?:UNIQUE\s+)?INDEX\b'
+      unless: '(?i)\bCONCURRENTLY\b|\bCREATE\s+(?:UNLOGGED\s+)?TABLE\b'
+  - id: sql.delete-all-rows
+    category: quality
+    severity: medium
+    confidence: 0.6
+    title: DELETE without WHERE in a migration
+    fix: "Add the WHERE clause the migration means, or `TRUNCATE` deliberately with a comment; a migration that empties a table runs on production data too."
+    regex:
+      files: ["**/migrations/**/*.sql", "**/migration/**/*.sql", "**/migrate/**/*.sql", "**/deploy/**/*.sql"]
+      pattern: '(?im)^[ \t]*DELETE\s+FROM\s+[\w."`\[\]]+\s*;'
+  - id: sql.float-money
+    category: quality
+    severity: medium
+    confidence: 0.7
+    title: Money stored in a floating-point column
+    fix: "Store money as `NUMERIC(19,4)`/`DECIMAL` (or integer minor units such as cents); FLOAT and REAL round 0.1 + 0.2."
+    regex:
+      files: ["**/*.sql"]
+      pattern: '(?im)(?:^[ \t]*|\bADD\s+(?:COLUMN\s+)?)[`"\[]?\w*(?:price|amount|balance|salary|fee)\w*[`"\]]?\s+(?:FLOAT|REAL|DOUBLE(?:\s+PRECISION)?|FLOAT[48])\b'
+  - id: sql.view-select-star
+    category: quality
+    severity: low
+    title: View defined with SELECT *
+    fix: "List the columns a view returns; `SELECT *` is expanded once at creation, so later column changes break or silently skip the view."
+    regex:
+      files: ["**/*.sql"]
+      pattern: '(?i)\bCREATE\s+(?:OR\s+(?:REPLACE|ALTER)\s+)?(?:MATERIALIZED\s+)?VIEW\b[^;]*?\bAS\s+SELECT\s+\*\s+FROM\b'
+rules:
+  - id: sql.stack.sql
+    section: stack
+    level: info
+    # Language packs already name their database and migration tool.
+    when: '!language || sql_code == "routines" || framework == "dbt"'
+    text: "SQL{{if facet \"database\"}} ({{facet \"database\"}}){{end}}{{if has \"framework\" \"dbt\"}}, modeled with dbt{{end}}{{if facet \"migrations\"}}; migrations with {{facet \"migrations\"}}{{end}}."
+  - id: sql.stack.tests
+    section: stack
+    level: info
+    when: 'test in ["pgtap", "tsqlt", "utplsql"]'
+    text: "Database tests: {{if has \"test\" \"pgtap\"}}pgTAP (`pg_prove`){{else if has \"test\" \"tsqlt\"}}tSQLt (`EXEC tSQLt.RunAll`){{else}}utPLSQL (`ut.run()`){{end}}."
+  - id: sql.commands.lint
+    section: commands
+    level: info
+    when: 'lint == "sqlfluff"'
+    text: "Lint SQL: `sqlfluff lint path/to/file.sql` (fix layout with `sqlfluff fix`){{if has \"lint\" \"squawk\"}}; check migrations with `squawk path/to/migration.sql`{{end}}."
+  - id: sql.commands.dbt
+    section: commands
+    level: info
+    when: 'framework == "dbt"'
+    text: "Build and test changed dbt models: `dbt build --select state:modified+` (or `dbt build --select model_name+`); `dbt compile` shows the SQL that runs."
+  - id: sql.architecture.migrations
+    section: architecture
+    level: must
+    when: 'migrations || database'
+    text: "Change the schema only with a new migration; never edit one that has run. Keep each migration safe on a live database: add columns nullable or with a default, backfill in batches, and split renames and drops into expand-then-contract steps."
+  - id: sql.architecture.postgres-locks
+    section: architecture
+    level: should
+    when: 'database == "postgres"'
+    text: "On tables with data, create indexes `CONCURRENTLY`, add foreign keys and checks `NOT VALID` then `VALIDATE`, and set `lock_timeout` in migrations so a blocked DDL fails fast instead of queueing every query."
+  - id: sql.architecture.constraints
+    section: architecture
+    level: should
+    text: "Let the database enforce the data: primary keys, `NOT NULL`, foreign keys (with an index on the referencing column), `UNIQUE`, and `CHECK`; use `NUMERIC` for money and time-zone-aware timestamps."
+  - id: sql.architecture.queries
+    section: architecture
+    level: should
+    text: "Name the columns you read and write (no `SELECT *` in views, procedures, or app queries), and check new queries on large tables with `EXPLAIN` before they ship."
+  - id: sql.architecture.dbt
+    section: architecture
+    level: must
+    when: 'framework == "dbt"'
+    text: "In dbt, reference models with `{{\"{{\"}} ref() {{\"}}\"}}` and raw tables with `{{\"{{\"}} source() {{\"}}\"}}`, never hardcoded schema names; give every model a description and `unique`/`not_null` tests on its key in its YAML."
+  - id: sql.security.dynamic
+    section: security
+    level: never
+    when: 'sql_code == "routines"'
+    text: "Never build SQL by concatenating input: bind values (`USING`, `sp_executesql` parameters, bind variables) and quote identifiers with `format('%I')`, `QUOTENAME()`, or `DBMS_ASSERT`."
+  - id: sql.security.privileges
+    section: security
+    level: never
+    text: "Never give the application role superuser/DBA rights, write access `TO PUBLIC`, or `GRANT ALL`; grant each role only what it uses{{if has \"database\" \"postgres\"}}, and give every `SECURITY DEFINER` function `SET search_path`{{end}}."
+  - id: sql.security.secrets
+    section: security
+    level: never
+    text: "Never write passwords or keys in SQL scripts, seeds, or migrations; take them from the migration tool's variables or a secret manager."
+  - id: sql.quality.routines
+    section: architecture
+    level: must
+    when: 'sql_code == "routines"'
+    text: "In functions and procedures, handle only the errors you expect and re-raise the rest (no `WHEN OTHERS THEN NULL` or empty CATCH), keep transactions with the caller, and keep business logic out of triggers."
+  - id: sql.testing.routines
+    section: testing
+    level: must
+    when: 'test in ["pgtap", "tsqlt", "utplsql"]'
+    text: "Add or update {{if has \"test\" \"pgtap\"}}pgTAP{{else if has \"test\" \"tsqlt\"}}tSQLt{{else}}utPLSQL{{end}} tests for every changed function, procedure, view, or constraint, including the error paths."
+  - id: sql.testing.dbt
+    section: testing
+    level: must
+    when: 'framework == "dbt"'
+    text: "Add dbt data tests (`unique`, `not_null`, `relationships`) for every new or changed model, and run `dbt build` on the changed models before committing."
+  - id: sql.testing.migrations
+    section: testing
+    level: should
+    text: "Run every new migration up (and down, if it has one) on a copy of the database with realistic data, and check new queries against real data volumes."

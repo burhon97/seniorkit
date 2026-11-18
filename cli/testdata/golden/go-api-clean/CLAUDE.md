@@ -30,7 +30,7 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Before calling a task done, run the test, vet, and lint commands above and fix every failure.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=585acd6e52de -->
+<!-- seniorkit:begin id=architecture hash=36b02ddd6185 -->
 ## Architecture
 
 - Keep handlers thin: decode and validate in the handler, business logic in a service, SQL in a repository or store package.
@@ -40,9 +40,13 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Define interfaces where they are consumed, keep them small, and return concrete types.
 - Log with `log/slog` structured fields; never log secrets, tokens, or full request bodies.
 - Prefer the standard library; ask before adding a dependency.
+- Change the schema only with a new migration; never edit one that has run. Keep each migration safe on a live database: add columns nullable or with a default, backfill in batches, and split renames and drops into expand-then-contract steps.
+- On tables with data, create indexes `CONCURRENTLY`, add foreign keys and checks `NOT VALID` then `VALIDATE`, and set `lock_timeout` in migrations so a blocked DDL fails fast instead of queueing every query.
+- Let the database enforce the data: primary keys, `NOT NULL`, foreign keys (with an index on the referencing column), `UNIQUE`, and `CHECK`; use `NUMERIC` for money and time-zone-aware timestamps.
+- Name the columns you read and write (no `SELECT *` in views, procedures, or app queries), and check new queries on large tables with `EXPLAIN` before they ship.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=45593c8be8b4 -->
+<!-- seniorkit:begin id=security hash=a734238467f8 -->
 ## Security
 
 - Never build SQL with `fmt.Sprintf` or string concatenation; pass values as query parameters (`$1`, `$2`).
@@ -53,13 +57,16 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Never use `math/rand` for tokens or keys (use `crypto/rand`), and never set `InsecureSkipVerify: true`.
 - Never pass user input to a shell (`sh -c`); call `exec.Command` with an explicit argument list.
 - Confine user-supplied file paths to a base directory with `os.Root`; never join raw input into a path.
+- Never give the application role superuser/DBA rights, write access `TO PUBLIC`, or `GRANT ALL`; grant each role only what it uses, and give every `SECURITY DEFINER` function `SET search_path`.
+- Never write passwords or keys in SQL scripts, seeds, or migrations; take them from the migration tool's variables or a secret manager.
 <!-- seniorkit:end id=security -->
 
-<!-- seniorkit:begin id=testing hash=04c00479c6b1 -->
+<!-- seniorkit:begin id=testing hash=64c4219a958b -->
 ## Testing
 
 - Write table-driven tests for every behavior change and keep them passing under `-race`.
 - Use `testify/require` for assertions that must stop the test and `assert` for the rest.
 - Test handlers with `httptest`, including invalid-input and unauthorized cases.
 - Test repository code against a real database (testcontainers), not mocks.
+- Run every new migration up (and down, if it has one) on a copy of the database with realistic data, and check new queries against real data volumes.
 <!-- seniorkit:end id=testing -->

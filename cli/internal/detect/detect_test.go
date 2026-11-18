@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/burhon97/senior-kit/cli/internal/pack"
@@ -174,6 +175,39 @@ func TestDetectMonorepo(t *testing.T) {
 		if !reflect.DeepEqual(res.Evidence[k], v) {
 			t.Errorf("evidence %s = %q, want %q", k, res.Evidence[k], v)
 		}
+	}
+}
+
+// An add-on pack that only sees files inside the packages (api/migrations/*.sql)
+// does not make the root a workspace; root-level files of its own (scripts/) do.
+func TestAddonAloneDoesNotMakeRootAWorkspace(t *testing.T) {
+	goPack := &pack.Pack{ID: "go", Version: "1.0.0", Detect: pack.Detect{Applies: []pack.Condition{{FileExists: "go.mod"}}}}
+	tsPack := &pack.Pack{ID: "typescript", Version: "1.0.0", Detect: pack.Detect{Applies: []pack.Condition{{FileExists: "package.json"}}}}
+	sqlPack := &pack.Pack{ID: "sql", Version: "1.0.0", Addon: true, Detect: pack.Detect{Applies: []pack.Condition{{Glob: "**/*.sql"}, {Glob: "**/*.sh"}}}}
+	files := map[string]string{
+		"go.work":                     "go 1.27\n\nuse ./api\n",
+		"api/go.mod":                  "module api\n\ngo 1.27\n",
+		"api/migrations/001_init.sql": "CREATE TABLE t (id int);\n",
+		"web/package.json":            `{}`,
+	}
+	dirs := func() []string {
+		t.Helper()
+		res, err := Detect(project(t, files), []*pack.Pack{goPack, tsPack, sqlPack})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, w := range res.Workspaces {
+			got = append(got, w.Dir+":"+strings.Join(w.Packs, ","))
+		}
+		return got
+	}
+	if got, want := dirs(), []string{"api:go,sql", "web:typescript"}; !slices.Equal(got, want) {
+		t.Errorf("workspaces = %v, want %v", got, want)
+	}
+	files["scripts/deploy.sh"] = "#!/usr/bin/env bash\n"
+	if got, want := dirs(), []string{":sql", "api:go,sql", "web:typescript"}; !slices.Equal(got, want) {
+		t.Errorf("with root scripts: workspaces = %v, want %v", got, want)
 	}
 }
 
