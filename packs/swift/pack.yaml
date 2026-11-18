@@ -1,0 +1,628 @@
+# Swift pack: Swift packages and Vapor or Hummingbird servers (SwiftPM), and iOS, macOS,
+# watchOS, tvOS, and visionOS apps in Swift or Objective-C (Xcode, XcodeGen, Tuist, CocoaPods).
+schema: 1
+id: swift
+version: 0.1.0
+name: Swift (SwiftPM, Vapor, iOS and macOS apps)
+detect:
+  # A SwiftPM manifest, an Xcode project, or a generator manifest. Projects are read as text
+  # (Package.swift, project.pbxproj, project.yml, Podfile); nothing is built or resolved.
+  applies:
+    - file_exists: Package.swift
+    - glob: "*.xcodeproj/project.pbxproj"
+    - glob: "*/*.xcodeproj/project.pbxproj"
+    - file_exists: project.yml
+    - file_exists: Project.swift
+    - file_exists: Podfile
+  facets:
+    - facet: language
+      value: swift
+      any:
+        - glob: "**/*.swift"
+    - facet: language
+      value: objc
+      any:
+        - glob: "**/*.m"
+        - glob: "**/*.mm"
+    - facet: build
+      value: spm
+      any:
+        - file_exists: Package.swift
+    - facet: build
+      value: xcode
+      any:
+        - glob: "*.xcodeproj/project.pbxproj"
+        - glob: "*/*.xcodeproj/project.pbxproj"
+        - file_exists: project.yml
+        - file_exists: Project.swift
+    - facet: build
+      value: cocoapods
+      any:
+        - file_exists: Podfile
+    # Swift 6 language mode turns data-race checks into errors.
+    - facet: swift_mode
+      value: v6
+      any:
+        - content_regex: { files: "Package.swift", pattern: '(?m)^//\s*swift-tools-version:\s*6|swiftLanguageModes?:\s*\[\s*\.v6' }
+        - content_regex: { files: "*.xcodeproj/project.pbxproj", pattern: 'SWIFT_VERSION = 6' }
+    - facet: platform
+      value: ios
+      any:
+        - content_regex: { files: "**/Package.swift", pattern: '\.iOS\(' }
+        - content_regex: { files: "*.xcodeproj/project.pbxproj", pattern: 'SDKROOT = iphoneos|IPHONEOS_DEPLOYMENT_TARGET' }
+        - content_regex: { files: "*/*.xcodeproj/project.pbxproj", pattern: 'SDKROOT = iphoneos|IPHONEOS_DEPLOYMENT_TARGET' }
+        - content_regex: { files: "project.yml", pattern: 'platform:\s*iOS|iOS:' }
+        - content_regex: { files: "Podfile", pattern: "platform\\s*:ios" }
+    - facet: platform
+      value: macos
+      any:
+        - content_regex: { files: "*.xcodeproj/project.pbxproj", pattern: 'SDKROOT = macosx|MACOSX_DEPLOYMENT_TARGET' }
+        - content_regex: { files: "*/*.xcodeproj/project.pbxproj", pattern: 'SDKROOT = macosx|MACOSX_DEPLOYMENT_TARGET' }
+        - content_regex: { files: "project.yml", pattern: 'platform:\s*macOS' }
+    - facet: platform
+      value: watchos
+      any:
+        - content_regex: { files: "*.xcodeproj/project.pbxproj", pattern: 'SDKROOT = watchos' }
+    - facet: platform
+      value: visionos
+      any:
+        - content_regex: { files: "*.xcodeproj/project.pbxproj", pattern: 'SDKROOT = xros' }
+    - facet: framework
+      value: vapor
+      any:
+        - content_regex: { files: "Package.swift", pattern: 'github\.com/vapor/vapor' }
+    - facet: framework
+      value: hummingbird
+      any:
+        - content_regex: { files: "Package.swift", pattern: 'hummingbird-project/hummingbird' }
+    # An app target: an Xcode project or generator manifest building for an Apple platform.
+    - facet: framework
+      value: apple-app
+      any:
+        - content_regex: { files: "*.xcodeproj/project.pbxproj", pattern: 'com\.apple\.product-type\.application' }
+        - content_regex: { files: "*/*.xcodeproj/project.pbxproj", pattern: 'com\.apple\.product-type\.application' }
+        - content_regex: { files: "project.yml", pattern: 'type:\s*application' }
+        - content_regex: { files: "Project.swift", pattern: '\.app\b' }
+        # Large project.pbxproj files exceed the read limit before their product types, so app
+        # markers count too: an app icon set, or an app entry point.
+        - glob: "**/AppIcon.appiconset/Contents.json"
+        - glob: "**/AppIcon.icon/icon.json"
+        # Content searches read at most 500 files, so entry points are found by their file names.
+        - glob: "**/AppDelegate.swift"
+        - glob: "**/SceneDelegate.swift"
+        - glob: "**/*AppDelegate.m"
+        - content_regex: { files: "**/*App.swift", pattern: '@main\s+struct\s+\w+\s*:\s*(?:SwiftUI\.)?App\b' }
+        - content_regex: { files: "**/main.m", pattern: 'UIApplicationMain\s*\(|NSApplicationMain\s*\(' }
+        - content_regex: { files: "**/Info.plist", pattern: 'UIApplicationSceneManifest|UILaunchStoryboardName|UILaunchScreen|NSPrincipalClass</key>\s*<string>NSApplication' }
+    - facet: ui
+      value: swiftui
+      any:
+        - content_regex: { files: "**/*.swift", pattern: '(?m)^\s*(?:@preconcurrency\s+)?import\s+SwiftUI\b' }
+    - facet: ui
+      value: uikit
+      any:
+        - content_regex: { files: "**/*.swift", pattern: '(?m)^\s*(?:@preconcurrency\s+)?import\s+UIKit\b' }
+        - content_regex: { files: "**/*.m", pattern: '#import\s+<UIKit/' }
+    - facet: ui
+      value: appkit
+      any:
+        - content_regex: { files: "**/*.swift", pattern: '(?m)^\s*import\s+AppKit\b' }
+    - facet: orm
+      value: fluent
+      any:
+        - content_regex: { files: "Package.swift", pattern: 'github\.com/vapor/fluent' }
+    - facet: orm
+      value: swiftdata
+      any:
+        - content_regex: { files: "**/*.swift", pattern: '(?m)^\s*import\s+SwiftData\b' }
+    - facet: orm
+      value: coredata
+      any:
+        - glob: "**/*.xcdatamodeld/**"
+    - facet: orm
+      value: grdb
+      any:
+        - content_regex: { files: "**/Package.swift", pattern: 'groue/GRDB' }
+        - content_regex: { files: "Podfile", pattern: "pod\\s+'GRDB" }
+    - facet: database
+      value: postgres
+      any:
+        - content_regex: { files: "Package.swift", pattern: 'fluent-postgres-driver|postgres-nio|postgres-kit' }
+    - facet: database
+      value: sqlite
+      any:
+        - content_regex: { files: "Package.swift", pattern: 'fluent-sqlite-driver|sqlite-nio' }
+    - facet: database
+      value: mysql
+      any:
+        - content_regex: { files: "Package.swift", pattern: 'fluent-mysql-driver|mysql-nio' }
+    - facet: auth
+      value: jwt
+      any:
+        - content_regex: { files: "Package.swift", pattern: 'vapor/jwt|jwt-kit' }
+    - facet: test
+      value: swift-testing
+      any:
+        - content_regex: { files: "**/*.swift", pattern: '(?m)^\s*import\s+Testing\b' }
+    - facet: test
+      value: xctest
+      any:
+        - content_regex: { files: "**/*.swift", pattern: '(?m)^\s*import\s+XCTest\b' }
+        - content_regex: { files: "**/*.m", pattern: '#import\s+<XCTest/' }
+    - facet: test
+      value: xcuitest
+      any:
+        - content_regex: { files: "**/*.swift", pattern: 'XCUIApplication\(' }
+    - facet: lint
+      value: swiftlint
+      any:
+        - file_exists: .swiftlint.yml
+        - file_exists: .swiftlint.yaml
+    - facet: format
+      value: swiftformat
+      any:
+        - file_exists: .swiftformat
+    - facet: format
+      value: swift-format
+      any:
+        - file_exists: .swift-format
+# Commands the pre-commit hook runs before Claude commits (see verify in the schema).
+# swift test builds a package and runs its tests. App targets need xcodebuild with a scheme and
+# a simulator, which the hook cannot pick; the commands rule names them instead.
+verify:
+  - name: lint
+    run: "swiftlint lint --strict --quiet"
+    when: 'lint == "swiftlint"'
+  - name: format
+    run: "swiftformat --lint ."
+    when: 'format == "swiftformat"'
+  - name: format
+    run: "swift format lint --recursive --strict ."
+    when: 'format == "swift-format" && format != "swiftformat"'
+  - name: test
+    run: "swift test"
+    when: 'build == "spm" && build != "xcode" && test in ["swift-testing", "xctest"]'
+  - name: build
+    run: "swift build"
+    when: 'build == "spm" && build != "xcode" && !(test in ["swift-testing", "xctest"])'
+roles:
+  backend: 'framework in ["vapor", "hummingbird"]'
+  mobile: 'framework == "apple-app"'
+skills:
+  - id: swift-api-endpoint
+    template: templates/skills/swift-api-endpoint.md
+    when: 'framework in ["vapor", "hummingbird"]'
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: swift-database
+    template: templates/skills/swift-database.md
+    when: 'framework in ["vapor", "hummingbird"] && (orm == "fluent" || database)'
+    role: backend
+  - id: swift-concurrency
+    template: templates/skills/swift-concurrency.md
+    when: 'framework in ["vapor", "hummingbird"]'
+    role: backend
+  - id: swift-errors-observability
+    template: templates/skills/swift-errors-observability.md
+    when: 'framework in ["vapor", "hummingbird"]'
+    role: backend
+  - id: swift-testing
+    template: templates/skills/swift-testing.md
+    when: 'framework in ["vapor", "hummingbird"]'
+    role: backend
+    agents: [dev, reviewer, test]
+  - id: swift-security
+    template: templates/skills/swift-security.md
+    when: 'framework in ["vapor", "hummingbird"]'
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: swift-qa
+    template: templates/skills/swift-qa.md
+    when: 'framework in ["vapor", "hummingbird"]'
+    role: backend
+    agents: [qa]
+  - id: swift-apple-architecture
+    template: templates/skills/swift-apple-architecture.md
+    when: 'framework == "apple-app"'
+    role: mobile
+  - id: swift-apple-data
+    template: templates/skills/swift-apple-data.md
+    when: 'framework == "apple-app"'
+    role: mobile
+  - id: swift-apple-performance
+    template: templates/skills/swift-apple-performance.md
+    when: 'framework == "apple-app"'
+    role: mobile
+  - id: swift-apple-accessibility
+    template: templates/skills/swift-apple-accessibility.md
+    when: 'framework == "apple-app"'
+    role: mobile
+    agents: [dev, reviewer, test, qa]
+  - id: swift-apple-testing
+    template: templates/skills/swift-apple-testing.md
+    when: 'framework == "apple-app"'
+    role: mobile
+    agents: [dev, reviewer, test]
+  - id: swift-apple-security
+    template: templates/skills/swift-apple-security.md
+    when: 'framework == "apple-app"'
+    role: mobile
+    agents: [dev, reviewer, security]
+  - id: swift-apple-qa
+    template: templates/skills/swift-apple-qa.md
+    when: 'framework == "apple-app"'
+    role: mobile
+    agents: [qa]
+# Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
+checks:
+  - id: swift.tls-trust-all
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Server certificate accepted without evaluating it
+    fix: "Evaluate the trust (`SecTrustEvaluateWithError`) or pin against your certificate before calling `.useCredential`; otherwise call `.performDefaultHandling`. Never disable evaluation in Alamofire."
+    regex:
+      files: ["**/*.swift", "**/*.m"]
+      pattern: 'completionHandler\(\s*\.useCredential\s*,\s*URLCredential\(\s*trust:|NSURLSessionAuthChallengeUseCredential\s*,\s*\[NSURLCredential\s+credentialForTrust:|DisabledTrustEvaluator\(\)|DisabledEvaluator\(\)'
+      unless: 'SecTrustEvaluate|evaluate\(\s*_?\s*\w*[Tt]rust|PinnedCertificatesTrustEvaluator|PublicKeysTrustEvaluator'
+  - id: swift.ats-disabled
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: App Transport Security turned off
+    fix: "Remove `NSAllowsArbitraryLoads`; use HTTPS, and if one legacy host needs HTTP, add a narrow `NSExceptionDomains` entry for it."
+    regex:
+      files: ["**/Info.plist", "**/*-Info.plist", "project.yml"]
+      pattern: 'NSAllowsArbitraryLoads</key>\s*<true\s*/>|NSAllowsArbitraryLoads:\s*(?:true|YES)'
+  - id: swift.secret-in-userdefaults
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Token or password stored in UserDefaults
+    fix: "Store credentials in the Keychain (`kSecClassGenericPassword` with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` or stricter); UserDefaults is an unencrypted plist."
+    regex:
+      files: ["**/*.swift", "**/*.m"]
+      pattern: '(?i)\.set\([^\n]*forKey:\s*"[^"]*(?:token|password|secret|api_?key)[^"]*"|setObject:[^\]\n]*forKey:\s*@"[^"]*(?:token|password|secret|api_?key)[^"]*"|@AppStorage\(\s*"[^"]*(?:token|password|secret|api_?key)'
+  - id: swift.keychain-always-accessible
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Keychain item readable while the device is locked
+    fix: "Use `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` (background access) or `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`; the Always classes are deprecated and unprotected."
+    regex:
+      files: ["**/*.swift", "**/*.m"]
+      pattern: '\bkSecAttrAccessibleAlways(?:ThisDeviceOnly)?\b'
+  - id: swift.weak-hash
+    category: security
+    severity: low
+    title: MD5 or SHA-1 used (fine for cache keys, never for security)
+    fix: "Use `SHA256` from CryptoKit for integrity, and a password hash (on the server) for passwords."
+    regex:
+      files: ["**/*.swift", "**/*.m"]
+      pattern: 'Insecure\.(?:MD5|SHA1)\b|\bCC_(?:MD5|SHA1)\s*\('
+  - id: swift.weak-cipher
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Weak cipher or ECB mode
+    fix: "Use CryptoKit's `AES.GCM` or `ChaChaPoly` with a fresh nonce per message; never DES, 3DES, RC4, or ECB."
+    regex:
+      files: ["**/*.swift", "**/*.m"]
+      pattern: '\bkCCAlgorithm(?:DES|3DES|RC4|RC2|Blowfish)\b|\bkCCOptionECBMode\b'
+  - id: swift.insecure-random
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Token or secret from a predictable C random function
+    fix: "Use `SecRandomCopyBytes`, CryptoKit's `SymmetricKey(size:)`, or `UInt64.random(in:)` (the system generator); rand(), random(), and drand48() are predictable."
+    regex:
+      files: ["**/*.swift", "**/*.m"]
+      pattern: '(?i)(?:let|var|NSString\s*\*|NSInteger)\s*\w*(?:token|secret|nonce|salt|otp|password)\w*[^=\n]*=[^\n]*\b(?:rand|random|drand48|lrand48)\(\)'
+  - id: swift.webview-risky
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Web view with file access or a deprecated UIWebView
+    fix: "Use WKWebView for your own HTTPS content, keep file access off (no allowFileAccessFromFileURLs), and expose script message handlers only to trusted pages."
+    regex:
+      files: ["**/*.swift", "**/*.m"]
+      pattern: 'allowFileAccessFromFileURLs|allowUniversalAccessFromFileURLs|\bUIWebView\s*\(|:\s*UIWebView\b|\[\s*UIWebView\s|\[\[UIWebView\s+alloc\]|UIWebViewDelegate'
+  - id: swift.log-secret
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Secret written to the console log
+    fix: "Remove it from the log line, or log it with os.Logger and `privacy: .private`; print and NSLog output reaches the device log and crash reports."
+    regex:
+      files: ["**/*.swift", "**/*.m"]
+      # The logged value is the secret (an interpolation or a format argument), not a word in the message.
+      pattern: '(?i)\b(?:print|debugPrint|NSLog)\([^\n]*(?:\\\([^)\n]*(?:token|password|secret|authorization|api_?key)[^)\n]*\)|",\s*[^)\n]*(?:token|password|secret|authorization|api_?key)\w*\s*[,)])'
+  - id: swift.sql-injection
+    category: security
+    severity: high
+    confidence: 0.8
+    title: SQL built with string interpolation
+    fix: "Bind values: SQLKit's `\\(bind: value)`, Fluent's query builder, GRDB `arguments:`, or `sqlite3_bind_*`; never `\\(value)` or `\\(unsafeRaw:)` in SQL text."
+    regex:
+      files: ["**/*.swift"]
+      # A query call whose string holds a SQL keyword and a plain \(value) or \(unsafeRaw:) interpolation in a
+      # value position (after =, <, >, LIKE, IN (, VALUES (). Identifiers (FROM \(table), \(Column.name)),
+      # SQLKit's \(bind:)/\(ident:), and strings with ? placeholders are not reported.
+      pattern: '(?i)(?:\.raw|sqlite3_exec|sqlite3_prepare(?:_v2|_v3)?|\.execute|\.query|executeQuery|executeUpdate|\.makeStatement|SQLQueryString)\s*\(\s*(?:[^,"()\n]*,\s*)?"[^"?\n]*\b(?:select|insert|update|delete|where|values)\b[^"?\n]*(?:[=<>]|\blike|\bin\s*\(|values\s*\([^)"\n]*)\s*[\x27%]*\\\(\s*(?:unsafeRaw:|(?-i:[a-z_])[\w.]*\s*\))[^"?\n]*"'
+  - id: swift.command-injection
+    category: security
+    severity: high
+    confidence: 0.7
+    title: Shell command built with string interpolation
+    fix: "Run the program directly with an argument array (`process.executableURL` and `process.arguments = [\"-r\", out]`), never `sh -c` with interpolated values."
+    regex:
+      files: ["**/*.swift"]
+      pattern: '\[\s*"-c"\s*,\s*"[^"\n]*\\\(|\bsystem\s*\(\s*"[^"\n]*\\\('
+  - id: swift.cors-any-origin
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: CORS allows any origin
+    when: 'framework in ["vapor", "hummingbird"]'
+    fix: "List the allowed origins (`allowedOrigin: .any([\"https://app.example.com\"])`); never `.all` together with credentials."
+    regex:
+      files: ["**/*.swift"]
+      pattern: 'allowedOrigin:\s*\.all\b|allowOrigin:\s*\.all\b'
+  - id: swift.path-traversal
+    category: security
+    severity: high
+    confidence: 0.8
+    title: File path built from request input
+    when: 'framework in ["vapor", "hummingbird"]'
+    fix: "Map the request value to a stored record or a generated name; if a path is unavoidable, standardize it and check it stays under the base directory."
+    regex:
+      files: ["**/*.swift"]
+      pattern: '(?:streamFile\(at:|readFile\(at:|fileio\.\w+\(|appendingPathComponent\(|FileManager\.default\.\w+\(atPath:)[^\n]*req\.(?:parameters|query|content)'
+  - id: swift.open-redirect
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Redirect to a URL taken from the request
+    when: 'framework in ["vapor", "hummingbird"]'
+    fix: "Redirect only to relative paths or an allowlist of hosts."
+    regex:
+      files: ["**/*.swift"]
+      pattern: '\.redirect\(to:\s*(?:try\s+)?req\.(?:query|parameters)'
+  - id: swift.objc-format-string
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: Objective-C format string taken from a variable
+    when: 'language == "objc"'
+    fix: "Pass a literal format: `NSLog(@\"%@\", message)` and `[NSString stringWithFormat:@\"%@\", value]`."
+    regex:
+      files: ["**/*.m", "**/*.mm"]
+      pattern: '\bNSLog\(\s*[a-zA-Z_]\w*\s*\)|stringWithFormat:\s*[a-zA-Z_]\w*\s*\]|initWithFormat:\s*[a-zA-Z_]\w*\s*\]'
+  - id: swift.objc-unsafe-c
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Unbounded C string function in Objective-C
+    when: 'language == "objc"'
+    fix: "Use NSString/NSData, or the bounded `strlcpy`/`strlcat`/`snprintf` with the buffer size."
+    regex:
+      files: ["**/*.m", "**/*.mm"]
+      pattern: '\b(?:strcpy|strcat|sprintf|vsprintf|gets)\s*\('
+  - id: swift.force-try
+    category: quality
+    severity: medium
+    confidence: 0.8
+    title: try! in app or server code (it crashes on error)
+    fix: "Handle the error with `do`/`catch`, or propagate it with `try`; keep `try!` for values that are provably valid, like a literal regex, with a comment."
+    regex:
+      files: ["**/*.swift"]
+      exclude: ["**/*Tests/**", "**/*Tests.swift", "**/Tests/**", "**/Preview Content/**", "**/*Preview*.swift", "Package.swift"]
+      # Not for literal regexes (try! NSRegularExpression(pattern: "..."), try! Regex("...")).
+      pattern: '\btry!\s+(?:[^NR\s]|N(?:[^S]|S[^R])|R(?:[^e]|e[^g]))'
+  - id: swift.unchecked-sendable
+    category: quality
+    severity: low
+    title: '@unchecked Sendable or nonisolated(unsafe) without a reason'
+    fix: "Make the type truly Sendable (immutable, an actor, or a Mutex), or document next to it which lock protects its state."
+    regex:
+      files: ["**/*.swift"]
+      pattern: '@unchecked\s+Sendable\b|\bnonisolated\(unsafe\)'
+      unless: '//\s*(?:SAFETY|Safety|Thread-safe|thread-safe|Protected by|protected by|Lock:)'
+  - id: swift.print-logging
+    category: quality
+    severity: low
+    title: print used instead of a logger
+    when: 'framework in ["vapor", "hummingbird", "apple-app"]'
+    fix: "Log with `os.Logger` in apps or `req.logger`/`app.logger` (swift-log) on the server, with a level and privacy for personal data."
+    regex:
+      files: ["**/*.swift"]
+      exclude: ["**/*Tests/**", "**/Tests/**", "Package.swift", "**/Scripts/**", "**/scripts/**"]
+      pattern: '(?m)^[ \t]*(?:print|debugPrint)\('
+  - id: swift.empty-catch
+    category: quality
+    severity: low
+    title: Error caught and ignored
+    fix: "Handle it (retry, fallback, show an error state) or log it with context; never swallow it silently."
+    regex:
+      files: ["**/*.swift"]
+      pattern: 'catch\s*\{\s*\}'
+  - id: swift.blocking-main
+    category: quality
+    severity: medium
+    confidence: 0.6
+    title: Thread blocked with sleep or a semaphore wait
+    when: 'framework in ["vapor", "hummingbird", "apple-app"]'
+    fix: "Use `try await Task.sleep(for:)` and async APIs; blocking a thread freezes the UI or starves the server's event loops."
+    regex:
+      files: ["**/*.swift"]
+      exclude: ["**/*Tests/**", "**/Tests/**"]
+      pattern: '\bThread\.sleep\(|\busleep\(|(?:^|[^.\w])sleep\(\s*\d|\.wait\(\s*\)(?:\s*$|\s*//)|\.wait\(timeout:'
+  - id: swift.no-lint
+    category: quality
+    severity: low
+    title: No SwiftLint, SwiftFormat, or swift-format configuration
+    fix: "Add `.swiftlint.yml` (or `.swift-format` / `.swiftformat`) and run it in CI so every change follows the same rules."
+    absent_file: [".swiftlint.yml", ".swiftlint.yaml", ".swiftformat", ".swift-format"]
+  - id: swift.no-privacy-manifest
+    category: quality
+    severity: low
+    title: iOS app without a privacy manifest
+    when: 'framework == "apple-app" && platform == "ios"'
+    fix: "Add a PrivacyInfo.xcprivacy that declares the data you collect and the required-reason APIs you use (UserDefaults, file timestamps, disk space); App Store review requires it."
+    absent_file: ["**/PrivacyInfo.xcprivacy"]
+rules:
+  - id: swift.stack.vapor
+    section: stack
+    level: info
+    when: 'framework == "vapor"'
+    text: "Vapor server in Swift{{if has \"orm\" \"fluent\"}} with Fluent{{end}}{{if has \"database\" \"postgres\"}} on PostgreSQL{{else if has \"database\" \"sqlite\"}} on SQLite{{else if has \"database\" \"mysql\"}} on MySQL{{end}}, built with SwiftPM."
+  - id: swift.stack.hummingbird
+    section: stack
+    level: info
+    when: 'framework == "hummingbird"'
+    text: "Hummingbird server in Swift, built with SwiftPM."
+  - id: swift.stack.app
+    section: stack
+    level: info
+    when: 'framework == "apple-app"'
+    text: "{{if has \"platform\" \"ios\"}}iOS{{else if has \"platform\" \"macos\"}}macOS{{else}}Apple{{end}} app in Swift{{if has \"language\" \"objc\"}} and ObjC{{end}} with {{if has \"ui\" \"swiftui\"}}SwiftUI{{else if has \"ui\" \"uikit\"}}UIKit{{else}}AppKit{{end}}."
+  - id: swift.stack.app-data
+    section: stack
+    level: info
+    when: 'framework == "apple-app" && orm in ["swiftdata", "coredata", "grdb"]'
+    text: "Local data in {{if has \"orm\" \"swiftdata\"}}SwiftData{{else if has \"orm\" \"coredata\"}}Core Data{{else}}GRDB{{end}}."
+  - id: swift.stack.package
+    section: stack
+    level: info
+    when: '!(framework in ["vapor", "hummingbird", "apple-app"])'
+    text: "Swift package built with SwiftPM."
+  - id: swift.commands.test-spm
+    section: commands
+    level: info
+    when: 'build == "spm" && build != "xcode"'
+    text: "Build and test: `swift build` and `swift test` (one test: `swift test --filter NotesTests`)."
+  - id: swift.commands.test-xcode
+    section: commands
+    level: info
+    when: 'build == "xcode"'
+    text: "Test: `xcodebuild test -scheme <App> -destination 'platform={{if has \"platform\" \"ios\"}}iOS Simulator,name=iPhone 16{{else}}macOS{{end}}'` (list schemes with `xcodebuild -list`); local packages: `swift test` in their folder."
+  - id: swift.commands.lint
+    section: commands
+    level: info
+    when: 'lint == "swiftlint" || format in ["swiftformat", "swift-format"]'
+    text: "Lint and format: {{if has \"lint\" \"swiftlint\"}}`swiftlint lint --strict`{{end}}{{if has \"format\" \"swiftformat\"}} `swiftformat --lint .`{{else if has \"format\" \"swift-format\"}} `swift format lint --recursive .`{{end}}"
+  - id: swift.commands.verify
+    section: commands
+    level: must
+    text: "Before calling a task done, build and run the tests and lint above with no new warnings, and fix every failure."
+  - id: swift.architecture.optionals
+    section: architecture
+    level: must
+    text: "Handle optionals and errors explicitly (`guard let`, `if let`, `do`/`catch`, typed `throws`); no `!`, `try!`, or `as!` outside tests and provably safe literals."
+  - id: swift.architecture.value-types
+    section: architecture
+    level: should
+    text: "Prefer `struct` and `enum` with `let` properties for models; use enums with associated values for states and results, and exhaustive `switch` without `default` on your own enums."
+  - id: swift.architecture.concurrency
+    section: architecture
+    level: must
+    text: "Use Swift concurrency: `async`/`await`, actors or `@MainActor` for shared state, and `Sendable` types across tasks; no completion-handler pyramids or `DispatchQueue` in new code."
+  - id: swift.architecture.swift6
+    section: architecture
+    level: must
+    when: 'swift_mode == "v6"'
+    text: "The package is in Swift 6 mode, where data races are compile errors: fix isolation instead of adding `@unchecked Sendable`, `nonisolated(unsafe)`, or `@preconcurrency`."
+  - id: swift.architecture.vapor
+    section: architecture
+    level: must
+    when: 'framework == "vapor"'
+    text: "Group routes in `RouteCollection` controllers, keep handlers thin, decode `Content` DTOs, and return DTOs, never Fluent models; register services in `configure.swift`."
+  - id: swift.architecture.app-layers
+    section: architecture
+    level: must
+    when: 'framework == "apple-app"'
+    text: "Keep views free of logic: views render state from an `@Observable` model (or view model) that calls services; networking and persistence live behind protocols in their own types or packages."
+  - id: swift.architecture.swiftui
+    section: architecture
+    level: must
+    when: 'ui == "swiftui"'
+    text: "In SwiftUI, own state with `@State` and `@Observable` models, pass bindings down, keep views small and identity stable (`ForEach` with ids), and run async work in `.task { }`, not `onAppear`."
+  - id: swift.architecture.main-actor
+    section: architecture
+    level: must
+    when: 'framework == "apple-app"'
+    text: "Touch UI only on the main actor; mark UI-facing models `@MainActor`, and move disk, network, and decoding work off it with `async` functions."
+  - id: swift.architecture.objc
+    section: architecture
+    level: should
+    when: 'language == "objc"'
+    text: "Write new code in Swift; in Objective-C use ARC, `nullable`/`nonnull` annotations on every header, and lightweight generics so Swift sees typed APIs."
+  - id: swift.architecture.packages
+    section: architecture
+    level: should
+    text: "Ask before adding a package; add it with an exact or `from:` version in Package.swift (or the project), and keep Package.resolved committed for apps and servers."
+  - id: swift.architecture.conventions
+    section: architecture
+    level: should
+    text: "Follow the Swift API Design Guidelines and the existing module layout; one primary type per file, named like the file, with access control as tight as possible."
+  - id: swift.security.vapor-validate
+    section: security
+    level: must
+    when: 'framework == "vapor"'
+    text: "Validate every request with `Validatable` (`try CreateNote.validate(content: req)`) before decoding, and cap body sizes (`routes.defaultMaxBodySize`, per-route `body: .collect(maxSize:)`)."
+  - id: swift.security.vapor-auth
+    section: security
+    level: must
+    when: 'framework == "vapor"'
+    text: "Protect routes with authenticator and `guardMiddleware()` groups, and check in the handler that `req.auth.require(User.self)` may act on the specific record."
+  - id: swift.security.sql
+    section: security
+    level: never
+    when: 'framework in ["vapor", "hummingbird"] || orm in ["grdb", "coredata"]'
+    text: "Never interpolate values into SQL or predicates: use the query builder, `\\(bind:)` in SQLKit, GRDB arguments, or `NSPredicate(format:)` with `%@` arguments."
+  - id: swift.security.server-secrets
+    section: security
+    level: never
+    when: 'framework in ["vapor", "hummingbird"]'
+    text: "Never hardcode secrets; read them with `Environment.get(\"KEY\")` and fail at startup when one is missing; never log them or return them."
+  - id: swift.security.app-storage
+    section: security
+    level: must
+    when: 'framework == "apple-app"'
+    text: "Keep tokens and passwords in the Keychain with a ThisDeviceOnly accessibility class, never in UserDefaults, `@AppStorage`, files, or logs; files with personal data use Data Protection."
+  - id: swift.security.app-network
+    section: security
+    level: never
+    when: 'framework == "apple-app"'
+    text: "Never disable App Transport Security, accept unevaluated server trust, or embed API secrets in the app: anything in the bundle can be extracted."
+  - id: swift.security.app-input
+    section: security
+    level: must
+    when: 'framework == "apple-app"'
+    text: "Treat URL schemes, universal links, push payloads, pasteboard content, and web view messages as untrusted input: validate them, and never run actions from them without confirmation."
+  - id: swift.security.crypto
+    section: security
+    level: never
+    text: "Never use MD5, SHA-1, DES, ECB, or C `rand()` for security; use CryptoKit (SHA256, AES.GCM, ChaChaPoly) and the system random generator."
+  - id: swift.testing.framework
+    section: testing
+    level: must
+    text: "Add or update tests for every behavior change with {{if has \"test\" \"swift-testing\"}}Swift Testing (`@Test`, `#expect`){{else}}XCTest{{end}}, next to the existing ones."
+  - id: swift.testing.vapor
+    section: testing
+    level: must
+    when: 'framework == "vapor"'
+    text: "Test routes through `VaporTesting` (`try await app.testing().test(.POST, \"notes\", beforeRequest: ...)`) against a test database, asserting status and body."
+  - id: swift.testing.app
+    section: testing
+    level: should
+    when: 'framework == "apple-app"'
+    text: "Unit-test models and view models with fake services; cover the critical journeys with UI tests (XCUITest) that find elements by accessibility identifier or label."
+  - id: swift.testing.async
+    section: testing
+    level: must
+    text: "Test async code with `async` tests and injected clocks or fakes, never with sleeps or expectations that wait on real time."
+  - id: swift.testing.rejections
+    section: testing
+    level: must
+    text: "Test the failure paths too: invalid input, missing permissions, network and storage errors, and empty states."

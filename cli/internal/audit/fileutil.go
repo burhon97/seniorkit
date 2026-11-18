@@ -42,6 +42,18 @@ func IsTestFile(p string) bool {
 	if strings.HasSuffix(base, "Test.php") {
 		return true
 	}
+	// Swift and Objective-C: FooTests.swift, and test targets (AppTests/, AppUITests/, Tests/).
+	if ext := path.Ext(base); ext == ".swift" || ext == ".m" || ext == ".mm" {
+		stem := strings.TrimSuffix(base, ext)
+		if strings.HasSuffix(stem, "Tests") || strings.HasSuffix(stem, "Test") {
+			return true
+		}
+		for _, seg := range strings.Split(path.Dir(p), "/") {
+			if strings.HasSuffix(seg, "Tests") {
+				return true
+			}
+		}
+	}
 	// Kotlin: FooTest.kt; Android and Multiplatform test source sets.
 	if strings.HasSuffix(base, "Test.kt") || strings.HasSuffix(base, "Tests.kt") {
 		return true

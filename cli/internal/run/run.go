@@ -1565,6 +1565,15 @@ func allowedTools(scopes []detect.Workspace) []string {
 				add("Bash(adb:*)")
 			}
 		}
+		if f.Has("language", "swift") || f.Has("language", "objc") {
+			add("Bash(swift:*)", "Bash(xcodebuild:*)", "Bash(xcrun:*)")
+			if f.Has("lint", "swiftlint") {
+				add("Bash(swiftlint:*)")
+			}
+			if f.Has("format", "swiftformat") {
+				add("Bash(swiftformat:*)")
+			}
+		}
 		// Laravel and Symfony apps ship a package.json for their assets, so PHP
 		// also adds its tools whatever the other languages are.
 		if f.Has("language", "php") {

@@ -1,0 +1,7 @@
+// !$*UTF8*$!
+{
+	objects = {
+		A1 /* Notes */ = { isa = PBXNativeTarget; name = Notes; productType = "com.apple.product-type.application"; };
+		A2 /* Debug */ = { isa = XCBuildConfiguration; buildSettings = { IPHONEOS_DEPLOYMENT_TARGET = 18.0; SDKROOT = iphoneos; SWIFT_VERSION = 6.0; }; name = Debug; };
+	};
+}
