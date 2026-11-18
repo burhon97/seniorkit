@@ -31,7 +31,7 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Before calling a task done, run the build and test command above and fix every compiler warning you introduced and every failure.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=29a5e75f6d6e -->
+<!-- seniorkit:begin id=architecture hash=4e68bcbca232 -->
 ## Architecture
 
 - Keep controllers thin: validate input, call a service, map the result to a response DTO. Business logic lives in services; database access in repositories.
@@ -43,9 +43,13 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Read configuration through typed properties (`@ConfigurationProperties` or `@ConfigMapping`) with placeholders for the environment; add every new variable to `.env.example`.
 - Log with SLF4J placeholders (`log.info("saved {}", id)`), never `System.out` or `printStackTrace`; never log secrets, tokens, passwords, or full request bodies.
 - Prefer the JDK and the framework's starters; ask before adding a dependency.
+- Change the schema only with a new migration; never edit one that has run. Keep each migration safe on a live database: add columns nullable or with a default, backfill in batches, and split renames and drops into expand-then-contract steps.
+- On tables with data, create indexes `CONCURRENTLY`, add foreign keys and checks `NOT VALID` then `VALIDATE`, and set `lock_timeout` in migrations so a blocked DDL fails fast instead of queueing every query.
+- Let the database enforce the data: primary keys, `NOT NULL`, foreign keys (with an index on the referencing column), `UNIQUE`, and `CHECK`; use `NUMERIC` for money and time-zone-aware timestamps.
+- Name the columns you read and write (no `SELECT *` in views, procedures, or app queries), and check new queries on large tables with `EXPLAIN` before they ship.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=862d28a068f1 -->
+<!-- seniorkit:begin id=security hash=a31c017dbf63 -->
 ## Security
 
 - Never concatenate or `String.format` input into SQL or JPQL; use bind parameters (`?`, `:name`, `setParameter`) or derived repository queries.
@@ -59,13 +63,16 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Expose only `health` and `info` Actuator endpoints publicly; never `include=*` or error responses with stack traces.
 - Verify JWTs with a pinned algorithm and a key from configuration, and validate expiry, issuer, and audience.
 - Resolve user-supplied file names against a base directory with `normalize()` and reject any path that does not `startsWith` it; never store uploads under the client's file name.
+- Never give the application role superuser/DBA rights, write access `TO PUBLIC`, or `GRANT ALL`; grant each role only what it uses, and give every `SECURITY DEFINER` function `SET search_path`.
+- Never write passwords or keys in SQL scripts, seeds, or migrations; take them from the migration tool's variables or a secret manager.
 <!-- seniorkit:end id=security -->
 
-<!-- seniorkit:begin id=testing hash=b0da2ec53b45 -->
+<!-- seniorkit:begin id=testing hash=083896aa1e62 -->
 ## Testing
 
 - Write JUnit 5 tests for every behavior change, including invalid-input and unauthorized cases; name them for the behavior.
 - Test controllers with `@WebMvcTest` and `MockMvc`, repositories with `@DataJpaTest`; use `@SpringBootTest` only for end-to-end flows.
 - Test database code against the real engine with Testcontainers, not H2 or mocks of repositories.
 - Use AssertJ assertions and Mockito only at boundaries (external APIs, clock); never mock the class under test.
+- Run every new migration up (and down, if it has one) on a copy of the database with realistic data, and check new queries against real data volumes.
 <!-- seniorkit:end id=testing -->

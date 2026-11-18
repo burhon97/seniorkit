@@ -27,7 +27,7 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Before calling a task done, run the build command above and fix every failure and warning it reports.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=8a091a0fe2ae -->
+<!-- seniorkit:begin id=architecture hash=9332f75c6656 -->
 ## Architecture
 
 - Model absence with nullable types and handle it (`?.`, `?:`, early return); never use `!!` to silence the compiler, and keep `lateinit` for framework-injected fields only.
@@ -37,9 +37,13 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - JPA entities are regular classes (not `data class`), with the kotlin-jpa and kotlin-spring plugins; write transactions on service methods with `@Transactional`.
 - Ask before adding a dependency; declare it in the version catalog (`gradle/libs.versions.toml`) when the project has one, and prefer the libraries already used.
 - Follow the Kotlin coding conventions and the existing package layout; one public class per file, named like the file.
+- Change the schema only with a new migration; never edit one that has run. Keep each migration safe on a live database: add columns nullable or with a default, backfill in batches, and split renames and drops into expand-then-contract steps.
+- On tables with data, create indexes `CONCURRENTLY`, add foreign keys and checks `NOT VALID` then `VALIDATE`, and set `lock_timeout` in migrations so a blocked DDL fails fast instead of queueing every query.
+- Let the database enforce the data: primary keys, `NOT NULL`, foreign keys (with an index on the referencing column), `UNIQUE`, and `CHECK`; use `NUMERIC` for money and time-zone-aware timestamps.
+- Name the columns you read and write (no `SELECT *` in views, procedures, or app queries), and check new queries on large tables with `EXPLAIN` before they ship.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=2fd0e4d88c03 -->
+<!-- seniorkit:begin id=security hash=41fbb33f4fe7 -->
 ## Security
 
 - Validate every request at the boundary (`@Valid` DTOs with Jakarta constraints) and reject unknown or oversized input.
@@ -48,12 +52,15 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Never hardcode secrets, keys, or passwords; read them from the environment or a secret store.
 - Never use MD5, SHA-1, DES, ECB, or kotlin.random for security; use SecureRandom, AES-GCM, and a password hasher, and never turn off TLS verification.
 - Return generic error bodies from one handler (`@RestControllerAdvice` with ProblemDetail); never send exception messages or stack traces to clients.
+- Never give the application role superuser/DBA rights, write access `TO PUBLIC`, or `GRANT ALL`; grant each role only what it uses, and give every `SECURITY DEFINER` function `SET search_path`.
+- Never write passwords or keys in SQL scripts, seeds, or migrations; take them from the migration tool's variables or a secret manager.
 <!-- seniorkit:end id=security -->
 
-<!-- seniorkit:begin id=testing hash=617bd2d53b97 -->
+<!-- seniorkit:begin id=testing hash=c3d762d57d1f -->
 ## Testing
 
 - Add or update tests for every behavior change: `@WebMvcTest` or `@SpringBootTest` with MockMvc for HTTP, plain unit tests for services, Testcontainers for the database.
 - Prefer fakes for your own interfaces and MockK only at the boundaries; never mock the class under test or data classes.
 - Test the failure paths too: invalid input, missing permissions, network and database errors, and empty states.
+- Run every new migration up (and down, if it has one) on a copy of the database with realistic data, and check new queries against real data volumes.
 <!-- seniorkit:end id=testing -->
