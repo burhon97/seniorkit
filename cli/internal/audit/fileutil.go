@@ -71,6 +71,10 @@ func IsTestFile(p string) bool {
 			return true
 		}
 	}
+	// Solidity: Foundry tests (Vault.t.sol); Hardhat tests live in test/.
+	if strings.HasSuffix(base, ".t.sol") {
+		return true
+	}
 	// Rust: a tests.rs module file and foo_test.rs; integration tests live in tests/.
 	if strings.HasSuffix(base, ".rs") {
 		stem := strings.TrimSuffix(base, ".rs")
@@ -116,9 +120,11 @@ type Match struct {
 }
 
 // Grep returns the lines of files matching re. Files above the read limit
-// are skipped; ctx is checked between files.
+// are skipped; ctx is checked between files. A group named "at" sets the
+// reported line, so a pattern can look at the line before its finding.
 func Grep(ctx context.Context, idx *scan.FileIndex, files []string, re *regexp.Regexp) ([]Match, error) {
 	var out []Match
+	at := re.SubexpIndex("at")
 	for _, f := range files {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -127,8 +133,12 @@ func Grep(ctx context.Context, idx *scan.FileIndex, files []string, re *regexp.R
 		if err != nil {
 			continue
 		}
-		for _, loc := range re.FindAllIndex(data, -1) {
-			out = append(out, Match{File: f, Line: 1 + bytes.Count(data[:loc[0]], []byte("\n"))})
+		for _, loc := range re.FindAllSubmatchIndex(data, -1) {
+			start := loc[0]
+			if at > 0 && loc[2*at] >= 0 {
+				start = loc[2*at]
+			}
+			out = append(out, Match{File: f, Line: 1 + bytes.Count(data[:start], []byte("\n"))})
 		}
 	}
 	return out, nil
