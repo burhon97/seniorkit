@@ -99,6 +99,12 @@ var catalog = []Tool{
 	{Name: "composer", Package: "Composer", Probe: []string{"--version"}, Needs: []string{"php"},
 		Methods: []Method{brew("composer")}, Manual: "https://getcomposer.org/download/"},
 
+	{Name: "shellcheck", Package: "ShellCheck", Methods: []Method{brew("shellcheck"), winget("koalaman.shellcheck")}, Manual: "https://github.com/koalaman/shellcheck#installing"},
+	{Name: "shfmt", Package: "shfmt", Methods: []Method{brew("shfmt")}, Manual: "https://github.com/mvdan/sh#shfmt"},
+	{Name: "bats", Package: "Bats", Methods: []Method{brew("bats-core")}, Manual: "https://bats-core.readthedocs.io/en/stable/installation.html"},
+	{Name: "pwsh", Package: "PowerShell", Probe: []string{"-Version"},
+		Methods: []Method{brew("--cask", "powershell"), winget("Microsoft.PowerShell")}, Manual: "https://aka.ms/install-powershell"},
+
 	{Name: "flutter", Package: "Flutter", Probe: []string{"--version"},
 		Methods: []Method{brew("--cask", "flutter"), winget("Google.Flutter")}, Manual: "https://docs.flutter.dev/get-started/install"},
 	{Name: "dart", Package: "Dart SDK", Probe: []string{"--version"},

@@ -1,0 +1,24 @@
+# Facets detection must produce (SC1) and every issue planted in this fixture (SC3).
+# The audit benchmark requires exactly these findings: check id, file, and line (0 = file-level).
+facets:
+  shell: [bash, powershell]
+findings:
+  - { check: ai.missing-agents-md, file: "", line: 0 }
+  - { check: ai.missing-claude-md, file: "", line: 0 }
+  - { check: ai.no-hooks, file: "", line: 0 }
+  - { check: quality.no-ci, file: "", line: 0 }
+  - { check: quality.no-tests, file: "", line: 0 }
+  - { check: shell.chmod-world-writable, file: "scripts/setup.sh", line: 6 }
+  - { check: shell.curl-pipe-shell, file: "scripts/setup.sh", line: 2 }
+  - { check: shell.eval-variable, file: "scripts/setup.sh", line: 4 }
+  - { check: shell.no-shellcheck, file: "", line: 0 }
+  - { check: shell.no-strict-mode, file: "scripts/setup.sh", line: 1 }
+  - { check: shell.predictable-tmp, file: "scripts/setup.sh", line: 3 }
+  - { check: shell.ps-execution-policy-bypass, file: "tools/Deploy.ps1", line: 6 }
+  - { check: shell.ps-invoke-expression, file: "tools/Deploy.ps1", line: 2 }
+  - { check: shell.ps-invoke-expression, file: "tools/Deploy.ps1", line: 3 }
+  - { check: shell.ps-no-strict-mode, file: "tools/Deploy.ps1", line: 1 }
+  - { check: shell.ps-plaintext-secret, file: "tools/Deploy.ps1", line: 5 }
+  - { check: shell.ps-tls-skip, file: "tools/Deploy.ps1", line: 4 }
+  - { check: shell.rm-unguarded-var, file: "scripts/setup.sh", line: 5 }
+  - { check: shell.tls-insecure, file: "scripts/setup.sh", line: 3 }

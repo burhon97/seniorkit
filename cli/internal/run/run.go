@@ -1580,6 +1580,18 @@ func allowedTools(scopes []detect.Workspace) []string {
 				add("Bash(flutter:*)")
 			}
 		}
+		if f.Has("lint", "shellcheck") || f.Has("shell", "bash") {
+			add("Bash(shellcheck:*)", "Bash(bash -n:*)")
+			if f.Has("format", "shfmt") {
+				add("Bash(shfmt:*)")
+			}
+			if f.Has("test", "bats") {
+				add("Bash(bats:*)")
+			}
+		}
+		if f.Has("shell", "powershell") {
+			add("Bash(pwsh:*)")
+		}
 		// Laravel and Symfony apps ship a package.json for their assets, so PHP
 		// also adds its tools whatever the other languages are.
 		if f.Has("language", "php") {
