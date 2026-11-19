@@ -69,6 +69,35 @@ func TestScanGitignoreMetacharactersAreLiteral(t *testing.T) {
 	}
 }
 
+// A .gitignore in a subdirectory applies to it with paths relative to it, and
+// the deepest matching pattern wins: Laravel ignores its generated caches with
+// bootstrap/cache/.gitignore ("*", "!.gitignore"), not the root file.
+func TestScanHonorsNestedGitignores(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, ".gitignore", "*.log\n")
+	write(t, root, "bootstrap/cache/.gitignore", "*\n!.gitignore\n")
+	write(t, root, "bootstrap/cache/services.php", "x")
+	write(t, root, "bootstrap/app.php", "x")
+	write(t, root, "storage/logs/.gitignore", "*\n!.gitignore\n")
+	write(t, root, "storage/logs/laravel.log", "x")
+	write(t, root, "storage/app/public/.gitignore", "*\n!.gitignore\n")
+	write(t, root, "storage/app/public/avatar.png", "x")
+	write(t, root, "docs/.gitignore", "/out\n")
+	write(t, root, "docs/out/index.html", "x")
+	write(t, root, "docs/guide/out/keep.md", "x") // "/out" is anchored to docs/
+	write(t, root, "docs/notes.log", "x")         // still ignored by the root file
+
+	idx, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{".gitignore", "bootstrap/app.php", "bootstrap/cache/.gitignore", "docs/.gitignore",
+		"docs/guide/out/keep.md", "storage/app/public/.gitignore", "storage/logs/.gitignore"}
+	if got := paths(idx); !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
 // Virtualenvs are skipped even without a .gitignore (uv init skips writing one
 // inside an existing git repo), by name or by their pyvenv.cfg marker.
 func TestScanSkipsPythonVirtualenvs(t *testing.T) {

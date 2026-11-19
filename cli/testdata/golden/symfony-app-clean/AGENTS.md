@@ -1,0 +1,62 @@
+<!-- seniorkit:begin id=intro hash=376a47bf52b8 -->
+# AGENTS.md
+
+Project guidance for AI coding agents. Blocks between `seniorkit` markers are managed by
+SeniorKit (`seniorkit update`); add your own rules outside them and they are kept.
+<!-- seniorkit:end id=intro -->
+
+<!-- seniorkit:begin id=communication hash=7f01d9ae4564 -->
+## Communication
+
+- Keep replies short and clear: lead with the result, then only what the user needs to decide or do.
+- Use plain words; explain any technical term in a few words. No filler, and do not repeat the question or earlier answers.
+- Prefer a short list or table over long paragraphs; show code or command output only when it matters.
+<!-- seniorkit:end id=communication -->
+
+<!-- seniorkit:begin id=stack hash=540a30ff56d9 -->
+## Stack
+
+- Symfony on PHP with Doctrine ORM and Twig templates.
+<!-- seniorkit:end id=stack -->
+
+<!-- seniorkit:begin id=commands hash=ecdb1a0c9f42 -->
+## Commands
+
+- Test: `./vendor/bin/phpunit`
+- Static analysis: `./vendor/bin/phpstan analyse`
+- Format: `./vendor/bin/php-cs-fixer fix`
+- Dependency audit: `composer audit`
+- Before calling a task done, run the format, static analysis, and test commands above and fix every failure.
+<!-- seniorkit:end id=commands -->
+
+<!-- seniorkit:begin id=architecture hash=5f76fa842c09 -->
+## Architecture
+
+- Type every parameter, property, and return value, and start new files with `declare(strict_types=1);`; no `mixed` or untyped arrays where a class or a typed array works.
+- Keep controllers thin: map the request (`#[MapRequestPayload]` DTOs with constraints), call autowired services, and return a response; never fetch the container directly.
+- Load relations eagerly (fetch joins or `addSelect`); never query inside a loop.
+- Ask before adding a Composer package; prefer the framework and the packages already in composer.json, and commit composer.lock with every change to it.
+- Follow PSR-12 and PSR-4 autoloading and the existing folder layout; one class per file, named like the file.
+<!-- seniorkit:end id=architecture -->
+
+<!-- seniorkit:begin id=security hash=935c2cc69c9d -->
+## Security
+
+- Validate every request field with Validator constraints on DTOs (`#[MapRequestPayload]`, `#[MapQueryString]`) and use only the validated object.
+- Never put variables in SQL or DQL text: use the QueryBuilder or DQL with `setParameter()`.
+- Escape all output: keep Twig autoescape on; never `|raw` for user data.
+- Authorize the specific record in every action with voters (`#[IsGranted]`, `denyAccessUnlessGranted()`), not only that the user is signed in.
+- Never call `eval`, `unserialize` on outside data, `extract($_REQUEST)`, or shell functions with request values; never `include` a path built from input.
+- Hash passwords with `password_hash()` (or `Hash::make`), compare secrets with `hash_equals()`, and generate tokens with `random_bytes()`.
+- Validate uploads by type and size, store them outside the web root under generated names, and never trust the client's file name or MIME type.
+- Never hardcode secrets or commit `.env`.local; read them from the environment and list new variables in `.env.example` (or `.env` without values).
+- Never ship debug mode or `display_errors` on in production; return generic error messages and log the details.
+<!-- seniorkit:end id=security -->
+
+<!-- seniorkit:begin id=testing hash=3071f31d5c52 -->
+## Testing
+
+- Add or update PHPUnit tests for every behavior change, next to the existing ones in `tests/`.
+- Test database code against a real database of the same engine; never mock the ORM.
+- Test the rejection path of every validation rule and authorization check (422/403/404), not only the happy path.
+<!-- seniorkit:end id=testing -->

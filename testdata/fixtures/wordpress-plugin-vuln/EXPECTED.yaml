@@ -1,0 +1,18 @@
+# Facets detection must produce (SC1) and every issue planted in this fixture (SC3).
+# The audit benchmark requires exactly these findings: check id, file, and line (0 = file-level).
+facets:
+  framework: [wordpress]
+  language: [php]
+findings:
+  - { check: ai.missing-agents-md, file: "", line: 0 }
+  - { check: ai.missing-claude-md, file: "", line: 0 }
+  - { check: ai.no-hooks, file: "", line: 0 }
+  - { check: php.no-static-analysis, file: "", line: 0 }
+  - { check: php.no-tests-configured, file: "", line: 0 }
+  - { check: php.sql-injection, file: "acme-forms.php", line: 12 }
+  - { check: php.tls-verify-off, file: "includes/rest.php", line: 12 }
+  - { check: php.wp-ajax-no-nonce, file: "acme-forms.php", line: 7 }
+  - { check: php.wp-ajax-no-nonce, file: "includes/rest.php", line: 4 }
+  - { check: php.wp-rest-public, file: "includes/rest.php", line: 7 }
+  - { check: quality.no-ci, file: "", line: 0 }
+  - { check: quality.no-tests, file: "", line: 0 }

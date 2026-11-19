@@ -441,3 +441,23 @@ func TestPreCommitSkipsWrapperWithoutJDK(t *testing.T) {
 		t.Fatalf("got %+v", res)
 	}
 }
+
+// composer audit prints "advisories": [] when clean and an object keyed by
+// package otherwise; low and medium advisories do not block.
+func TestComposerAuditFindings(t *testing.T) {
+	clean := `{"advisories": [], "abandoned": []}`
+	if v, ok := auditFindings("composer-audit", runResult{Output: clean}); !ok || v != "" {
+		t.Errorf("clean: %q, %v", v, ok)
+	}
+	vuln := `Some warning first
+{"advisories": {"guzzlehttp/psr7": [{"advisoryId": "PKSA-1", "packageName": "guzzlehttp/psr7", "affectedVersions": "<1.9.1", "title": "Improper header validation", "cve": "CVE-2023-29197", "severity": "high"}],
+ "monolog/monolog": [{"packageName": "monolog/monolog", "affectedVersions": "<1.0", "title": "Minor", "cve": "CVE-2000-1", "severity": "low"}],
+ "acme/old": [{"packageName": "acme/old", "affectedVersions": "<2", "title": "Unrated issue", "cve": null, "severity": null}]}}`
+	v, ok := auditFindings("composer-audit", runResult{ExitCode: 1, Output: vuln})
+	if !ok || !strings.Contains(v, "guzzlehttp/psr7 <1.9.1: CVE-2023-29197") || !strings.Contains(v, "acme/old <2: Unrated issue") || strings.Contains(v, "monolog") {
+		t.Errorf("vulnerable: %q, %v", v, ok)
+	}
+	if _, ok := auditFindings("composer-audit", runResult{ExitCode: 100, Output: "Could not open composer.lock"}); ok {
+		t.Error("an error was read as a report")
+	}
+}

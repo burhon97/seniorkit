@@ -20,7 +20,7 @@ import (
 const MaxConfigLines = 200
 
 // codeFiles are the source files the cross-stack checks read.
-var codeFiles = []string{"**/*.go", "**/*.ts", "**/*.tsx", "**/*.vue", "**/*.svelte", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.py", "**/*.java", "**/*.c", "**/*.h", "**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx", "**/*.cs", "**/*.rs"}
+var codeFiles = []string{"**/*.go", "**/*.ts", "**/*.tsx", "**/*.vue", "**/*.svelte", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.py", "**/*.java", "**/*.c", "**/*.h", "**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx", "**/*.cs", "**/*.rs", "**/*.php"}
 
 // Builtin returns every built-in check.
 func Builtin() []*audit.Check {
@@ -197,7 +197,7 @@ func mergeKeys(a, b map[string][]string) map[string][]string {
 }
 
 var (
-	envReadRe   = regexp.MustCompile(`process\.env\.|import\.meta\.env\.|os\.Getenv\(|os\.LookupEnv\(|os\.environ\b|os\.getenv\(|System\.getenv\(|Environment\.GetEnvironmentVariable\(|(?:^|[^\w.])env::var(?:_os)?\(|dotenvy::var\(|(?:^|[^\w.])(?:secure_)?getenv\(`)
+	envReadRe   = regexp.MustCompile(`process\.env\.|import\.meta\.env\.|os\.Getenv\(|os\.LookupEnv\(|os\.environ\b|os\.getenv\(|System\.getenv\(|Environment\.GetEnvironmentVariable\(|(?:^|[^\w.])env::var(?:_os)?\(|dotenvy::var\(|\$_ENV\[|(?:^|[^\w.>$:])env\(\s*['"]|(?:^|[^\w.])(?:secure_)?getenv\(`)
 	corsAnyRe   = regexp.MustCompile(`(?i)origin["']?\s*:\s*["']\*["']|Access-Control-Allow-Origin["']?\s*,\s*["']\*["']|Allow(?:ed)?Origins:\s*\[\]string\{\s*"\*"|allow_origins\s*=\s*\[\s*["']\*["']|CORS_(?:ORIGIN|ALLOW)_ALL(?:_ORIGINS)?\s*=\s*True`)
 	corsCredsRe = regexp.MustCompile(`(?i)credentials["']?\s*:\s*true|Allow-Credentials["']?\s*,\s*["']true|AllowCredentials:\s*true|allow_credentials\s*=\s*True|CORS_ALLOW_CREDENTIALS\s*=\s*True`)
 	// seniorkit-ignore security.weak-jwt: this is the check's own pattern, not a JWT call.
@@ -252,9 +252,13 @@ func security() []*audit.Check {
 	envFile := &audit.Check{Meta: meta("security.env-file-committed", audit.High, 1, "Local env file is not ignored by git",
 		"Add `.env*` (with `!.env.example`) to .gitignore, remove the file from git history, and rotate its secrets.")}
 	envFile.Run = func(_ context.Context, in *audit.Input) ([]audit.Finding, error) {
+		sc, err := secrets.Load(in.Root)
+		if err != nil {
+			return nil, err
+		}
 		var out []audit.Finding
 		for _, f := range in.Index.Files() { // the index already honors .gitignore
-			if secrets.IsEnvFile(f.Path) {
+			if sc.IsLocalEnvFile(f.Path) {
 				out = append(out, envFile.Finding(f.Path, 0))
 			}
 		}

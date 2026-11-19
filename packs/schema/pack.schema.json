@@ -57,7 +57,7 @@
         "required": ["run", "format", "files"],
         "properties": {
           "run": { "$ref": "#/$defs/nonEmpty" },
-          "format": { "enum": ["govulncheck", "npm-audit", "pip-audit"] },
+          "format": { "enum": ["govulncheck", "npm-audit", "pip-audit", "composer-audit"] },
           "files": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/nonEmpty" } },
           "when": { "type": "string" }
         }
