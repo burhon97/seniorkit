@@ -38,7 +38,7 @@
     },
     "rules": {
       "type": "array",
-      "maxItems": 60,
+      "maxItems": 80,
       "items": { "$ref": "#/$defs/rule" }
     },
     "verify": {
@@ -96,9 +96,9 @@
       }
     },
     "skills": {
-      "description": "Claude Code skills rendered to .claude/skills/<id>/SKILL.md: the senior skill set of each role, each at most 80 lines.",
+      "description": "Claude Code skills rendered to .claude/skills/<id>/SKILL.md: the senior skill set of each role, each at most 80 lines; 7 per role, so 21 for a pack with three sides.",
       "type": "array",
-      "maxItems": 14,
+      "maxItems": 21,
       "items": {
         "type": "object",
         "additionalProperties": false,

@@ -13,6 +13,11 @@ detect:
     - glob: "src/main/java/**/*.java"
     - glob: "*/src/main/java/**/*.java"
     - content_regex: { files: "build.gradle*", pattern: '(?m)^\s*(?:id\s*\(?\s*["''](?:java|java-library)["'']|apply\s+plugin:\s*["'']java(?:-library)?["''])' }
+  unless:
+    # A React Native app's android/ and ios/ folders are its native hosts, covered by the
+    # typescript pack. Libraries list react-native as a peer and keep the native packs.
+    - json_path: { file: package.json, path: dependencies.react-native }
+    - content_regex: { files: "**/settings.gradle*", pattern: '@react-native/gradle-plugin|com\.facebook\.react\.settings|cli-platform-android/native_modules\.gradle' }
   facets:
     - facet: language
       value: java

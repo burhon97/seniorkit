@@ -1,0 +1,30 @@
+# Facets detection must produce (SC1) and every issue planted in this fixture (SC3).
+# The audit benchmark requires exactly these findings: check id, file, and line (0 = file-level).
+facets:
+  framework: [react, react-native]
+  language: [typescript]
+  native: [committed]
+  navigation: [react-navigation]
+  script: [android, ios, start]
+  storage: [async-storage]
+  typechecker: [tsc]
+findings:
+  - { check: ai.missing-agents-md, file: "", line: 0 }
+  - { check: ai.missing-claude-md, file: "", line: 0 }
+  - { check: ai.no-hooks, file: "", line: 0 }
+  - { check: quality.no-ci, file: "", line: 0 }
+  - { check: quality.no-tests, file: "", line: 0 }
+  - { check: security.missing-lockfile, file: "", line: 0 }
+  - { check: typescript.no-linter, file: "", line: 0 }
+  - { check: typescript.no-test-script, file: "package.json", line: 0 }
+  - { check: typescript.rn-android-backup, file: "android/app/src/main/AndroidManifest.xml", line: 4 }
+  - { check: typescript.rn-android-cleartext, file: "android/app/src/main/AndroidManifest.xml", line: 6 }
+  - { check: typescript.rn-android-debuggable, file: "android/app/src/main/AndroidManifest.xml", line: 5 }
+  - { check: typescript.rn-cleartext-url, file: "src/api.ts", line: 3 }
+  - { check: typescript.rn-insecure-random, file: "src/session.ts", line: 9 }
+  - { check: typescript.rn-ios-ats-disabled, file: "ios/VulnApp/Info.plist", line: 6 }
+  - { check: typescript.rn-log-secret, file: "src/session.ts", line: 5 }
+  - { check: typescript.rn-public-secret, file: "src/api.ts", line: 8 }
+  - { check: typescript.rn-token-in-storage, file: "src/session.ts", line: 4 }
+  - { check: typescript.rn-webview-any-origin, file: "src/HelpScreen.tsx", line: 7 }
+  - { check: typescript.rn-webview-file-access, file: "src/HelpScreen.tsx", line: 8 }

@@ -1,0 +1,6 @@
+require_relative '../node_modules/react-native/scripts/react_native_pods'
+platform :ios, min_ios_version_supported
+target 'VulnApp' do
+  config = use_native_modules!
+  use_react_native!(:path => config[:reactNativePath])
+end

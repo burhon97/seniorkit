@@ -1574,6 +1574,11 @@ func allowedTools(scopes []detect.Workspace) []string {
 				add("Bash(swiftformat:*)")
 			}
 		}
+		// React Native QA reads device logs, opens deep links, and takes screenshots;
+		// the app is built and started through npx (expo, react-native).
+		if f.Has("framework", "react-native") {
+			add("Bash(adb:*)", "Bash(xcrun:*)")
+		}
 		if f.Has("language", "dart") {
 			add("Bash(dart:*)")
 			if f.Has("framework", "flutter") {

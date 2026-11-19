@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Notes",
+    "slug": "notes",
+    "scheme": "notes",
+    "version": "1.0.0",
+    "plugins": ["expo-router", "expo-secure-store"],
+    "ios": { "bundleIdentifier": "com.example.notes" },
+    "android": { "package": "com.example.notes" }
+  }
+}
