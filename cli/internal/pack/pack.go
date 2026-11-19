@@ -230,6 +230,18 @@ func LoadAll(fsys fs.FS) ([]*Pack, error) {
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
 	}
+	// Stack packs first, add-ons after: generated rules and skills lead with
+	// the project's language, then shell, SQL, GraphQL, and workflow guidance.
+	slices.SortStableFunc(packs, func(a, b *Pack) int {
+		switch {
+		case a.Addon == b.Addon:
+			return 0
+		case b.Addon:
+			return -1
+		default:
+			return 1
+		}
+	})
 	return packs, nil
 }
 

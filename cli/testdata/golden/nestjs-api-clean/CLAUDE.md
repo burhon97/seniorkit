@@ -29,16 +29,17 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Before calling a task done, run the lint, typecheck, and test commands above and fix every failure.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=c70c674efebe -->
+<!-- seniorkit:begin id=architecture hash=fa490229192b -->
 ## Architecture
 
 - Keep TypeScript strict: no `any`, `@ts-ignore`, or non-null `!` to silence errors; fix the types instead.
 - Keep controllers thin: map the request, call a provider, return a DTO. Business logic lives in providers injected through constructors; one module per feature.
 - Match the existing folder structure, naming, and patterns before introducing new ones; keep modules small and focused.
 - Ask before adding a dependency; prefer the platform and the libraries already in `package.json`.
+- Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=43b2dfe7f4ba -->
+<!-- seniorkit:begin id=security hash=443d3336758f -->
 ## Security
 
 - Validate every `@Body()`, `@Param()`, and `@Query()` through a DTO and a global `ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })`; never type them `any`.
@@ -46,6 +47,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Never hardcode secrets, tokens, or connection strings; read them from env and add new variables to `.env.example`.
 - Send security headers (`helmet` or `@fastify/helmet`) and set session cookies `httpOnly`, `secure`, and `sameSite`.
 - Return generic error messages to clients; log details server-side without secrets or personal data.
+- Never expand event text (`github.event.*` titles, bodies, commit messages, branch names, or `github.head_ref`) in a `run:` or `script:` expression; pass it through `env:` and quote the variable.
+- Pin third-party actions to a full commit SHA with the version in a comment (`@<sha> # v4.2.0`); pin `actions/*` too when the project's policy (zizmor) asks for it.
+- Start every workflow with `permissions: contents: read` and grant extra scopes per job; use OIDC (`id-token: write`) for cloud deploys instead of long-lived keys in secrets.
+- Never check out or run pull request code in a `pull_request_target` or `workflow_run` job; those run with secrets and a write token. Use `pull_request` for builds and tests.
 <!-- seniorkit:end id=security -->
 
 <!-- seniorkit:begin id=testing hash=b58cbd64c029 -->

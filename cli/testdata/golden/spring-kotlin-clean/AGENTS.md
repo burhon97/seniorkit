@@ -27,7 +27,7 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Before calling a task done, run the build command above and fix every failure and warning it reports.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=9332f75c6656 -->
+<!-- seniorkit:begin id=architecture hash=e8130bef925a -->
 ## Architecture
 
 - Model absence with nullable types and handle it (`?.`, `?:`, early return); never use `!!` to silence the compiler, and keep `lateinit` for framework-injected fields only.
@@ -37,13 +37,14 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - JPA entities are regular classes (not `data class`), with the kotlin-jpa and kotlin-spring plugins; write transactions on service methods with `@Transactional`.
 - Ask before adding a dependency; declare it in the version catalog (`gradle/libs.versions.toml`) when the project has one, and prefer the libraries already used.
 - Follow the Kotlin coding conventions and the existing package layout; one public class per file, named like the file.
+- Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers.
 - Change the schema only with a new migration; never edit one that has run. Keep each migration safe on a live database: add columns nullable or with a default, backfill in batches, and split renames and drops into expand-then-contract steps.
 - On tables with data, create indexes `CONCURRENTLY`, add foreign keys and checks `NOT VALID` then `VALIDATE`, and set `lock_timeout` in migrations so a blocked DDL fails fast instead of queueing every query.
 - Let the database enforce the data: primary keys, `NOT NULL`, foreign keys (with an index on the referencing column), `UNIQUE`, and `CHECK`; use `NUMERIC` for money and time-zone-aware timestamps.
 - Name the columns you read and write (no `SELECT *` in views, procedures, or app queries), and check new queries on large tables with `EXPLAIN` before they ship.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=41fbb33f4fe7 -->
+<!-- seniorkit:begin id=security hash=16665eda46f1 -->
 ## Security
 
 - Validate every request at the boundary (`@Valid` DTOs with Jakarta constraints) and reject unknown or oversized input.
@@ -52,6 +53,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Never hardcode secrets, keys, or passwords; read them from the environment or a secret store.
 - Never use MD5, SHA-1, DES, ECB, or kotlin.random for security; use SecureRandom, AES-GCM, and a password hasher, and never turn off TLS verification.
 - Return generic error bodies from one handler (`@RestControllerAdvice` with ProblemDetail); never send exception messages or stack traces to clients.
+- Never expand event text (`github.event.*` titles, bodies, commit messages, branch names, or `github.head_ref`) in a `run:` or `script:` expression; pass it through `env:` and quote the variable.
+- Pin third-party actions to a full commit SHA with the version in a comment (`@<sha> # v4.2.0`); pin `actions/*` too when the project's policy (zizmor) asks for it.
+- Start every workflow with `permissions: contents: read` and grant extra scopes per job; use OIDC (`id-token: write`) for cloud deploys instead of long-lived keys in secrets.
+- Never check out or run pull request code in a `pull_request_target` or `workflow_run` job; those run with secrets and a write token. Use `pull_request` for builds and tests.
 - Never give the application role superuser/DBA rights, write access `TO PUBLIC`, or `GRANT ALL`; grant each role only what it uses, and give every `SECURITY DEFINER` function `SET search_path`.
 - Never write passwords or keys in SQL scripts, seeds, or migrations; take them from the migration tool's variables or a secret manager.
 <!-- seniorkit:end id=security -->

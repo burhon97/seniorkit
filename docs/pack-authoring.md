@@ -93,7 +93,7 @@ verify:
 
 ### Add-on packs
 
-`addon: true` marks a pack for code that lives inside other projects (shell scripts, SQL, GraphQL). It has no `roles`; its skills omit `role` and go to every side's agents, or name a side (`role: frontend`) to reach only that side's agents (and the generic agents when no side is detected), and it stays out of the sides' stack names. It applies next to the project's main pack, or alone (a repository of scripts gets the generic developer agents). In a monorepo, an add-on makes the root a workspace only when it matches files outside every package: `api/migrations/*.sql` belongs to `api/`.
+`addon: true` marks a pack for code that lives inside other projects (shell scripts, SQL, GraphQL). It has no `roles`; its skills omit `role` and go to every side's agents, or name a side (`role: frontend`) to reach only that side's agents (and the generic agents when no side is detected), and it stays out of the sides' stack names. It applies next to the project's main pack, or alone (a repository of scripts gets the generic developer agents). In a monorepo, an add-on makes the root a workspace only when it matches files outside every package: `api/migrations/*.sql` belongs to `api/`. Files under `.github/` never do. Add-ons load after the stack packs, so their rules follow the language's in `CLAUDE.md`.
 
 A `verify` step can take `args`, globs whose matching files the hook appends to the command (linters such as `shellcheck` take files, and there is no shell to expand a glob); the step is skipped when nothing matches.
 

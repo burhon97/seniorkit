@@ -28,7 +28,7 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Before calling a task done, run the build command above and fix every failure and warning it reports.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=f9ecae0ef2b8 -->
+<!-- seniorkit:begin id=architecture hash=c4a1e4093552 -->
 ## Architecture
 
 - Model absence with nullable types and handle it (`?.`, `?:`, early return); never use `!!` to silence the compiler, and keep `lateinit` for framework-injected fields only.
@@ -38,9 +38,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Collect flows with `collectAsStateWithLifecycle()` (or `repeatOnLifecycle`), keep no Context or View in ViewModels, and survive configuration changes and process death (`SavedStateHandle`).
 - Ask before adding a dependency; declare it in the version catalog (`gradle/libs.versions.toml`) when the project has one, and prefer the libraries already used.
 - Follow the Kotlin coding conventions and the existing package layout; one public class per file, named like the file.
+- Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=e141bb7e9847 -->
+<!-- seniorkit:begin id=security hash=c60ed6338757 -->
 ## Security
 
 - Never build SQL with string templates or `+`; bind parameters (Room `@Query` arguments).
@@ -48,6 +49,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Never use MD5, SHA-1, DES, ECB, or kotlin.random for security; use SecureRandom, AES-GCM, and a password hasher, and never turn off TLS verification.
 - Keep tokens encrypted with a Keystore-backed key, files in app-private storage, components `exported="false"` unless needed, and PendingIntents `FLAG_IMMUTABLE`.
 - Never allow cleartext HTTP, trust-all TrustManagers, or WebView bridges to remote content; log no tokens or personal data.
+- Never expand event text (`github.event.*` titles, bodies, commit messages, branch names, or `github.head_ref`) in a `run:` or `script:` expression; pass it through `env:` and quote the variable.
+- Pin third-party actions to a full commit SHA with the version in a comment (`@<sha> # v4.2.0`); pin `actions/*` too when the project's policy (zizmor) asks for it.
+- Start every workflow with `permissions: contents: read` and grant extra scopes per job; use OIDC (`id-token: write`) for cloud deploys instead of long-lived keys in secrets.
+- Never check out or run pull request code in a `pull_request_target` or `workflow_run` job; those run with secrets and a write token. Use `pull_request` for builds and tests.
 <!-- seniorkit:end id=security -->
 
 <!-- seniorkit:begin id=testing hash=6199c0b10d59 -->

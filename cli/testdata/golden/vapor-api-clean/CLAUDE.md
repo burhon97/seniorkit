@@ -27,7 +27,7 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Before calling a task done, build and run the tests and lint above with no new warnings, and fix every failure.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=9f4f0de2ac57 -->
+<!-- seniorkit:begin id=architecture hash=b25f8a66641b -->
 ## Architecture
 
 - Handle optionals and errors explicitly (`guard let`, `if let`, `do`/`catch`, typed `throws`); no `!`, `try!`, or `as!` outside tests and provably safe literals.
@@ -37,9 +37,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Group routes in `RouteCollection` controllers, keep handlers thin, decode `Content` DTOs, and return DTOs, never Fluent models; register services in `configure.swift`.
 - Ask before adding a package; add it with an exact or `from:` version in Package.swift (or the project), and keep Package.resolved committed for apps and servers.
 - Follow the Swift API Design Guidelines and the existing module layout; one primary type per file, named like the file, with access control as tight as possible.
+- Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=e35bed7775c5 -->
+<!-- seniorkit:begin id=security hash=c825ded4bb91 -->
 ## Security
 
 - Validate every request with `Validatable` (`try CreateNote.validate(content: req)`) before decoding, and cap body sizes (`routes.defaultMaxBodySize`, per-route `body: .collect(maxSize:)`).
@@ -47,6 +48,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Never interpolate values into SQL or predicates: use the query builder, `\(bind:)` in SQLKit, GRDB arguments, or `NSPredicate(format:)` with `%@` arguments.
 - Never hardcode secrets; read them with `Environment.get("KEY")` and fail at startup when one is missing; never log them or return them.
 - Never use MD5, SHA-1, DES, ECB, or C `rand()` for security; use CryptoKit (SHA256, AES.GCM, ChaChaPoly) and the system random generator.
+- Never expand event text (`github.event.*` titles, bodies, commit messages, branch names, or `github.head_ref`) in a `run:` or `script:` expression; pass it through `env:` and quote the variable.
+- Pin third-party actions to a full commit SHA with the version in a comment (`@<sha> # v4.2.0`); pin `actions/*` too when the project's policy (zizmor) asks for it.
+- Start every workflow with `permissions: contents: read` and grant extra scopes per job; use OIDC (`id-token: write`) for cloud deploys instead of long-lived keys in secrets.
+- Never check out or run pull request code in a `pull_request_target` or `workflow_run` job; those run with secrets and a write token. Use `pull_request` for builds and tests.
 <!-- seniorkit:end id=security -->
 
 <!-- seniorkit:begin id=testing hash=186f5d381b6c -->
