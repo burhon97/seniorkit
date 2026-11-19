@@ -1,0 +1,16 @@
+# Facets detection must produce (SC1) and every issue planted in this fixture (SC3).
+# The audit benchmark requires exactly these findings: check id, file, and line (0 = file-level).
+facets:
+  build: [gradle]
+  framework: [ktor]
+  language: [kotlin]
+findings:
+  - { check: ai.missing-agents-md, file: "", line: 0 }
+  - { check: ai.missing-claude-md, file: "", line: 0 }
+  - { check: ai.no-hooks, file: "", line: 0 }
+  - { check: kotlin.cors-any-origin, file: "src/main/kotlin/com/example/Application.kt", line: 11 }
+  - { check: kotlin.no-gradle-wrapper, file: "", line: 0 }
+  - { check: kotlin.no-static-analysis, file: "", line: 0 }
+  - { check: kotlin.open-redirect, file: "src/main/kotlin/com/example/Application.kt", line: 13 }
+  - { check: quality.no-ci, file: "", line: 0 }
+  - { check: quality.no-tests, file: "", line: 0 }

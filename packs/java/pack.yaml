@@ -4,19 +4,22 @@ id: java
 version: 0.1.0
 name: Java (Spring Boot, Quarkus, Micronaut)
 detect:
-  # A pom.xml is a Java build; a Gradle build counts when it applies a Java plugin
-  # or the project has Java sources (a Kotlin-only Gradle build does not).
+  # A pom.xml is a Java build; a Gradle build counts when it has Java sources or applies
+  # the java or java-library plugin by name. Kotlin builds also use the Spring Boot,
+  # Quarkus, and Micronaut plugins and the java { toolchain } block, so those alone do not
+  # count: a Kotlin-only build gets the kotlin pack, a mixed one both.
   applies:
     - file_exists: pom.xml
     - glob: "src/main/java/**/*.java"
-    - content_regex: { files: "build.gradle*", pattern: '(?m)^\s*(?:id\s*\(?\s*["''](?:java|java-library|application|org\.springframework\.boot|io\.quarkus|io\.micronaut\.application)["'']|apply\s+plugin:\s*["'']java|java\s*\{|sourceCompatibility\b)' }
+    - glob: "*/src/main/java/**/*.java"
+    - content_regex: { files: "build.gradle*", pattern: '(?m)^\s*(?:id\s*\(?\s*["''](?:java|java-library)["'']|apply\s+plugin:\s*["'']java(?:-library)?["''])' }
   facets:
     - facet: language
       value: java
       any:
         - file_exists: pom.xml
         - glob: "**/*.java"
-        - content_regex: { files: "build.gradle*", pattern: '(?m)^\s*(?:id\s*\(?\s*["''](?:java|java-library|application)["'']|apply\s+plugin:\s*["'']java|java\s*\{|sourceCompatibility\b)' }
+        - content_regex: { files: "build.gradle*", pattern: '(?m)^\s*(?:id\s*\(?\s*["''](?:java|java-library)["'']|apply\s+plugin:\s*["'']java(?:-library)?["''])' }
     - facet: build
       value: maven
       any:
@@ -175,8 +178,10 @@ detect:
 # Commands the pre-commit hook runs before Claude commits (see verify in the schema).
 # Maven `verify` and Gradle `check` compile, run the tests, and run the linters bound to the build.
 verify:
+  # In a mixed Java and Kotlin build the kotlin pack runs the same build once.
   - name: build
     run: "{{jvm \"-B -q verify\" \"-q check\"}}"
+    when: 'language != "kotlin"'
 # No dep_audit: OWASP dependency-check needs a large NVD download, too slow for a commit hook.
 # The commands section points to it for CI instead.
 # Project sides this pack provides; each gets a <side>-dev and <side>-reviewer agent.

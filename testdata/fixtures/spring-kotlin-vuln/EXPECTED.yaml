@@ -1,0 +1,34 @@
+# Facets detection must produce (SC1) and every issue planted in this fixture (SC3).
+# The audit benchmark requires exactly these findings: check id, file, and line (0 = file-level).
+facets:
+  auth: [spring-security]
+  build: [gradle]
+  framework: [spring-boot]
+  language: [kotlin]
+findings:
+  - { check: ai.missing-agents-md, file: "", line: 0 }
+  - { check: ai.missing-claude-md, file: "", line: 0 }
+  - { check: ai.no-hooks, file: "", line: 0 }
+  - { check: kotlin.actuator-exposed, file: "src/main/resources/application.properties", line: 1 }
+  - { check: kotlin.command-injection, file: "src/main/kotlin/com/example/shop/ShopController.kt", line: 20 }
+  - { check: kotlin.cors-any-origin, file: "src/main/kotlin/com/example/shop/ShopController.kt", line: 14 }
+  - { check: kotlin.deserialization, file: "src/main/kotlin/com/example/shop/ShopController.kt", line: 23 }
+  - { check: kotlin.empty-catch, file: "src/main/kotlin/com/example/shop/SecurityConfig.kt", line: 25 }
+  - { check: kotlin.global-scope, file: "src/main/kotlin/com/example/shop/SecurityConfig.kt", line: 22 }
+  - { check: kotlin.insecure-random, file: "src/main/kotlin/com/example/shop/ShopController.kt", line: 39 }
+  - { check: kotlin.no-gradle-wrapper, file: "", line: 0 }
+  - { check: kotlin.no-static-analysis, file: "", line: 0 }
+  - { check: kotlin.open-redirect, file: "src/main/kotlin/com/example/shop/ShopController.kt", line: 32 }
+  - { check: kotlin.path-traversal, file: "src/main/kotlin/com/example/shop/ShopController.kt", line: 29 }
+  - { check: kotlin.println-logging, file: "src/main/kotlin/com/example/shop/SecurityConfig.kt", line: 24 }
+  - { check: kotlin.run-blocking, file: "src/main/kotlin/com/example/shop/SecurityConfig.kt", line: 23 }
+  - { check: kotlin.spring-csrf-disabled, file: "src/main/kotlin/com/example/shop/SecurityConfig.kt", line: 18 }
+  - { check: kotlin.spring-permit-all, file: "src/main/kotlin/com/example/shop/SecurityConfig.kt", line: 17 }
+  - { check: kotlin.sql-injection, file: "src/main/kotlin/com/example/shop/ShopController.kt", line: 17 }
+  - { check: kotlin.tls-trust-all, file: "src/main/kotlin/com/example/shop/SecurityConfig.kt", line: 31 }
+  - { check: kotlin.todo-left, file: "src/main/kotlin/com/example/shop/ShopController.kt", line: 43 }
+  - { check: kotlin.weak-cipher, file: "src/main/kotlin/com/example/shop/ShopController.kt", line: 36 }
+  - { check: kotlin.weak-hash, file: "src/main/kotlin/com/example/shop/ShopController.kt", line: 34 }
+  - { check: kotlin.xxe, file: "src/main/kotlin/com/example/shop/ShopController.kt", line: 26 }
+  - { check: quality.no-ci, file: "", line: 0 }
+  - { check: quality.no-tests, file: "", line: 0 }

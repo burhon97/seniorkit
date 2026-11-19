@@ -42,6 +42,15 @@ func IsTestFile(p string) bool {
 	if strings.HasSuffix(base, "Test.php") {
 		return true
 	}
+	// Kotlin: FooTest.kt; Android and Multiplatform test source sets.
+	if strings.HasSuffix(base, "Test.kt") || strings.HasSuffix(base, "Tests.kt") {
+		return true
+	}
+	for _, set := range []string{"androidTest", "commonTest", "jvmTest", "androidUnitTest", "iosTest", "testFixtures"} {
+		if strings.Contains(p, "/"+set+"/") || strings.HasPrefix(p, set+"/") {
+			return true
+		}
+	}
 	// Rust: a tests.rs module file and foo_test.rs; integration tests live in tests/.
 	if strings.HasSuffix(base, ".rs") {
 		stem := strings.TrimSuffix(base, ".rs")

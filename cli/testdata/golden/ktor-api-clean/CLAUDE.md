@@ -1,0 +1,58 @@
+<!-- seniorkit:begin id=intro hash=82ab49b35507 -->
+# CLAUDE.md
+
+Project guidance for Claude Code. Blocks between `seniorkit` markers are managed by
+SeniorKit (`seniorkit update`); add your own rules outside them and they are kept.
+<!-- seniorkit:end id=intro -->
+
+<!-- seniorkit:begin id=communication hash=7f01d9ae4564 -->
+## Communication
+
+- Keep replies short and clear: lead with the result, then only what the user needs to decide or do.
+- Use plain words; explain any technical term in a few words. No filler, and do not repeat the question or earlier answers.
+- Prefer a short list or table over long paragraphs; show code or command output only when it matters.
+<!-- seniorkit:end id=communication -->
+
+<!-- seniorkit:begin id=stack hash=7ed452428040 -->
+## Stack
+
+- Ktor server in Kotlin with Exposed on PostgreSQL.
+<!-- seniorkit:end id=stack -->
+
+<!-- seniorkit:begin id=commands hash=7c33f3b82108 -->
+## Commands
+
+- Build, test, and lint: `./gradlew check`
+- One test class: `./gradlew test --tests '*NoteServiceTest'`
+- Before calling a task done, run the build command above and fix every failure and warning it reports.
+<!-- seniorkit:end id=commands -->
+
+<!-- seniorkit:begin id=architecture hash=3023d7c7fc1f -->
+## Architecture
+
+- Model absence with nullable types and handle it (`?.`, `?:`, early return); never use `!!` to silence the compiler, and keep `lateinit` for framework-injected fields only.
+- Prefer `val`, read-only collections, and `data class` for values; model closed sets of states and results with `sealed` types and exhaustive `when`.
+- Use structured concurrency: launch in a lifecycle scope, never `GlobalScope`; mark blocking I/O with `withContext(Dispatchers.IO)`; never block inside a coroutine or use `runBlocking` outside `main` and tests.
+- Group routes by feature in `Route` extension functions, keep handlers thin, put logic in services, and install plugins (auth, serialization, StatusPages) once in `Application` modules.
+- Ask before adding a dependency; declare it in the version catalog (`gradle/libs.versions.toml`) when the project has one, and prefer the libraries already used.
+- Follow the Kotlin coding conventions and the existing package layout; one public class per file, named like the file.
+<!-- seniorkit:end id=architecture -->
+
+<!-- seniorkit:begin id=security hash=1a7d942c9e00 -->
+## Security
+
+- Validate every request at the boundary (`RequestValidation` or explicit checks on the received DTO) and reject unknown or oversized input.
+- Never build SQL with string templates or `+`; bind parameters (the Exposed DSL).
+- Wrap protected routes in `authenticate { }` and check in the handler or service that the principal may act on the specific record.
+- Never hardcode secrets, keys, or passwords; read them from the environment or a secret store.
+- Never use MD5, SHA-1, DES, ECB, or kotlin.random for security; use SecureRandom, AES-GCM, and a password hasher, and never turn off TLS verification.
+- Return generic error bodies from one handler (the StatusPages plugin); never send exception messages or stack traces to clients.
+<!-- seniorkit:end id=security -->
+
+<!-- seniorkit:begin id=testing hash=799302cdb173 -->
+## Testing
+
+- Add or update tests for every behavior change: `testApplication { }` with a test client for HTTP, plain unit tests for services.
+- Prefer fakes for your own interfaces; never mock the class under test or data classes.
+- Test the failure paths too: invalid input, missing permissions, network and database errors, and empty states.
+<!-- seniorkit:end id=testing -->
