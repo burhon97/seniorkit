@@ -15,6 +15,8 @@ type Command struct {
 	Pack string
 	Name string
 	Argv []string
+	// Args are globs whose matching files the hook appends to Argv.
+	Args []string
 	// Dir is the workspace directory to run in, relative to the root.
 	Dir string
 }
@@ -72,6 +74,7 @@ type roleEntry struct {
 type verifyEntry struct {
 	conditional
 	name string
+	args []string
 }
 
 type auditEntry struct {
@@ -117,7 +120,7 @@ func NewAssets(packs []*pack.Pack) (*Assets, error) {
 				errs = append(errs, err)
 				continue
 			}
-			a.verify = append(a.verify, verifyEntry{c, v.Name})
+			a.verify = append(a.verify, verifyEntry{c, v.Name, v.Args})
 		}
 		for i, d := range p.DepAudit {
 			c, err := compile(p.ID, fmt.Sprintf("%s dep_audit %d", p.ID, i), d.When, d.Run)
@@ -191,7 +194,7 @@ func (a *Assets) Verify(applied []string, d Data) ([]Command, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Command{Pack: v.pack, Name: v.name, Argv: strings.Fields(s)})
+		out = append(out, Command{Pack: v.pack, Name: v.name, Argv: strings.Fields(s), Args: v.args})
 	}
 	return out, nil
 }

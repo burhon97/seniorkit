@@ -49,6 +49,7 @@ const (
 	minKotlinTypes  = 15              // SC24
 	minSwiftTypes   = 15              // SC25
 	minDartTypes    = 15              // SC26
+	minShellTypes   = 10              // SC27
 	propertyTest    = "TestPropertyUserTextPreserved"
 )
 
@@ -133,6 +134,7 @@ func main() {
 		{"SC24", fmt.Sprintf("Kotlin fixtures meet SC1-SC4 and SC14 with >= %d Kotlin issue types", minKotlinTypes)},
 		{"SC25", fmt.Sprintf("Swift fixtures meet SC1-SC4 and SC14 with >= %d Swift issue types", minSwiftTypes)},
 		{"SC26", fmt.Sprintf("Dart fixtures meet SC1-SC4 and SC14 with >= %d Dart issue types", minDartTypes)},
+		{"SC27", fmt.Sprintf("Shell fixtures meet SC1-SC4 and SC14 with >= %d Shell issue types", minShellTypes)},
 	} {
 		sc[c[0]] = &result{id: c[0], title: c[1]}
 	}
@@ -217,6 +219,7 @@ func main() {
 	checkStack(sc, sc["SC24"], "Kotlin", "kotlin", minKotlinTypes, names, issueTypes)
 	checkStack(sc, sc["SC25"], "Swift", "swift", minSwiftTypes, names, issueTypes)
 	checkStack(sc, sc["SC26"], "Dart", "dart", minDartTypes, names, issueTypes)
+	checkStackFacet(sc, sc["SC27"], "Shell", "shell", "bash", "shell", minShellTypes, names, issueTypes)
 	if len(issueTypes) < minIssueTypes {
 		sc["SC3"].failf("vulnerable fixtures exercise %d issue types", len(issueTypes))
 	}
@@ -225,7 +228,7 @@ func main() {
 	checkBaseline(sc["SC15"], work)
 
 	failed := 0
-	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7", "SC8", "SC11", "SC14", "SC15", "SC17", "SC18", "SC19", "SC20", "SC21", "SC22", "SC23", "SC24", "SC25", "SC26"} {
+	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7", "SC8", "SC11", "SC14", "SC15", "SC17", "SC18", "SC19", "SC20", "SC21", "SC22", "SC23", "SC24", "SC25", "SC26", "SC27"} {
 		r := sc[id]
 		status := "PASS"
 		if len(r.fails) > 0 {
@@ -399,13 +402,20 @@ func checkSARIF(r *result, schema *jsonschema.Schema, name, dir string) {
 // at least minTypes of the pack's checks. lang is the language facet value
 // and the pack id that prefixes its check ids.
 func checkStack(sc map[string]*result, r *result, name, lang string, minTypes int, names []string, issueTypes map[string]bool) {
+	checkStackFacet(sc, r, name, "language", lang, lang, minTypes, names, issueTypes)
+}
+
+// checkStackFacet is checkStack for fixtures selected by any facet (the shell
+// add-on has no language facet of its own); prefix is the pack's check id prefix.
+func checkStackFacet(sc map[string]*result, r *result, name, facet, value, prefix string, minTypes int, names []string, issueTypes map[string]bool) {
+	lang := prefix
 	var fixtures []string
 	for _, n := range names {
 		exp, err := readExpected(n)
 		if err != nil {
 			fatal(err)
 		}
-		if slices.Contains(exp.Facets["language"], lang) {
+		if slices.Contains(exp.Facets[facet], value) {
 			fixtures = append(fixtures, n)
 		}
 	}

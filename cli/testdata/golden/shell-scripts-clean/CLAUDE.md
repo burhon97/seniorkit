@@ -1,0 +1,48 @@
+<!-- seniorkit:begin id=intro hash=82ab49b35507 -->
+# CLAUDE.md
+
+Project guidance for Claude Code. Blocks between `seniorkit` markers are managed by
+SeniorKit (`seniorkit update`); add your own rules outside them and they are kept.
+<!-- seniorkit:end id=intro -->
+
+<!-- seniorkit:begin id=communication hash=7f01d9ae4564 -->
+## Communication
+
+- Keep replies short and clear: lead with the result, then only what the user needs to decide or do.
+- Use plain words; explain any technical term in a few words. No filler, and do not repeat the question or earlier answers.
+- Prefer a short list or table over long paragraphs; show code or command output only when it matters.
+<!-- seniorkit:end id=communication -->
+
+<!-- seniorkit:begin id=stack hash=acfd975ca64a -->
+## Stack
+
+- Shell scripts (bash), tested with Bats.
+<!-- seniorkit:end id=stack -->
+
+<!-- seniorkit:begin id=commands hash=294084e762ea -->
+## Commands
+
+- Check shell scripts: `shellcheck path/to/script.sh` and `shfmt -d path/to/script.sh`; tests: `bats -r test`.
+<!-- seniorkit:end id=commands -->
+
+<!-- seniorkit:begin id=architecture hash=983196292d51 -->
+## Architecture
+
+- Start Bash scripts with `#!/usr/bin/env bash` and `set -euo pipefail`; quote every expansion (`"$var"`, `"${arr[@]}"`) and use `[[ ]]`, `local`, and functions instead of long top-level code.
+- Scripts with `#!/bin/sh` stay POSIX (no arrays, `[[`, or `local`); prefer Bash for anything non-trivial, and a real language once a script needs data structures or passes ~200 lines.
+- Create temporary files and directories with `mktemp` and remove them in `trap cleanup EXIT`; guard destructive commands on variables with `${VAR:?}`.
+<!-- seniorkit:end id=architecture -->
+
+<!-- seniorkit:begin id=security hash=8071773cef4c -->
+## Security
+
+- Never `eval` or `Invoke-Expression` text from variables, arguments, or downloads, and never pass unquoted user input to commands; build argument lists as arrays.
+- Never pipe a download into a shell or turn off TLS checks (`curl -k`, `--no-check-certificate`, `-SkipCertificateCheck`); download, verify a pinned checksum, then run.
+- Never hardcode secrets in scripts, echo them, or pass them as command-line arguments (visible in `ps`); read them from the environment or a secret manager, and avoid `set -x` around them.
+<!-- seniorkit:end id=security -->
+
+<!-- seniorkit:begin id=testing hash=8aab2f9aa7d0 -->
+## Testing
+
+- Add or update Bats tests (`@test`) for every behavior change in a script, including the failure paths (missing tools, bad arguments, unset variables).
+<!-- seniorkit:end id=testing -->

@@ -140,7 +140,8 @@ func Agents(set AgentSet, h Host) ([]File, error) {
 func sideData(side Side, skills []model.Skill, kind string) agentData {
 	data := agentData{Role: side.Role, Stack: side.Stack, Dirs: side.Dirs}
 	for _, s := range skills {
-		if (side.Role != "" && s.Role != side.Role) || !slices.Contains(s.Agents, kind) {
+		// A skill without a role (from an add-on pack) belongs to every side.
+		if (side.Role != "" && s.Role != "" && s.Role != side.Role) || !slices.Contains(s.Agents, kind) {
 			continue
 		}
 		name, desc := skillMeta(s)

@@ -20,10 +20,14 @@ const schemaPath = "schema/pack.schema.json"
 
 // Pack is a parsed, validated stack pack.
 type Pack struct {
-	Schema   int        `yaml:"schema"`
-	ID       string     `yaml:"id"`
-	Version  string     `yaml:"version"`
-	Name     string     `yaml:"name"`
+	Schema  int    `yaml:"schema"`
+	ID      string `yaml:"id"`
+	Version string `yaml:"version"`
+	Name    string `yaml:"name"`
+	// Addon marks a pack for code that lives inside other projects (shell
+	// scripts, SQL): it adds rules, checks, and skills without sides of its
+	// own, and its role-less skills go to every side's agents.
+	Addon    bool       `yaml:"addon"`
 	Detect   Detect     `yaml:"detect"`
 	Rules    []Rule     `yaml:"rules"`
 	Verify   []Verify   `yaml:"verify"`
@@ -108,6 +112,10 @@ type Verify struct {
 	Name string `yaml:"name"`
 	Run  string `yaml:"run"`
 	When string `yaml:"when"`
+	// Args are globs: the hook appends the matching project files to the
+	// command (linters such as shellcheck take files, and there is no shell
+	// to expand a glob), and skips the step when none match.
+	Args []string `yaml:"args"`
 }
 
 // DepAudit is a dependency audit the dep-audit hook runs when a commit
@@ -384,7 +392,7 @@ func (p *Pack) check() error {
 		if !strings.HasPrefix(sk.ID, p.ID+"-") {
 			errs = append(errs, fmt.Errorf("/skills/%d/id: %q must start with %q", i, sk.ID, p.ID+"-"))
 		}
-		if _, ok := p.Roles[sk.Role]; !ok {
+		if _, ok := p.Roles[sk.Role]; sk.Role != "" && !ok {
 			errs = append(errs, fmt.Errorf("/skills/%d/role: %q is not one of the pack's roles", i, sk.Role))
 		}
 	}
