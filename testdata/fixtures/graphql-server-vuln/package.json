@@ -1,0 +1,10 @@
+{
+  "name": "graphql-server-vuln",
+  "private": true,
+  "dependencies": {
+    "@apollo/server": "5.0.0",
+    "graphql-yoga": "5.13.4",
+    "graphql-request": "7.2.0",
+    "graphql": "16.11.0"
+  }
+}

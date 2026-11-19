@@ -1,0 +1,260 @@
+# GraphQL add-on pack: schemas, servers, and clients in any language (Apollo, Yoga, NestJS,
+# Strawberry, Graphene, gqlgen, Spring for GraphQL, Hot Chocolate, async-graphql, Lighthouse).
+schema: 1
+id: graphql
+version: 0.1.0
+name: GraphQL
+addon: true
+detect:
+  # Schema and operation files, or a GraphQL server or client library in a manifest.
+  applies:
+    - glob: "**/*.graphql"
+    - glob: "**/*.graphqls"
+    - glob: "**/*.gql"
+    - content_regex: { files: "**/package.json", pattern: '"(?:graphql|@apollo/server|apollo-server[\w-]*|graphql-yoga|@apollo/client|urql|@urql/[\w-]+|react-relay|graphql-request|@nestjs/graphql|mercurius|graphql-http|express-graphql|graphql-helix)"\s*:' }
+    - content_regex: { files: "**/pyproject.toml", pattern: '(?im)(?:^|["''\s,\[])(?:strawberry-graphql|graphene|graphene-django|ariadne)\b' }
+    - content_regex: { files: "**/requirements*.txt", pattern: '(?im)(?:^|["''\s,\[])(?:strawberry-graphql|graphene|graphene-django|ariadne)\b' }
+    - content_regex: { files: "**/Pipfile", pattern: '(?im)(?:^|["''\s,\[])(?:strawberry-graphql|graphene|graphene-django|ariadne)\b' }
+    - content_regex: { files: "**/go.mod", pattern: 'github\.com/(?:99designs/gqlgen|graph-gophers/graphql-go|graphql-go/graphql)' }
+    - content_regex: { files: "**/pom.xml", pattern: 'spring-boot-starter-graphql|graphql-java|graphql-kotlin|netflix\.graphql\.dgs' }
+    - content_regex: { files: "**/build.gradle", pattern: 'spring-boot-starter-graphql|graphql-java|graphql-kotlin|netflix\.graphql\.dgs' }
+    - content_regex: { files: "**/build.gradle.kts", pattern: 'spring-boot-starter-graphql|graphql-java|graphql-kotlin|netflix\.graphql\.dgs' }
+    - content_regex: { files: "**/*.csproj", pattern: 'HotChocolate' }
+    - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^\s*(?:async-graphql|juniper)\s*=' }
+    - content_regex: { files: "**/composer.json", pattern: '"(?:nuwave/lighthouse|webonyx/graphql-php|rebing/graphql-laravel)"' }
+  facets:
+    - facet: graphql_server
+      value: apollo
+      any:
+        - content_regex: { files: "**/package.json", pattern: '"(?:@apollo/server|apollo-server[\w-]*)"\s*:' }
+    - facet: graphql_server
+      value: yoga
+      any:
+        - content_regex: { files: "**/package.json", pattern: '"graphql-yoga"\s*:' }
+    - facet: graphql_server
+      value: nestjs
+      any:
+        - content_regex: { files: "**/package.json", pattern: '"@nestjs/graphql"\s*:' }
+    - facet: graphql_server
+      value: mercurius
+      any:
+        - content_regex: { files: "**/package.json", pattern: '"mercurius"\s*:' }
+    - facet: graphql_server
+      value: graphql-http
+      any:
+        - content_regex: { files: "**/package.json", pattern: '"(?:graphql-http|express-graphql|graphql-helix)"\s*:' }
+    - facet: graphql_server
+      value: strawberry
+      any:
+        - content_regex: { files: "**/pyproject.toml", pattern: '(?im)(?:^|["''\s,\[])strawberry-graphql\b' }
+        - content_regex: { files: "**/requirements*.txt", pattern: '(?im)(?:^|["''\s,\[])strawberry-graphql\b' }
+        - content_regex: { files: "**/Pipfile", pattern: '(?im)(?:^|["''\s,\[])strawberry-graphql\b' }
+    - facet: graphql_server
+      value: graphene
+      any:
+        - content_regex: { files: "**/pyproject.toml", pattern: '(?im)(?:^|["''\s,\[])graphene(?:-django)?\b' }
+        - content_regex: { files: "**/requirements*.txt", pattern: '(?im)(?:^|["''\s,\[])graphene(?:-django)?\b' }
+        - content_regex: { files: "**/Pipfile", pattern: '(?im)(?:^|["''\s,\[])graphene(?:-django)?\b' }
+    - facet: graphql_server
+      value: ariadne
+      any:
+        - content_regex: { files: "**/pyproject.toml", pattern: '(?im)(?:^|["''\s,\[])ariadne\b' }
+        - content_regex: { files: "**/requirements*.txt", pattern: '(?im)(?:^|["''\s,\[])ariadne\b' }
+        - content_regex: { files: "**/Pipfile", pattern: '(?im)(?:^|["''\s,\[])ariadne\b' }
+    - facet: graphql_server
+      value: gqlgen
+      any:
+        - content_regex: { files: "**/go.mod", pattern: 'github\.com/99designs/gqlgen' }
+        - file_exists: gqlgen.yml
+    - facet: graphql_server
+      value: spring-graphql
+      any:
+        - content_regex: { files: "**/pom.xml", pattern: 'spring-boot-starter-graphql|netflix\.graphql\.dgs' }
+        - content_regex: { files: "**/build.gradle", pattern: 'spring-boot-starter-graphql|netflix\.graphql\.dgs' }
+        - content_regex: { files: "**/build.gradle.kts", pattern: 'spring-boot-starter-graphql|netflix\.graphql\.dgs' }
+    - facet: graphql_server
+      value: hotchocolate
+      any:
+        - content_regex: { files: "**/*.csproj", pattern: 'HotChocolate\.AspNetCore' }
+    - facet: graphql_server
+      value: async-graphql
+      any:
+        - content_regex: { files: "**/Cargo.toml", pattern: '(?m)^\s*async-graphql\s*=' }
+    - facet: graphql_server
+      value: lighthouse
+      any:
+        - content_regex: { files: "**/composer.json", pattern: '"nuwave/lighthouse"' }
+    - facet: graphql_client
+      value: apollo-client
+      any:
+        - content_regex: { files: "**/package.json", pattern: '"@apollo/client"\s*:' }
+    - facet: graphql_client
+      value: urql
+      any:
+        - content_regex: { files: "**/package.json", pattern: '"(?:urql|@urql/[\w-]+)"\s*:' }
+    - facet: graphql_client
+      value: relay
+      any:
+        - content_regex: { files: "**/package.json", pattern: '"react-relay"\s*:' }
+    - facet: graphql_client
+      value: graphql-request
+      any:
+        - content_regex: { files: "**/package.json", pattern: '"graphql-request"\s*:' }
+    - facet: graphql_codegen
+      value: graphql-codegen
+      any:
+        - glob: "codegen.ts"
+        - glob: "codegen.yml"
+        - glob: "codegen.yaml"
+        - glob: "codegen.json"
+        - content_regex: { files: "**/package.json", pattern: '"@graphql-codegen/cli"' }
+    - facet: lint
+      value: graphql-eslint
+      any:
+        - content_regex: { files: "**/package.json", pattern: '"@graphql-eslint/eslint-plugin"' }
+skills:
+  - id: graphql-schema
+    template: templates/skills/graphql-schema.md
+    when: 'graphql_server'
+    role: backend
+    agents: [dev, reviewer]
+  - id: graphql-server
+    template: templates/skills/graphql-server.md
+    when: 'graphql_server'
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: graphql-client
+    template: templates/skills/graphql-client.md
+    when: 'graphql_client'
+    role: frontend
+    agents: [dev, reviewer]
+# Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
+checks:
+  - id: graphql.no-depth-limit
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: GraphQL server without a query depth or complexity limit
+    when: 'graphql_server'
+    fix: "Limit query depth and cost (graphql-armor or graphql-depth-limit for JS, QueryDepthLimiter for Strawberry, FixedComplexityLimit for gqlgen, max-query-depth for Spring, MaxAllowedExecutionDepth for Hot Chocolate); one nested query can otherwise load the whole database."
+    absent_regex:
+      files: ["**/*.ts", "**/*.js", "**/*.mjs", "**/*.py", "**/*.go", "**/*.java", "**/*.kt", "**/*.cs", "**/*.rs", "**/*.php", "**/application*.properties", "**/application*.yml", "**/application*.yaml", "config/lighthouse.php", "package.json"]
+      pattern: '(?i)depth[_-]?limit|max[_-]?(?:query[_-]?)?depth|maxAllowedExecutionDepth|complexity[_-]?limit|max[_-]?complexity|cost[_-]?(?:analysis|limit)|QueryDepthLimiter|FixedComplexityLimit|graphql-armor|query_complexity|limit_depth|limit_complexity|max-query-(?:depth|complexity)'
+  - id: graphql.introspection-enabled
+    category: security
+    severity: low
+    confidence: 0.6
+    title: Introspection turned on unconditionally
+    fix: "Enable introspection only outside production (`introspection: process.env.NODE_ENV !== 'production'`), or serve the schema to trusted clients only; it hands attackers the full API map."
+    regex:
+      files: ["**/*.ts", "**/*.js", "**/*.mjs", "**/*.go", "**/*.py", "**/application*.properties", "**/application*.yml", "**/application*.yaml"]
+      exclude: ["**/*.test.*", "**/*.spec.*", "**/examples/**", "**/example/**", "**/_examples/**"]
+      pattern: '(?im)\bintrospection\s*:\s*true\b|\.Use\(\s*extension\.Introspection\{\s*\}\s*\)|graphql\.schema\.introspection\.enabled\s*[=:]\s*true|^\s*introspection:\s*\n\s*enabled:\s*true'
+  - id: graphql.graphiql-enabled
+    category: security
+    severity: low
+    confidence: 0.6
+    title: GraphiQL or Playground served unconditionally
+    fix: "Serve the in-browser IDE only in development (`graphiql: settings.DEBUG`, `graphiql: process.env.NODE_ENV !== 'production'`, `spring.graphql.graphiql.enabled` in a dev profile)."
+    regex:
+      files: ["**/*.ts", "**/*.js", "**/*.mjs", "**/*.py", "**/application.properties", "**/application.yml", "**/application.yaml"]
+      exclude: ["**/*.test.*", "**/*.spec.*", "**/examples/**", "**/example/**", "**/_examples/**"]
+      pattern: '(?i)\bgraphiql\s*[:=]\s*true\b|\bplayground\s*:\s*true\b|graphql\.graphiql\.enabled\s*[=:]\s*true|ApolloServerPluginLandingPageGraphQLPlayground\s*\('
+  - id: graphql.error-details
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: GraphQL errors return stack traces or internal details
+    fix: "Keep stack traces and exception details out of responses (`includeStacktraceInErrorResponses: false`, `maskedErrors: true`, `IncludeExceptionDetails = false`); log them on the server and return a safe message and an error code."
+    regex:
+      files: ["**/*.ts", "**/*.js", "**/*.mjs", "**/*.cs", "**/*.py"]
+      exclude: ["**/*.test.*", "**/*.spec.*"]
+      pattern: '\bincludeStacktraceInErrorResponses\s*:\s*true\b|\bmaskedErrors\s*:\s*false\b|\bIncludeExceptionDetails\s*=\s*true\b|\bdebug\s*=\s*True\b[^\n]*\b(?:GraphQL|graphql_app|GraphQLRouter|GraphQLView)'
+  - id: graphql.csrf-disabled
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Apollo Server CSRF prevention turned off
+    fix: "Remove `csrfPrevention: false`; without it, a simple cross-site GET or form POST can run queries and mutations with the user's cookies."
+    regex:
+      files: ["**/*.ts", "**/*.js", "**/*.mjs"]
+      pattern: '\bcsrfPrevention\s*:\s*false\b'
+  - id: graphql.batching-unlimited
+    category: security
+    severity: low
+    confidence: 0.6
+    title: Batched requests allowed without a limit
+    fix: "Turn batching off unless clients need it, or cap the batch size (`batching: { limit: 10 }` in Yoga); one HTTP request with hundreds of operations bypasses rate limits."
+    regex:
+      files: ["**/*.ts", "**/*.js", "**/*.mjs"]
+      pattern: '\ballowBatchedHttpRequests\s*:\s*true\b|\bbatching\s*:\s*true\b'
+  - id: graphql.interpolated-query
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Value pasted into a GraphQL query string
+    fix: "Pass values as variables (`query($id: ID!) { user(id: $id) { name } }` with `variables: { id }`); interpolated arguments break on quotes and let callers inject fields."
+    regex:
+      files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.vue", "**/*.svelte"]
+      exclude: ["**/*.test.*", "**/*.spec.*", "**/__generated__/**", "**/generated/**", "**/gql/**"]
+      # An argument whose value is a ${...} inside a template literal that reads as GraphQL.
+      pattern: '`[^`]*\b(?:query|mutation|subscription)\b[^`]*\(\s*\w+\s*:\s*\\?"?\$\{[^`]*`'
+  - id: graphql.deprecated-no-reason
+    category: quality
+    severity: low
+    confidence: 0.9
+    title: Field deprecated without a reason
+    fix: "Say what to use instead: `@deprecated(reason: \"Use fullName.\")`; clients see the reason in their tools."
+    regex:
+      files: ["**/*.graphql", "**/*.graphqls", "**/*.gql"]
+      exclude: ["**/node_modules/**", "**/generated/**", "**/__generated__/**"]
+      pattern: '(?m)@deprecated\b(?:[ \t]*(?:#[^\n]*)?\n|[ \t]+[^(\s]|[ \t]*$)'
+rules:
+  - id: graphql.stack.api
+    section: stack
+    level: info
+    text: "GraphQL{{if facet \"graphql_server\"}} API ({{facet \"graphql_server\"}}){{end}}{{if facet \"graphql_client\"}}; client: {{facet \"graphql_client\"}}{{end}}{{if has \"graphql_codegen\" \"graphql-codegen\"}}; types from GraphQL Code Generator{{end}}."
+  - id: graphql.commands.codegen
+    section: commands
+    level: info
+    when: 'graphql_codegen == "graphql-codegen"'
+    text: "After changing the schema or an operation, regenerate types: `npx graphql-codegen` (check with `npx graphql-codegen --check`)."
+  - id: graphql.architecture.schema
+    section: architecture
+    level: must
+    when: 'graphql_server'
+    text: "Design the schema for clients: domain names, not tables; non-null only where always present; one input type per mutation and a payload type back; cursor connections (`first`/`after`) for any list that can grow."
+  - id: graphql.architecture.evolve
+    section: architecture
+    level: must
+    when: 'graphql_server'
+    text: "Evolve the schema without breaking clients: add fields and types, mark old ones `@deprecated(reason: ...)`, and remove them only after clients stop using them; never change a field's type or nullability in place."
+  - id: graphql.architecture.resolvers
+    section: architecture
+    level: must
+    when: 'graphql_server'
+    text: "Keep resolvers thin (business logic in services) and batch data loading with DataLoader (or the framework's batch loaders) so a list of N items never makes N+1 queries."
+  - id: graphql.architecture.client
+    section: architecture
+    level: should
+    when: 'graphql_client'
+    text: "Colocate fragments with the components that use them, pass values as variables, and use generated types for every operation{{if has \"graphql_client\" \"apollo-client\"}}; keep `id` and `__typename` in selections so the cache normalizes{{end}}."
+  - id: graphql.security.authz
+    section: security
+    level: must
+    when: 'graphql_server'
+    text: "Authorize in resolvers or the services they call, per object and field, not only at the HTTP endpoint; nested fields reach data the top-level query did not."
+  - id: graphql.security.limits
+    section: security
+    level: never
+    when: 'graphql_server'
+    text: "Never expose the API without depth and complexity limits, a timeout, and capped list sizes, or with introspection, GraphiQL, and stack traces turned on in production."
+  - id: graphql.security.variables
+    section: security
+    level: never
+    text: "Never build a GraphQL document by pasting values into the query string; pass them as variables."
+  - id: graphql.testing.api
+    section: testing
+    level: should
+    when: 'graphql_server'
+    text: "Test operations end to end against the schema (queries, mutations, and their errors), including an unauthorized caller and a query that exceeds the depth limit."

@@ -1,0 +1,10 @@
+# Facets detection must produce (SC1). A clean fixture plants no issues.
+facets:
+  graphql_codegen: [graphql-codegen]
+  graphql_server: [apollo]
+  language: [typescript]
+  lint: [eslint]
+  package_manager: [npm]
+  script: [build, codegen, lint, start, test]
+  test: [vitest]
+  typechecker: [tsc]
