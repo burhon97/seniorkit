@@ -67,7 +67,11 @@ func Detect(idx *scan.FileIndex, packs []*pack.Pack) (*Result, error) {
 		return res, err
 	}
 	var wss []Workspace
-	if len(res.Packs) > 0 {
+	root, err := rootIsWorkspace(idx, packs, res)
+	if err != nil {
+		return nil, err
+	}
+	if root {
 		wss = append(wss, workspaceOf("", res, idx))
 	}
 	for _, dir := range idx.Workspaces {
@@ -112,6 +116,33 @@ func Detect(idx *scan.FileIndex, packs []*pack.Pack) (*Result, error) {
 	})
 	res.normalize()
 	return res, nil
+}
+
+// rootIsWorkspace reports whether the monorepo root is a package of its own:
+// a stack pack applies there, or an add-on pack (shell, SQL) matches files
+// outside every workspace. An add-on that only sees api/migrations/*.sql
+// belongs to api/, not the root.
+func rootIsWorkspace(idx *scan.FileIndex, packs []*pack.Pack, res *Result) (bool, error) {
+	var addons []*pack.Pack
+	for _, ref := range res.Packs {
+		i := slices.IndexFunc(packs, func(p *pack.Pack) bool { return p.ID == ref.ID })
+		if i < 0 || !packs[i].Addon {
+			return true, nil
+		}
+		addons = append(addons, packs[i])
+	}
+	if len(addons) == 0 {
+		return false, nil
+	}
+	outside, err := idx.Outside()
+	if err != nil {
+		return false, err
+	}
+	r, err := detectOne(outside, addons)
+	if err != nil {
+		return false, err
+	}
+	return len(r.Packs) > 0, nil
 }
 
 func workspaceOf(dir string, r *Result, idx *scan.FileIndex) Workspace {

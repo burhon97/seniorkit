@@ -1,0 +1,7 @@
+# Facets detection must produce (SC1). A clean fixture plants no issues.
+facets:
+  database: [postgres]
+  lint: [sqlfluff]
+  migrations: [dbmate]
+  sql_code: [routines]
+  test: [pgtap]

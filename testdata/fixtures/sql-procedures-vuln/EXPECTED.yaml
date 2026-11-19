@@ -1,0 +1,28 @@
+# Facets detection must produce (SC1) and every issue planted in this fixture (SC3).
+# The audit benchmark requires exactly these findings: check id, file, and line (0 = file-level).
+facets:
+  database: [oracle, postgres, sqlserver]
+  sql_code: [routines]
+findings:
+  - { check: ai.missing-agents-md, file: "", line: 0 }
+  - { check: ai.missing-claude-md, file: "", line: 0 }
+  - { check: ai.no-hooks, file: "", line: 0 }
+  - { check: quality.no-ci, file: "", line: 0 }
+  - { check: sql.delete-all-rows, file: "db/migrations/0002_users.sql", line: 2 }
+  - { check: sql.dynamic-sql-concat, file: "db/migrations/0003_functions.sql", line: 3 }
+  - { check: sql.dynamic-sql-concat, file: "oracle/billing.pkb", line: 4 }
+  - { check: sql.float-money, file: "db/migrations/0002_users.sql", line: 5 }
+  - { check: sql.format-unsafe-placeholder, file: "db/migrations/0003_functions.sql", line: 4 }
+  - { check: sql.grant-too-broad, file: "db/migrations/0002_users.sql", line: 4 }
+  - { check: sql.grant-too-broad, file: "procs/search.sql", line: 11 }
+  - { check: sql.hardcoded-password, file: "db/migrations/0002_users.sql", line: 3 }
+  - { check: sql.index-locks-table, file: "db/migrations/0002_users.sql", line: 1 }
+  - { check: sql.security-definer-search-path, file: "db/migrations/0003_functions.sql", line: 1 }
+  - { check: sql.superuser-role, file: "db/migrations/0002_users.sql", line: 3 }
+  - { check: sql.swallowed-exception, file: "oracle/billing.pkb", line: 6 }
+  - { check: sql.swallowed-exception, file: "procs/search.sql", line: 6 }
+  - { check: sql.trustworthy-on, file: "procs/search.sql", line: 10 }
+  - { check: sql.tsql-exec-concat, file: "procs/search.sql", line: 4 }
+  - { check: sql.tsql-exec-concat, file: "procs/search.sql", line: 5 }
+  - { check: sql.view-select-star, file: "db/migrations/0002_users.sql", line: 6 }
+  - { check: sql.xp-cmdshell, file: "procs/search.sql", line: 9 }

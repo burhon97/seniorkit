@@ -34,7 +34,7 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Before calling a task done, run Clippy with `-D warnings`, the tests, and `cargo fmt --check`, and fix every failure; never silence a lint with `#[allow]` without a comment saying why.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=34410dfe9fd7 -->
+<!-- seniorkit:begin id=architecture hash=b10c0d50021f -->
 ## Architecture
 
 - Return `Result` and propagate with `?`: typed error enums (`thiserror`) in libraries. Never `unwrap()` fallible I/O or input.
@@ -49,9 +49,12 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Read configuration once at startup into a typed struct (env vars or a config file), fail fast on missing values, and add every new environment variable to `.env.example`.
 - Log with `tracing` (`#[instrument]`, fields like `user_id = %id`), not `println!`; never log secrets, tokens, or full request bodies.
 - Keep the public API small and documented (`///` with an example on every `pub` item), implement common traits (`Debug`, `Clone`, `PartialEq`, `Default`) where they make sense, and mark growing enums `#[non_exhaustive]`.
+- Change the schema only with a new migration; never edit one that has run. Keep each migration safe on a live database: add columns nullable or with a default, backfill in batches, and split renames and drops into expand-then-contract steps.
+- Let the database enforce the data: primary keys, `NOT NULL`, foreign keys (with an index on the referencing column), `UNIQUE`, and `CHECK`; use `NUMERIC` for money and time-zone-aware timestamps.
+- Name the columns you read and write (no `SELECT *` in views, procedures, or app queries), and check new queries on large tables with `EXPLAIN` before they ship.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=6622e6aea928 -->
+<!-- seniorkit:begin id=security hash=ed2ddab25613 -->
 ## Security
 
 - Never build SQL with `format!` or `+`: bind values (`sqlx::query!` or `.bind()`) and pick identifiers such as tables and sort columns from an allowlist.
@@ -65,9 +68,11 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Resolve user-supplied paths against a base directory and reject `..`, absolute paths, and symlinks out of it; use `enclosed_name()` for zip entries and generated names for uploads.
 - Allow CORS only for configured origins, mark cookies `Secure`, `HttpOnly`, and `SameSite`, set request body and timeout limits, and let templates escape output (no `|safe` on user content).
 - Keep `Cargo.lock` committed for binaries, run `cargo audit` or `cargo deny` on dependency changes, and upgrade a crate with a RustSec advisory before adding workarounds.
+- Never give the application role superuser/DBA rights, write access `TO PUBLIC`, or `GRANT ALL`; grant each role only what it uses.
+- Never write passwords or keys in SQL scripts, seeds, or migrations; take them from the migration tool's variables or a secret manager.
 <!-- seniorkit:end id=security -->
 
-<!-- seniorkit:begin id=testing hash=aee44dc0a23d -->
+<!-- seniorkit:begin id=testing hash=377ab1eb48f0 -->
 ## Testing
 
 - Write tests for every behavior change: unit tests in a `#[cfg(test)] mod tests` next to the code, integration tests in `tests/`, covering error and edge cases, not only the happy path.
@@ -75,4 +80,5 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Test handlers through the router: `app.oneshot(Request::builder()...)` with `tower::ServiceExt`, asserting status and body.
 - Test database code against the real engine (`#[sqlx::test]` gives each test a fresh database), not mocked repositories.
 - Use property tests (`proptest`) for parsers, encoders, and invariants (round trips, ordering), and keep doc examples compiling as doc tests.
+- Run every new migration up (and down, if it has one) on a copy of the database with realistic data, and check new queries against real data volumes.
 <!-- seniorkit:end id=testing -->
