@@ -1,0 +1,55 @@
+<!-- seniorkit:begin id=intro hash=82ab49b35507 -->
+# CLAUDE.md
+
+Project guidance for Claude Code. Blocks between `seniorkit` markers are managed by
+SeniorKit (`seniorkit update`); add your own rules outside them and they are kept.
+<!-- seniorkit:end id=intro -->
+
+<!-- seniorkit:begin id=communication hash=7f01d9ae4564 -->
+## Communication
+
+- Keep replies short and clear: lead with the result, then only what the user needs to decide or do.
+- Use plain words; explain any technical term in a few words. No filler, and do not repeat the question or earlier answers.
+- Prefer a short list or table over long paragraphs; show code or command output only when it matters.
+<!-- seniorkit:end id=communication -->
+
+<!-- seniorkit:begin id=stack hash=ecb3fe506e61 -->
+## Stack
+
+- Dart server on Dart Frog (file-based routes in `routes/`).
+<!-- seniorkit:end id=stack -->
+
+<!-- seniorkit:begin id=commands hash=a1141a33fee6 -->
+## Commands
+
+- Format, analyze, and test: `dart format .`, `dart analyze` and `dart test` (one file: add its path, e.g. `test/notes_test.dart`).
+- Before calling a task done, run format, analyze, and test above with no new analyzer warnings, and fix every failure.
+<!-- seniorkit:end id=commands -->
+
+<!-- seniorkit:begin id=architecture hash=df28b5cb9c23 -->
+## Architecture
+
+- Keep sound null safety: handle `null` explicitly (`?.`, `??`, early return, pattern matching); no `!` to silence the analyzer and no `late` without a guaranteed initializer.
+- Use immutable models (`final` fields, `const` constructors, `copyWith`), `sealed` classes with exhaustive `switch` for states, and no `dynamic`.
+- Keep handlers thin: parse and validate the request, call a service, return a response; inject services through middleware `provider`, never globals.
+- Await or explicitly `unawaited()` every Future, handle stream errors, cancel subscriptions, and move CPU-heavy work to an isolate (`Isolate.run` or `compute`).
+- Ask before adding a package; prefer packages already in pubspec.yaml and well-maintained ones on pub.dev (verified publisher, recent releases), and commit pubspec.lock for apps.
+- Follow Effective Dart and the existing folder layout; `lowerCamelCase` members, `UpperCamelCase` types, `snake_case` files.
+<!-- seniorkit:end id=architecture -->
+
+<!-- seniorkit:begin id=security hash=1eae4802d5f7 -->
+## Security
+
+- Validate every request body, path, and query parameter before use, cap body sizes, and return 400 for invalid input; never trust a JSON map's shape.
+- Authenticate in middleware and check in the handler that the caller may act on the specific record; never build SQL or shell commands with string interpolation.
+- Never hardcode secrets; read them from `Platform.environment` at startup and fail when one is missing; never log or return them.
+- Never use `Random()`, MD5, or SHA-1 for security; use `Random.secure()`, sha256, and maintained crypto packages.
+<!-- seniorkit:end id=security -->
+
+<!-- seniorkit:begin id=testing hash=b883df1d44e1 -->
+## Testing
+
+- Add or update tests for every behavior change with package:test, with mocktail fakes.
+- Test async code with `async` tests and `fakeAsync` or injected clocks, never with real delays.
+- Test the failure paths too: invalid input, network and storage errors, empty states, and missing permissions.
+<!-- seniorkit:end id=testing -->

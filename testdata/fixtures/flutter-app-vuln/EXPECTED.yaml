@@ -1,0 +1,30 @@
+# Facets detection must produce (SC1) and every issue planted in this fixture (SC3).
+# The audit benchmark requires exactly these findings: check id, file, and line (0 = file-level).
+facets:
+  framework: [flutter]
+  language: [dart]
+  network: [http]
+  orm: [sqflite]
+  platform: [android, ios]
+findings:
+  - { check: ai.missing-agents-md, file: "", line: 0 }
+  - { check: ai.missing-claude-md, file: "", line: 0 }
+  - { check: ai.no-hooks, file: "", line: 0 }
+  - { check: dart.android-cleartext, file: "android/app/src/main/AndroidManifest.xml", line: 2 }
+  - { check: dart.cleartext-url, file: "lib/main.dart", line: 28 }
+  - { check: dart.context-after-await, file: "lib/main.dart", line: 46 }
+  - { check: dart.empty-catch, file: "lib/main.dart", line: 45 }
+  - { check: dart.ignore-for-file, file: "lib/main.dart", line: 1 }
+  - { check: dart.insecure-random, file: "lib/main.dart", line: 31 }
+  - { check: dart.ios-ats-disabled, file: "ios/Runner/Info.plist", line: 5 }
+  - { check: dart.log-secret, file: "lib/main.dart", line: 16 }
+  - { check: dart.no-analysis-options, file: "", line: 0 }
+  - { check: dart.no-lockfile, file: "", line: 0 }
+  - { check: dart.print-left, file: "lib/main.dart", line: 16 }
+  - { check: dart.secret-in-prefs, file: "lib/main.dart", line: 15 }
+  - { check: dart.sql-injection, file: "lib/main.dart", line: 26 }
+  - { check: dart.tls-bad-certificate, file: "lib/main.dart", line: 21 }
+  - { check: dart.weak-hash, file: "lib/main.dart", line: 35 }
+  - { check: dart.webview-js-channel, file: "lib/main.dart", line: 37 }
+  - { check: quality.no-ci, file: "", line: 0 }
+  - { check: quality.no-tests, file: "", line: 0 }

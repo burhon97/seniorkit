@@ -1,0 +1,562 @@
+# Dart pack: Flutter apps (mobile, web, desktop) and Dart servers and packages (Dart Frog,
+# Shelf, Serverpod), including pub workspaces and Melos monorepos.
+schema: 1
+id: dart
+version: 0.1.0
+name: Dart (Flutter, Dart Frog, Shelf)
+detect:
+  # A pubspec.yaml at the package root. Dependencies are matched as YAML text in every
+  # pubspec.yaml (workspace members included); pubspec.lock is never resolved.
+  applies:
+    - file_exists: pubspec.yaml
+  facets:
+    - facet: language
+      value: dart
+      any:
+        - file_exists: pubspec.yaml
+        - glob: "**/*.dart"
+    - facet: framework
+      value: flutter
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+sdk:[ \t]*flutter\b' }
+    - facet: framework
+      value: dart_frog
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+dart_frog:' }
+    - facet: framework
+      value: shelf
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+shelf:' }
+    - facet: framework
+      value: serverpod
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+serverpod:' }
+    # Flutter target platforms are the generated host folders.
+    - facet: platform
+      value: android
+      any:
+        - file_exists: android/app/src/main/AndroidManifest.xml
+        - glob: "*/android/app/src/main/AndroidManifest.xml"
+    - facet: platform
+      value: ios
+      any:
+        - file_exists: ios/Runner/Info.plist
+        - glob: "*/ios/Runner/Info.plist"
+    - facet: platform
+      value: web
+      any:
+        - file_exists: web/index.html
+        - glob: "*/web/index.html"
+    - facet: platform
+      value: desktop
+      any:
+        - glob: "macos/Runner/*.swift"
+        - glob: "windows/runner/*.cpp"
+        - glob: "linux/runner/*.cc"
+        - glob: "linux/*.cc"
+    - facet: state
+      value: riverpod
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+(?:flutter_riverpod|hooks_riverpod|riverpod):' }
+    - facet: state
+      value: bloc
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+(?:flutter_bloc|bloc):' }
+    - facet: state
+      value: provider
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+provider:' }
+    - facet: state
+      value: getx
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+get:' }
+    - facet: navigation
+      value: go_router
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+go_router:' }
+    - facet: navigation
+      value: auto_route
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+auto_route:' }
+    - facet: orm
+      value: drift
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+drift:' }
+    - facet: orm
+      value: sqflite
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+sqflite:' }
+    - facet: orm
+      value: isar
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+isar(?:_community)?:' }
+    - facet: orm
+      value: hive
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+hive(?:_ce)?(?:_flutter)?:' }
+    - facet: network
+      value: dio
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+dio:' }
+    - facet: network
+      value: http
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+http:' }
+    - facet: storage
+      value: secure
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+flutter_secure_storage:' }
+    # build_runner code generation; committed output means the hook need not regenerate it.
+    - facet: codegen
+      value: build_runner
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+build_runner:' }
+    - facet: codegen
+      value: committed
+      any:
+        - glob: "lib/**/*.g.dart"
+        - glob: "lib/**/*.freezed.dart"
+    - facet: test
+      value: flutter_test
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+flutter_test:' }
+    - facet: test
+      value: test
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+test:[ \t]*["''^><=0-9]' }
+    - facet: test
+      value: mocktail
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+mocktail:' }
+    - facet: test
+      value: mockito
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+mockito:' }
+    - facet: test
+      value: integration_test
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+integration_test:' }
+    - facet: test
+      value: patrol
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+patrol:' }
+    # Tests at the package root, where the hook runs them.
+    - facet: tests
+      value: root
+      any:
+        - glob: "test/**/*_test.dart"
+    - facet: lint
+      value: analysis_options
+      any:
+        - file_exists: analysis_options.yaml
+    - facet: lint
+      value: very_good_analysis
+      any:
+        - content_regex: { files: "**/pubspec.yaml", pattern: '(?m)^[ \t]+very_good_analysis:' }
+    - facet: workspace
+      value: pub
+      any:
+        - content_regex: { files: "pubspec.yaml", pattern: '(?m)^workspace:' }
+    - facet: workspace
+      value: melos
+      any:
+        - file_exists: melos.yaml
+        - content_regex: { files: "pubspec.yaml", pattern: '(?m)^melos:' }
+# Commands the pre-commit hook runs before Claude commits (see verify in the schema).
+# flutter analyze and flutter test resolve packages first; dart test does too.
+verify:
+  - name: format
+    run: "dart format --output=none --set-exit-if-changed ."
+  - name: codegen
+    run: "dart run build_runner build --delete-conflicting-outputs"
+    when: 'codegen == "build_runner" && codegen != "committed"'
+  - name: analyze
+    run: "{{if has \"framework\" \"flutter\"}}flutter{{else}}dart{{end}} analyze"
+  - name: test
+    run: "{{if has \"framework\" \"flutter\"}}flutter{{else}}dart{{end}} test"
+    when: 'tests == "root"'
+roles:
+  backend: 'framework in ["dart_frog", "shelf", "serverpod"]'
+  mobile: 'framework == "flutter"'
+skills:
+  - id: dart-flutter-architecture
+    template: templates/skills/dart-flutter-architecture.md
+    when: 'framework == "flutter"'
+    role: mobile
+  - id: dart-flutter-data
+    template: templates/skills/dart-flutter-data.md
+    when: 'framework == "flutter"'
+    role: mobile
+  - id: dart-flutter-performance
+    template: templates/skills/dart-flutter-performance.md
+    when: 'framework == "flutter"'
+    role: mobile
+  - id: dart-flutter-accessibility
+    template: templates/skills/dart-flutter-accessibility.md
+    when: 'framework == "flutter"'
+    role: mobile
+    agents: [dev, reviewer, test, qa]
+  - id: dart-flutter-testing
+    template: templates/skills/dart-flutter-testing.md
+    when: 'framework == "flutter"'
+    role: mobile
+    agents: [dev, reviewer, test]
+  - id: dart-flutter-security
+    template: templates/skills/dart-flutter-security.md
+    when: 'framework == "flutter"'
+    role: mobile
+    agents: [dev, reviewer, security]
+  - id: dart-flutter-qa
+    template: templates/skills/dart-flutter-qa.md
+    when: 'framework == "flutter"'
+    role: mobile
+    agents: [qa]
+  - id: dart-server-endpoint
+    template: templates/skills/dart-server-endpoint.md
+    when: 'framework in ["dart_frog", "shelf", "serverpod"]'
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: dart-async
+    template: templates/skills/dart-async.md
+    when: 'framework in ["dart_frog", "shelf", "serverpod"]'
+    role: backend
+  - id: dart-server-testing
+    template: templates/skills/dart-server-testing.md
+    when: 'framework in ["dart_frog", "shelf", "serverpod"]'
+    role: backend
+    agents: [dev, reviewer, test]
+  - id: dart-server-security
+    template: templates/skills/dart-server-security.md
+    when: 'framework in ["dart_frog", "shelf", "serverpod"]'
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: dart-server-qa
+    template: templates/skills/dart-server-qa.md
+    when: 'framework in ["dart_frog", "shelf", "serverpod"]'
+    role: backend
+    agents: [qa]
+# Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
+checks:
+  - id: dart.tls-bad-certificate
+    category: security
+    severity: high
+    confidence: 0.9
+    title: TLS certificate errors accepted (badCertificateCallback returns true)
+    fix: "Remove the callback so invalid certificates fail; for a private CA, add it to a SecurityContext (`setTrustedCertificatesBytes`) instead."
+    regex:
+      files: ["**/*.dart"]
+      pattern: 'badCertificateCallback\s*=\s*\([^)]*\)\s*(?:=>\s*true|\{\s*return\s+true\s*;?\s*\})'
+  - id: dart.cleartext-url
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: HTTP (not HTTPS) URL used for a request
+    fix: "Use https://; plain HTTP leaks tokens and data and is blocked by default on Android and iOS."
+    regex:
+      files: ["lib/**/*.dart", "bin/**/*.dart", "routes/**/*.dart"]
+      # Requests and clients only; Uri.parse alone also builds links opened in a browser.
+      pattern: '(?:http\.(?:get|post|put|delete|patch)\(\s*Uri\.parse\(|\.(?:get|post|put|delete|patch)\(|baseUrl\s*:|BaseOptions\()\s*["'']http://'
+      unless: 'localhost|127\.0\.0\.1|10\.0\.2\.2|kDebugMode'
+  - id: dart.android-cleartext
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: Android host allows cleartext HTTP
+    when: 'framework == "flutter"'
+    fix: "Remove `usesCleartextTraffic=\"true\"`; if a development server needs HTTP, allow it only in the debug manifest or a debug network_security_config."
+    regex:
+      files: ["android/app/src/main/AndroidManifest.xml", "android/app/src/main/res/xml/*.xml"]
+      pattern: 'usesCleartextTraffic\s*=\s*"true"|cleartextTrafficPermitted\s*=\s*"true"'
+  - id: dart.ios-ats-disabled
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: iOS host turns off App Transport Security
+    when: 'framework == "flutter"'
+    fix: "Remove `NSAllowsArbitraryLoads` from ios/Runner/Info.plist; use HTTPS, or a narrow `NSExceptionDomains` entry for one legacy host."
+    regex:
+      files: ["ios/Runner/Info.plist"]
+      pattern: 'NSAllowsArbitraryLoads</key>\s*<true\s*/>'
+  - id: dart.secret-in-prefs
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Token or password stored in SharedPreferences
+    when: 'framework == "flutter"'
+    fix: "Store credentials with flutter_secure_storage (Keychain and Android Keystore); SharedPreferences is a plain file."
+    regex:
+      files: ["**/*.dart"]
+      pattern: '(?i)\.setString\(\s*[''"][^''"]*(?:token|password|secret|api_?key)[^''"]*[''"]'
+      unless: 'FlutterSecureStorage'
+  - id: dart.log-secret
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Secret written to the log
+    fix: "Remove it from the log line; print and debugPrint output reaches logcat, the device console, and crash reports."
+    regex:
+      files: ["**/*.dart"]
+      pattern: '(?i)\b(?:print|debugPrint|log|logger\.\w+|_log\.\w+)\([^\n]*\$\{?[\w.]*(?:token|password|secret|apikey|api_key|authorization)'
+  - id: dart.sql-injection
+    category: security
+    severity: high
+    confidence: 0.8
+    title: SQL built with string interpolation or concatenation
+    fix: "Pass values as arguments: `rawQuery('... WHERE id = ?', [id])`, drift's `customSelect(sql, variables: [Variable(id)])`, or the query builder; never `$value` or `+` in SQL text."
+    regex:
+      files: ["**/*.dart"]
+      # A value interpolated after =, <, >, LIKE, IN (, or VALUES (; table and column names
+      # interpolated from code (UPDATE $table SET ...) are not reported.
+      pattern: '(?i)(?:rawQuery|rawInsert|rawUpdate|rawDelete|execute|customSelect|customStatement|customUpdate|unsafeQuery|query)\(\s*[''"][^''"\n]*\b(?:select|insert|update|delete|where|values)\b[^''"\n]*(?:[=<>]|\blike|\bin\s*\(|values\s*\([^)''"\n]*)\s*(?:\x5c?[''"])?%?(?:\$\{?[a-z_]|[''"]\s*\+\s*[a-z_])'
+  - id: dart.command-injection
+    category: security
+    severity: high
+    confidence: 0.7
+    title: Shell command built with string interpolation
+    fix: "Call the program directly with an argument list (`Process.run('zip', ['-r', out, dir])`) and no `runInShell`; validate every value."
+    regex:
+      files: ["**/*.dart"]
+      pattern: 'Process\.(?:run|start|runSync)\(\s*[''"](?:sh|bash|/bin/sh|cmd)[''"]\s*,\s*\[\s*[''"](?:-c|/c)[''"]\s*,\s*[''"][^''"\n]*\$'
+  - id: dart.insecure-random
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Token or secret from Random() instead of Random.secure()
+    fix: "Use `Random.secure()` for tokens, nonces, and salts; `Random()` is predictable."
+    regex:
+      files: ["**/*.dart"]
+      pattern: '(?i)(?:final|var|String|int)\s+\w*(?:token|secret|nonce|salt|otp|password)\w*\s*=[^;\n]*\bRandom\(\s*\)'
+  - id: dart.weak-hash
+    category: security
+    severity: low
+    title: MD5 or SHA-1 used (fine for cache keys, never for security)
+    fix: "Use sha256 from package:crypto for integrity, and a password hash on the server for passwords."
+    regex:
+      files: ["**/*.dart"]
+      pattern: '\b(?:md5|sha1)\.convert\('
+  - id: dart.webview-js-channel
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: WebView JavaScript channel exposed to loaded pages
+    when: 'framework == "flutter"'
+    fix: "Add JavaScript channels only for your own HTTPS pages, check the origin of each message, and validate its payload; block navigation to other hosts with a NavigationDelegate."
+    regex:
+      files: ["**/*.dart"]
+      pattern: '\baddJavaScriptChannel\(|javascriptChannels\s*:|addJavaScriptHandler\('
+      unless: 'onNavigationRequest|shouldOverrideUrlLoading'
+  - id: dart.server-cors-any
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: CORS allows any origin
+    when: 'framework in ["dart_frog", "shelf", "serverpod"]'
+    fix: "Return `Access-Control-Allow-Origin` only for an allowlist of origins; never `*` with credentials."
+    regex:
+      files: ["**/*.dart"]
+      pattern: '[''"]Access-Control-Allow-Origin[''"]\s*:\s*[''"]\*[''"]|ACCESS_CONTROL_ALLOW_ORIGIN\s*:\s*[''"]\*[''"]'
+  - id: dart.server-path-traversal
+    category: security
+    severity: high
+    confidence: 0.8
+    title: File path built from request input
+    when: 'framework in ["dart_frog", "shelf", "serverpod"]'
+    fix: "Map the request to a stored record or a generated name; if a path is unavoidable, normalize it (`p.normalize`) and check it stays under the base directory (`p.isWithin`)."
+    regex:
+      files: ["**/*.dart"]
+      pattern: '\bFile\([^)\n]*(?:request\.(?:url|uri|requestedUri|params)|\$\{?(?:id|name|path|file(?:name)?)\b)'
+      unless: 'isWithin\(|normalize\('
+  - id: dart.context-after-await
+    category: quality
+    severity: medium
+    confidence: 0.6
+    title: BuildContext used after an await without a mounted check
+    when: 'framework == "flutter"'
+    fix: "Check `if (!context.mounted) return;` after every await before using the context (Navigator, ScaffoldMessenger, Theme), or turn on the use_build_context_synchronously lint."
+    regex:
+      files: ["lib/**/*.dart"]
+      # An await followed on the next line by a context use, with no mounted check between them.
+      pattern: '(?m)^[^\n]*\bawait\b[^\n]*;\n[ \t]*(?:Navigator\.of\(context\)|Navigator\.(?:push|pop|pushNamed)\(\s*context|ScaffoldMessenger\.of\(context\)|context\.(?:go|push|pop|read|showSnackBar)\b|showDialog\(\s*context)'
+  - id: dart.print-left
+    category: quality
+    severity: low
+    title: print left in app or server code
+    fix: "Log through `package:logging` or the app's logger (`debugPrint` only during development); print output ships to every user's device log."
+    regex:
+      files: ["lib/**/*.dart", "routes/**/*.dart"]
+      pattern: '(?m)^[ \t]*print\('
+  - id: dart.empty-catch
+    category: quality
+    severity: low
+    title: Error caught and ignored
+    fix: "Handle it (retry, fallback, show an error state) or log it with the stack trace; never swallow it."
+    regex:
+      files: ["**/*.dart"]
+      pattern: 'catch\s*\([^)]*\)\s*\{\s*\}|\bon\s+\w+\s*\{\s*\}'
+  - id: dart.ignore-for-file
+    category: quality
+    severity: low
+    title: Analyzer warnings turned off for a whole file
+    fix: "Fix the warnings, or ignore one line with `// ignore: rule_name` and a reason; file-wide ignores hide new problems too."
+    regex:
+      files: ["lib/**/*.dart", "bin/**/*.dart", "routes/**/*.dart"]
+      exclude: ["**/*.g.dart", "**/*.freezed.dart", "**/*.gr.dart", "**/*.mocks.dart", "**/generated/**", "**/l10n/**"]
+      pattern: '(?m)^//\s*ignore_for_file:'
+  - id: dart.no-analysis-options
+    category: quality
+    severity: low
+    title: No analysis_options.yaml
+    fix: "Add analysis_options.yaml that includes `package:flutter_lints/flutter.yaml` (or `package:lints/recommended.yaml`, or very_good_analysis) so `dart analyze` checks the recommended lints."
+    absent_file: ["analysis_options.yaml"]
+  - id: dart.no-lockfile
+    category: security
+    severity: medium
+    title: pubspec.lock is not committed for an app or server
+    when: 'framework in ["flutter", "dart_frog", "shelf", "serverpod"]'
+    fix: "Commit pubspec.lock for applications so every build resolves the same, audited versions (packages published to pub.dev are the exception)."
+    absent_file: ["pubspec.lock"]
+rules:
+  - id: dart.stack.flutter
+    section: stack
+    level: info
+    when: 'framework == "flutter"'
+    text: "Flutter app in Dart for {{facet \"platform\"}}{{if has \"navigation\" \"go_router\"}}, routing with go_router{{else if has \"navigation\" \"auto_route\"}}, routing with auto_route{{end}}."
+  - id: dart.stack.flutter-state
+    section: stack
+    level: info
+    when: 'framework == "flutter" && state in ["riverpod", "bloc", "provider", "getx"]'
+    text: "State management with {{if has \"state\" \"riverpod\"}}Riverpod{{else if has \"state\" \"bloc\"}}BLoC{{else if has \"state\" \"provider\"}}Provider{{else}}GetX{{end}}."
+  - id: dart.stack.flutter-data
+    section: stack
+    level: info
+    when: 'framework == "flutter" && orm in ["drift", "sqflite", "isar", "hive"]'
+    text: "Local data in {{if has \"orm\" \"drift\"}}Drift{{else if has \"orm\" \"sqflite\"}}sqflite{{else if has \"orm\" \"isar\"}}Isar{{else}}Hive{{end}}{{if has \"network\" \"dio\"}}; HTTP with Dio{{end}}."
+  - id: dart.stack.server
+    section: stack
+    level: info
+    when: 'framework in ["dart_frog", "shelf", "serverpod"]'
+    text: "Dart server on {{if has \"framework\" \"dart_frog\"}}Dart Frog (file-based routes in `routes/`){{else if has \"framework\" \"serverpod\"}}Serverpod{{else}}Shelf{{end}}."
+  - id: dart.stack.package
+    section: stack
+    level: info
+    when: '!(framework in ["flutter", "dart_frog", "shelf", "serverpod"])'
+    text: "Dart package or command-line tool."
+  - id: dart.stack.workspace
+    section: stack
+    level: info
+    when: 'workspace in ["pub", "melos"]'
+    text: "A {{if has \"workspace\" \"melos\"}}Melos{{else}}pub{{end}} workspace: each package in it has its own pubspec.yaml and tests; run commands in the package you change."
+  - id: dart.commands.check
+    section: commands
+    level: info
+    text: "Format, analyze, and test: `dart format .`, `{{if has \"framework\" \"flutter\"}}flutter analyze` and `flutter test{{else}}dart analyze` and `dart test{{end}}` (one file: add its path, e.g. `test/notes_test.dart`)."
+  - id: dart.commands.codegen
+    section: commands
+    level: info
+    when: 'codegen == "build_runner"'
+    text: "Code generation (freezed, json_serializable, drift, Riverpod): `dart run build_runner build --delete-conflicting-outputs`; never edit `*.g.dart` or `*.freezed.dart` by hand."
+  - id: dart.commands.integration
+    section: commands
+    level: info
+    when: 'test in ["integration_test", "patrol"]'
+    text: "Integration tests (need a device, emulator, or Chrome): `{{if has \"test\" \"patrol\"}}patrol test{{else}}flutter test integration_test{{end}}`."
+  - id: dart.commands.verify
+    section: commands
+    level: must
+    text: "Before calling a task done, run format, analyze, and test above with no new analyzer warnings, and fix every failure."
+  - id: dart.architecture.null-safety
+    section: architecture
+    level: must
+    text: "Keep sound null safety: handle `null` explicitly (`?.`, `??`, early return, pattern matching); no `!` to silence the analyzer and no `late` without a guaranteed initializer."
+  - id: dart.architecture.types
+    section: architecture
+    level: should
+    text: "Use immutable models (`final` fields, `const` constructors, `copyWith`{{if has \"codegen\" \"build_runner\"}}, freezed where the project uses it{{end}}), `sealed` classes with exhaustive `switch` for states, and no `dynamic`."
+  - id: dart.architecture.flutter-layers
+    section: architecture
+    level: must
+    when: 'framework == "flutter"'
+    text: "Keep widgets free of logic: they render state from {{if has \"state\" \"riverpod\"}}Riverpod notifiers{{else if has \"state\" \"bloc\"}}BLoCs or Cubits{{else}}a view model{{end}}; data goes through repositories, not widgets."
+  - id: dart.architecture.flutter-widgets
+    section: architecture
+    level: must
+    when: 'framework == "flutter"'
+    text: "Build small widgets as classes (not helper methods returning widgets), use `const` constructors, and keep `build` free of side effects; start async work in state or notifiers, not in `build`."
+  - id: dart.architecture.context-async
+    section: architecture
+    level: must
+    when: 'framework == "flutter"'
+    text: "After every `await`, check `context.mounted` (or `mounted` in a State) before using `BuildContext`; dispose controllers, subscriptions, and timers in `dispose`."
+  - id: dart.architecture.server
+    section: architecture
+    level: must
+    when: 'framework in ["dart_frog", "shelf", "serverpod"]'
+    text: "Keep handlers thin: parse and validate the request, call a service, return a response; inject services through {{if has \"framework\" \"dart_frog\"}}middleware `provider`{{else}}constructors{{end}}, never globals."
+  - id: dart.architecture.async
+    section: architecture
+    level: must
+    text: "Await or explicitly `unawaited()` every Future, handle stream errors, cancel subscriptions, and move CPU-heavy work to an isolate (`Isolate.run` or `compute`)."
+  - id: dart.architecture.dependencies
+    section: architecture
+    level: should
+    text: "Ask before adding a package; prefer packages already in pubspec.yaml and well-maintained ones on pub.dev (verified publisher, recent releases), and commit pubspec.lock for apps."
+  - id: dart.architecture.conventions
+    section: architecture
+    level: should
+    text: "Follow Effective Dart and the existing folder layout{{if has \"framework\" \"flutter\"}} (feature folders under `lib/`){{end}}; `lowerCamelCase` members, `UpperCamelCase` types, `snake_case` files."
+  - id: dart.security.storage
+    section: security
+    level: must
+    when: 'framework == "flutter"'
+    text: "Keep tokens and passwords in flutter_secure_storage (Keychain and Keystore), never in SharedPreferences, Hive, plain files, or logs."
+  - id: dart.security.secrets
+    section: security
+    level: never
+    when: 'framework == "flutter"'
+    text: "Never ship API secrets in the app (`--dart-define`, `.env` assets, or constants are all extractable from the binary); call your server, which holds them."
+  - id: dart.security.network
+    section: security
+    level: never
+    when: 'framework == "flutter"'
+    text: "Never accept bad certificates, allow cleartext HTTP, or expose WebView JavaScript channels to pages you do not control."
+  - id: dart.security.input
+    section: security
+    level: must
+    when: 'framework == "flutter"'
+    text: "Treat deep links, push payloads, platform-channel messages, and WebView messages as untrusted input: parse strictly and confirm before acting on them."
+  - id: dart.security.server-validate
+    section: security
+    level: must
+    when: 'framework in ["dart_frog", "shelf", "serverpod"]'
+    text: "Validate every request body, path, and query parameter before use, cap body sizes, and return 400 for invalid input; never trust a JSON map's shape."
+  - id: dart.security.server-auth
+    section: security
+    level: must
+    when: 'framework in ["dart_frog", "shelf", "serverpod"]'
+    text: "Authenticate in middleware and check in the handler that the caller may act on the specific record; never build SQL or shell commands with string interpolation."
+  - id: dart.security.server-secrets
+    section: security
+    level: never
+    when: 'framework in ["dart_frog", "shelf", "serverpod"]'
+    text: "Never hardcode secrets; read them from `Platform.environment` at startup and fail when one is missing; never log or return them."
+  - id: dart.security.crypto
+    section: security
+    level: never
+    text: "Never use `Random()`, MD5, or SHA-1 for security; use `Random.secure()`, sha256, and maintained crypto packages."
+  - id: dart.testing.framework
+    section: testing
+    level: must
+    text: "Add or update tests for every behavior change{{if has \"framework\" \"flutter\"}}: unit tests for state and repositories, widget tests for screens{{else}} with package:test{{end}}{{if has \"test\" \"mocktail\"}}, with mocktail fakes{{end}}."
+  - id: dart.testing.golden
+    section: testing
+    level: should
+    when: 'framework == "flutter"'
+    text: "Find widgets by text, semantics label, or Key, never by widget tree position; pump with `pumpAndSettle` only when animations must finish."
+  - id: dart.testing.async
+    section: testing
+    level: must
+    text: "Test async code with `async` tests and `fakeAsync` or injected clocks, never with real delays."
+  - id: dart.testing.rejections
+    section: testing
+    level: must
+    text: "Test the failure paths too: invalid input, network and storage errors, empty states, and missing permissions."
