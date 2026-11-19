@@ -1,9 +1,10 @@
 # TypeScript pack: React / Next.js / Vite, Vue / Nuxt, Angular, and Svelte / SvelteKit on the front;
+# React Native and Expo apps on the mobile side;
 # Node (Express, Fastify, NestJS) and Nuxt and SvelteKit server routes on the back.
 schema: 1
 id: typescript
-version: 0.3.0
-name: TypeScript (React, Next.js, Vue, Angular, Svelte, Node)
+version: 0.4.0
+name: TypeScript (React, React Native, Next.js, Vue, Angular, Svelte, Node)
 detect:
   applies:
     - file_exists: package.json
@@ -54,6 +55,71 @@ detect:
       any:
         - json_path: { file: package.json, path: dependencies.@sveltejs/kit }
         - json_path: { file: package.json, path: devDependencies.@sveltejs/kit }
+    # React Native apps (and libraries, which list it as a peer); also framework react.
+    - facet: framework
+      value: react-native
+      any:
+        - json_path: { file: package.json, path: dependencies.react-native }
+        - json_path: { file: package.json, path: devDependencies.react-native }
+        - json_path: { file: package.json, path: peerDependencies.react-native }
+    - facet: framework
+      value: expo
+      any:
+        - json_path: { file: package.json, path: dependencies.expo }
+    # android/ or ios/ is committed (bare or prebuilt); without them Expo generates
+    # both from app.json / app.config.* and config plugins (Continuous Native Generation).
+    - facet: native
+      value: committed
+      any:
+        - file_exists: android/app/build.gradle
+        - file_exists: android/app/build.gradle.kts
+        - file_exists: ios/Podfile
+    - facet: navigation
+      value: expo-router
+      any:
+        - json_path: { file: package.json, path: dependencies.expo-router }
+    - facet: navigation
+      value: react-navigation
+      any:
+        - json_path: { file: package.json, path: dependencies.@react-navigation/native }
+    - facet: storage
+      value: secure
+      any:
+        - json_path: { file: package.json, path: dependencies.expo-secure-store }
+        - json_path: { file: package.json, path: dependencies.react-native-keychain }
+        - json_path: { file: package.json, path: dependencies.react-native-encrypted-storage }
+        - json_path: { file: package.json, path: dependencies.react-native-sensitive-info }
+    - facet: storage
+      value: async-storage
+      any:
+        - json_path: { file: package.json, path: dependencies.@react-native-async-storage/async-storage }
+    - facet: storage
+      value: mmkv
+      any:
+        - json_path: { file: package.json, path: dependencies.react-native-mmkv }
+    - facet: storage
+      value: sqlite
+      any:
+        - json_path: { file: package.json, path: dependencies.expo-sqlite }
+        - json_path: { file: package.json, path: dependencies.@op-engineering/op-sqlite }
+        - json_path: { file: package.json, path: dependencies.react-native-quick-sqlite }
+        - json_path: { file: package.json, path: dependencies.@nozbe/watermelondb }
+    - facet: state
+      value: redux
+      any:
+        - json_path: { file: package.json, path: dependencies.@reduxjs/toolkit }
+    - facet: state
+      value: zustand
+      any:
+        - json_path: { file: package.json, path: dependencies.zustand }
+    - facet: state
+      value: tanstack-query
+      any:
+        - json_path: { file: package.json, path: dependencies.@tanstack/react-query }
+    - facet: build
+      value: eas
+      any:
+        - file_exists: eas.json
     - facet: framework
       value: nestjs
       any:
@@ -232,6 +298,19 @@ detect:
         - json_path: { file: package.json, path: devDependencies.@testing-library/angular }
         - json_path: { file: package.json, path: dependencies.@testing-library/svelte }
         - json_path: { file: package.json, path: devDependencies.@testing-library/svelte }
+        - json_path: { file: package.json, path: dependencies.@testing-library/react-native }
+        - json_path: { file: package.json, path: devDependencies.@testing-library/react-native }
+    - facet: test
+      value: detox
+      any:
+        - json_path: { file: package.json, path: devDependencies.detox }
+    - facet: test
+      value: maestro
+      any:
+        - glob: ".maestro/*.yaml"
+        - glob: ".maestro/*.yml"
+        - glob: ".maestro/**/*.yaml"
+        - glob: ".maestro/**/*.yml"
     - facet: test
       value: karma
       any:
@@ -296,41 +375,74 @@ dep_audit:
     when: "package_manager == \"npm\" || !package_manager"
 # Project sides this pack provides; each gets a <side>-dev and <side>-reviewer agent.
 roles:
-  frontend: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
+  frontend: "(framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))) && framework != \"react-native\""
   backend: "framework in [\"next\", \"nuxt\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"]"
+  mobile: 'framework == "react-native"'
 # The senior skill set of each role (see skills in the schema).
 skills:
   - id: typescript-frontend-architecture
     template: templates/skills/typescript-frontend-architecture.md
-    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
+    when: "(framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))) && framework != \"react-native\""
     role: frontend
   - id: typescript-frontend-data
     template: templates/skills/typescript-frontend-data.md
-    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
+    when: "(framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))) && framework != \"react-native\""
     role: frontend
   - id: typescript-frontend-performance
     template: templates/skills/typescript-frontend-performance.md
-    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
+    when: "(framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))) && framework != \"react-native\""
     role: frontend
   - id: typescript-frontend-accessibility
     template: templates/skills/typescript-frontend-accessibility.md
-    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
+    when: "(framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))) && framework != \"react-native\""
     role: frontend
     agents: [dev, reviewer, test, qa]
   - id: typescript-frontend-testing
     template: templates/skills/typescript-frontend-testing.md
-    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
+    when: "(framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))) && framework != \"react-native\""
     role: frontend
     agents: [dev, reviewer, test]
   - id: typescript-frontend-security
     template: templates/skills/typescript-frontend-security.md
-    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
+    when: "(framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))) && framework != \"react-native\""
     role: frontend
     agents: [dev, reviewer, security]
   - id: typescript-frontend-qa
     template: templates/skills/typescript-frontend-qa.md
-    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
+    when: "(framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))) && framework != \"react-native\""
     role: frontend
+    agents: [qa]
+  - id: typescript-rn-architecture
+    template: templates/skills/typescript-rn-architecture.md
+    when: 'framework == "react-native"'
+    role: mobile
+  - id: typescript-rn-data
+    template: templates/skills/typescript-rn-data.md
+    when: 'framework == "react-native"'
+    role: mobile
+  - id: typescript-rn-performance
+    template: templates/skills/typescript-rn-performance.md
+    when: 'framework == "react-native"'
+    role: mobile
+  - id: typescript-rn-accessibility
+    template: templates/skills/typescript-rn-accessibility.md
+    when: 'framework == "react-native"'
+    role: mobile
+    agents: [dev, reviewer, test, qa]
+  - id: typescript-rn-testing
+    template: templates/skills/typescript-rn-testing.md
+    when: 'framework == "react-native"'
+    role: mobile
+    agents: [dev, reviewer, test]
+  - id: typescript-rn-security
+    template: templates/skills/typescript-rn-security.md
+    when: 'framework == "react-native"'
+    role: mobile
+    agents: [dev, reviewer, security]
+  - id: typescript-rn-qa
+    template: templates/skills/typescript-rn-qa.md
+    when: 'framework == "react-native"'
+    role: mobile
     agents: [qa]
   - id: typescript-api-endpoint
     template: templates/skills/typescript-api-endpoint.md
@@ -478,6 +590,125 @@ checks:
     regex:
       files: ["**/*.ts", "**/*.js", "**/*.svelte", ".env.example"]
       pattern: '\bPUBLIC_[A-Z0-9_]*(?:SECRET|PRIVATE|PASSWORD|SERVICE_ROLE)'
+  - id: typescript.rn-token-in-storage
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Token or password stored in AsyncStorage or unencrypted MMKV
+    when: 'framework == "react-native"'
+    fix: "Store credentials with expo-secure-store or react-native-keychain (Keychain and Android Keystore); AsyncStorage and MMKV without an encryption key are plain files on the device."
+    regex:
+      files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx"]
+      # The key as a string or a constant: setItem('auth_token', ...), storage.set(TOKEN_KEY, ...).
+      pattern: '(?i)\b(?:AsyncStorage|storage|mmkv\w*)\.(?:setItem|set|setString|multiSet)\(\s*(?:[''"`][^''"`\n]*|[\w.]*)(?:token|password|passwd|secret|api_?key|credential|jwt)'
+      # Push device tokens are not credentials (sending needs the server key).
+      unless: 'SecureStore|Keychain|EncryptedStorage|encryptionKey|(?i)push_?(?:notification)?_?token|fcm_?token|apns_?token|get(?:Device|Expo)PushTokenAsync|messaging\(\)\.getToken'
+  - id: typescript.rn-public-secret
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Secret bundled into the app through EXPO_PUBLIC_ or react-native-config
+    when: 'framework == "react-native"'
+    fix: "Keep the secret on a server and call it from the app with the user's session; EXPO_PUBLIC_ and react-native-config values are compiled into the JavaScript bundle and the app binary."
+    regex:
+      files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", ".env.example", "app.config.*", "eas.json"]
+      pattern: 'EXPO_PUBLIC_[A-Z0-9_]*(?:SECRET|PRIVATE|PASSWORD|SERVICE_ROLE)|\bConfig\.[A-Z0-9_]*(?:SECRET|PRIVATE_KEY|PASSWORD|SERVICE_ROLE)'
+  - id: typescript.rn-webview-any-origin
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: WebView allows navigation to any origin and scheme
+    when: 'framework == "react-native"'
+    fix: "List only your own HTTPS origins in `originWhitelist` and block other navigation in `onShouldStartLoadWithRequest`; `['*']` also allows `file:`, `intent:`, and `javascript:` URLs."
+    regex:
+      files: ["**/*.tsx", "**/*.jsx", "**/*.ts", "**/*.js"]
+      pattern: 'originWhitelist\s*=\s*\{\s*\[\s*[''"]\*[''"]\s*\]'
+  - id: typescript.rn-webview-file-access
+    category: security
+    severity: high
+    confidence: 0.8
+    title: WebView lets pages read local files or mix HTTP into HTTPS
+    when: 'framework == "react-native"'
+    fix: "Remove `allowUniversalAccessFromFileURLs` and `allowFileAccessFromFileURLs` and keep `mixedContentMode` at its default (`never`); a page loaded from a file or over HTTP could then read the app's files or be modified in transit."
+    regex:
+      files: ["**/*.tsx", "**/*.jsx", "**/*.ts", "**/*.js"]
+      # `={true}`, `: true`, or the bare JSX prop (true) followed by another prop or the tag end.
+      pattern: '\ballow(?:Universal|File)AccessFromFileURLs(?:\s*=\s*\{\s*true\s*\}|\s*:\s*true\b|[ \t]*\n|[ \t]+[A-Za-z/>])|\bmixedContentMode\s*=\s*[{''"]+always'
+  - id: typescript.rn-cleartext-url
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: HTTP (not HTTPS) URL used for API requests
+    when: 'framework == "react-native"'
+    fix: "Use https://; plain HTTP exposes tokens and data on the network and is blocked by default on Android 9+ and iOS."
+    regex:
+      files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx"]
+      # A named host (a letter in its first label), so localhost, 127.0.0.1, 10.0.2.2, and LAN IPs are not reported.
+      pattern: '(?:\bfetch\(|\baxios\.(?:get|post|put|delete|patch|request|create)\(\s*\{?[^\n]*?|\bbaseURL\s*:|\bbaseUrl\s*:|\b(?:API|BASE|SERVER)_URL\s*=)\s*[''"`]http://[a-z0-9-]*[a-z][a-z0-9-]*\.[a-z]'
+  - id: typescript.rn-android-cleartext
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: Android app allows cleartext HTTP
+    when: 'framework == "react-native"'
+    fix: "Remove `usesCleartextTraffic` from the main manifest (or from expo-build-properties); React Native's template allows HTTP to Metro only in the debug manifest."
+    regex:
+      files: ["android/app/src/main/AndroidManifest.xml", "android/app/src/main/res/xml/*.xml", "app.json", "app.config.*"]
+      pattern: 'usesCleartextTraffic\s*=\s*"true"|<base-config[^>]*cleartextTrafficPermitted\s*=\s*"true"|["'']?usesCleartextTraffic["'']?\s*:\s*true'
+  - id: typescript.rn-ios-ats-disabled
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: iOS app turns off App Transport Security
+    when: 'framework == "react-native"'
+    fix: "Remove `NSAllowsArbitraryLoads` (Info.plist or `ios.infoPlist` in app.json); use HTTPS, `NSAllowsLocalNetworking` for Metro, or a narrow `NSExceptionDomains` entry for one legacy host."
+    regex:
+      files: ["ios/*/Info.plist", "app.json", "app.config.*"]
+      pattern: 'NSAllowsArbitraryLoads</key>\s*<true\s*/>|["'']?NSAllowsArbitraryLoads["'']?\s*:\s*true'
+  - id: typescript.rn-android-debuggable
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Android release build is debuggable
+    when: 'framework == "react-native"'
+    fix: "Remove `android:debuggable` from the main manifest; Gradle sets it for debug builds only, and a debuggable release lets anyone attach a debugger and read the app's data."
+    regex:
+      files: ["android/app/src/main/AndroidManifest.xml"]
+      pattern: 'android:debuggable\s*=\s*"true"'
+  - id: typescript.rn-android-backup
+    category: security
+    severity: low
+    confidence: 0.7
+    title: Android backups copy the app's data off the device
+    when: 'framework == "react-native"'
+    fix: "Set `android:allowBackup=\"false\"` (React Native's template default), or exclude tokens and databases with `dataExtractionRules` and `fullBackupContent`."
+    regex:
+      files: ["android/app/src/main/AndroidManifest.xml"]
+      pattern: 'android:allowBackup\s*=\s*"true"'
+      unless: 'dataExtractionRules|fullBackupContent'
+  - id: typescript.rn-log-secret
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Secret written to the log
+    when: 'framework == "react-native"'
+    fix: "Remove it from the log line; console output reaches logcat, the device console, and crash reporters, also in release builds unless it is stripped."
+    regex:
+      files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx"]
+      # A variable passed or interpolated, not the word in a message ('token refreshed').
+      exclude: ["android/**", "ios/**", "**/*.min.js", "**/*.bundle.js"]
+      pattern: '\bconsole\.(?:log|info|debug|warn|error)\([^\n)]{0,160}(?:,\s*|\+\s*|\$\{\s*)[\w.?]*(?i:token|password|secret|apikey|api_key|authorization)\b'
+      unless: '(?i)push_?(?:notification)?_?token|fcm_?token|apns_?token|get(?:Device|Expo)PushTokenAsync|messaging\(\)\.getToken'
+  - id: typescript.rn-insecure-random
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Token or secret from Math.random()
+    when: 'framework == "react-native"'
+    fix: "Use `Crypto.getRandomBytes` / `Crypto.randomUUID` (expo-crypto) or react-native-get-random-values with `crypto.getRandomValues`; Math.random() is predictable."
+    regex:
+      files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx"]
+      pattern: '(?i)\b(?:const|let|var)\s+\w*(?:token|secret|nonce|salt|otp|password|verifier)\w*\s*=[^;\n]*\bMath\.random\('
   - id: typescript.nest-no-validation-pipe
     category: security
     severity: medium
@@ -548,7 +779,7 @@ rules:
   - id: typescript.stack.vite
     section: stack
     level: info
-    when: "(framework in [\"react\", \"vue\", \"svelte\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))) && !(framework in [\"next\", \"nuxt\", \"sveltekit\"])"
+    when: "(framework in [\"react\", \"vue\", \"svelte\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))) && !(framework in [\"next\", \"nuxt\", \"sveltekit\", \"react-native\"])"
     text: "{{if has \"framework\" \"vue\"}}Vue 3{{else if has \"framework\" \"svelte\"}}Svelte 5{{else if has \"framework\" \"react\"}}React{{else}}TypeScript{{end}} single-page app{{if has \"framework\" \"vite\"}} built with Vite{{end}}."
   - id: typescript.stack.meta
     section: stack
@@ -590,6 +821,26 @@ rules:
     level: info
     when: "framework == \"nestjs\""
     text: "Node API on NestJS: feature modules, controllers, and providers wired by dependency injection."
+  - id: typescript.stack.react-native
+    section: stack
+    level: info
+    when: 'framework == "react-native"'
+    text: "{{if has \"framework\" \"expo\"}}Expo{{else}}React Native{{end}} app for Android and iOS{{if has \"navigation\" \"expo-router\"}}; routes are files in `app/` (Expo Router){{else if has \"navigation\" \"react-navigation\"}} with React Navigation{{end}}."
+  - id: typescript.stack.react-native-native
+    section: stack
+    level: info
+    when: 'framework == "react-native" && (native == "committed" || framework == "expo")'
+    text: "{{if has \"native\" \"committed\"}}The native projects are committed in `android/` and `ios/`.{{else}}`android/` and `ios/` are generated by `npx expo prebuild` from `app.json` / `app.config.*` and config plugins; they are not committed.{{end}}"
+  - id: typescript.commands.react-native
+    section: commands
+    level: info
+    when: 'framework == "react-native"'
+    text: "Run on a device or emulator: {{if has \"framework\" \"expo\"}}`npx expo run:android` / `npx expo run:ios` (native changes) or `npx expo start` (JS only){{else}}`npx react-native run-android` / `npx react-native run-ios`{{end}}."
+  - id: typescript.commands.eas
+    section: commands
+    level: info
+    when: 'build == "eas"'
+    text: "Store builds go through EAS with the profiles in `eas.json` (`eas build --profile production`); signing credentials stay in EAS or a secrets store, never in the repository."
   - id: typescript.commands.test
     section: commands
     level: info
@@ -675,6 +926,41 @@ rules:
     level: should
     when: "framework == \"nestjs\""
     text: "Keep controllers thin: map the request, call a provider, return a DTO. Business logic lives in providers injected through constructors; one module per feature."
+  - id: typescript.architecture.rn-screens
+    section: architecture
+    level: must
+    when: 'framework == "react-native"'
+    text: "Keep screens thin: read route params, call hooks, render components. Data fetching, storage, and business logic live in hooks and services, never inline in components."
+  - id: typescript.architecture.rn-lists
+    section: architecture
+    level: must
+    when: 'framework == "react-native"'
+    text: "Render long or growing lists with FlatList or FlashList (stable `keyExtractor`, memoized `renderItem`), never `ScrollView` with `.map`; keep heavy work off the JS thread and run animations with Reanimated."
+  - id: typescript.architecture.rn-platform
+    section: architecture
+    level: should
+    when: 'framework == "react-native"'
+    text: "Keep platform differences in `.ios.tsx` / `.android.tsx` files or one `Platform.select`; check every screen on both platforms, small and large screens, with the keyboard open and safe areas."
+  - id: typescript.architecture.rn-offline
+    section: architecture
+    level: should
+    when: 'framework == "react-native"'
+    text: "Assume a slow or missing network: show loading, empty, and error states, cache server data{{if has \"state\" \"tanstack-query\"}} with TanStack Query{{end}}, and make retries safe to repeat."
+  - id: typescript.architecture.rn-cng
+    section: architecture
+    level: never
+    when: 'framework == "expo" && native != "committed"'
+    text: "Never create or commit `android/` and `ios/` by hand: Expo generates them. Change native settings in `app.json` / `app.config.*` and config plugins, then rebuild."
+  - id: typescript.architecture.rn-native
+    section: architecture
+    level: must
+    when: 'framework == "react-native" && native == "committed"'
+    text: "Native changes (`android/`, `ios/`, new native modules) need a rebuild, not a Metro reload{{if has \"framework\" \"expo\"}}; keep `app.json` in sync with them{{else}}; upgrade React Native with the Upgrade Helper diff{{end}}."
+  - id: typescript.architecture.rn-accessibility
+    section: architecture
+    level: must
+    when: 'framework == "react-native"'
+    text: "Give every touchable an `accessibilityRole` and `accessibilityLabel`, keep touch targets at least 44x44 points, and support font scaling and screen readers (VoiceOver, TalkBack)."
   - id: typescript.architecture.conventions
     section: architecture
     level: should
@@ -688,12 +974,12 @@ rules:
   - id: typescript.security.validate
     section: security
     level: must
-    when: "validation in [\"zod\", \"valibot\"]"
+    when: "(validation in [\"zod\", \"valibot\"]) && framework != \"react-native\""
     text: "Validate every external input (request body, params, search params, form data, env) with a {{if has \"validation\" \"zod\"}}Zod{{else}}Valibot{{end}} schema at the boundary; on {{if has \"validation\" \"zod\"}}`safeParse` {{end}}failure return 400."
   - id: typescript.security.validate-missing
     section: security
     level: must
-    when: "(language == \"typescript\" || framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"] || !(framework in [\"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"])) && (!validation && framework != \"nestjs\")"
+    when: "((language == \"typescript\" || framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"] || !(framework in [\"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"])) && (!validation && framework != \"nestjs\")) && framework != \"react-native\""
     text: "Validate every external input at the boundary with a schema library (add Zod); never trust request data."
   - id: typescript.security.public-endpoints
     section: security
@@ -725,10 +1011,40 @@ rules:
     level: must
     when: "framework == \"nestjs\""
     text: "Protect routes with guards (`@UseGuards`) and deny by default; then check in the service that the caller may act on this resource, not only that they are signed in."
+  - id: typescript.security.rn-validate
+    section: security
+    level: must
+    when: 'framework == "react-native"'
+    text: "Validate API responses, deep link and route params, push payloads, and stored data with {{if has \"validation\" \"zod\"}}a Zod schema{{else if has \"validation\" \"valibot\"}}a Valibot schema{{else}}a schema (add Zod){{end}} before use."
+  - id: typescript.security.rn-secrets
+    section: security
+    level: never
+    when: 'framework == "react-native"'
+    text: "Never put secrets in the app: `EXPO_PUBLIC_*`, react-native-config, `app.json` `extra`, and the JS bundle are readable by anyone with the APK or IPA. Keep them on a server."
+  - id: typescript.security.rn-storage
+    section: security
+    level: must
+    when: 'framework == "react-native"'
+    text: "Store tokens and credentials with {{if has \"storage\" \"secure\"}}secure storage{{else}}expo-secure-store or react-native-keychain{{end}}; never AsyncStorage, unencrypted MMKV, persisted state, or logs. Clear them on sign-out."
+  - id: typescript.security.rn-network
+    section: security
+    level: never
+    when: 'framework == "react-native"'
+    text: "Never allow cleartext HTTP (`usesCleartextTraffic`, `NSAllowsArbitraryLoads`) or turn off certificate checks; WebViews load only your own HTTPS origins, with no file access."
+  - id: typescript.security.rn-untrusted
+    section: security
+    level: must
+    when: 'framework == "react-native"'
+    text: "Treat deep links, push payloads, and WebView messages as untrusted input: validate their params, check the user is signed in, and confirm before any state-changing action."
+  - id: typescript.security.rn-auth
+    section: security
+    level: must
+    when: 'framework == "react-native"'
+    text: "Sign in with OAuth and PKCE in the system browser (expo-auth-session or react-native-app-auth), never a login form in a WebView; guard biometric unlock with a secure-storage key, not a flag."
   - id: typescript.security.secrets
     section: security
     level: never
-    when: "(language == \"typescript\" || framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"] || !(framework in [\"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
+    when: "((language == \"typescript\" || framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"] || !(framework in [\"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))) && framework != \"react-native\""
     text: "Never hardcode secrets, tokens, or connection strings; read them from env and add new variables to `.env.example`."
   - id: typescript.security.prisma-raw
     section: security
@@ -748,7 +1064,7 @@ rules:
   - id: typescript.security.html
     section: security
     level: never
-    when: "framework in [\"react\", \"vue\", \"angular\"]"
+    when: "framework in [\"react\", \"vue\", \"angular\"] && framework != \"react-native\""
     text: "Never pass non-constant data to {{if has \"framework\" \"react\"}}`dangerouslySetInnerHTML`{{else if has \"framework\" \"vue\"}}`v-html`{{else}}`DomSanitizer.bypassSecurityTrust*`{{end}}, `eval`, or `new Function`."
   - id: typescript.security.headers-node
     section: security
@@ -768,7 +1084,7 @@ rules:
   - id: typescript.security.errors
     section: security
     level: must
-    when: "(language == \"typescript\" || framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"] || !(framework in [\"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
+    when: "((language == \"typescript\" || framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"] || !(framework in [\"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))) && framework != \"react-native\""
     text: "Return generic error messages to clients; log details server-side without secrets or personal data."
   - id: typescript.testing.runner
     section: testing
@@ -778,13 +1094,23 @@ rules:
   - id: typescript.testing.missing
     section: testing
     level: must
-    when: "(language == \"typescript\" || framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"] || !(framework in [\"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"])) && (!(test in [\"vitest\", \"jest\", \"karma\"]))"
+    when: "(language == \"typescript\" || framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"] || !(framework in [\"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"])) && (!(test in [\"vitest\", \"jest\", \"karma\"])) && framework != \"react-native\""
     text: "No unit test runner is set up: before writing tests, ask the user to add Vitest; never substitute another runner or change config to work around it."
+  - id: typescript.testing.missing-rn
+    section: testing
+    level: must
+    when: 'framework == "react-native" && !(test in ["jest", "vitest"])'
+    text: "No test runner is set up: before writing tests, ask the user to add Jest with {{if has \"framework\" \"expo\"}}jest-expo{{else}}@react-native/jest-preset{{end}}; never substitute another runner."
   - id: typescript.testing.rtl
     section: testing
     level: should
-    when: "test == \"testing-library\""
+    when: "test == \"testing-library\" && framework != \"react-native\""
     text: "Test components through Testing Library queries by role and label, not implementation details."
+  - id: typescript.testing.react-native
+    section: testing
+    level: must
+    when: 'framework == "react-native" && test'
+    text: "Test logic with Jest and screens with React Native Testing Library by role and label{{if has \"test\" \"detox\"}}, flows with Detox{{else if has \"test\" \"maestro\"}}, flows with Maestro{{end}}; mock native modules in the Jest setup."
   - id: typescript.testing.playwright
     section: testing
     level: should

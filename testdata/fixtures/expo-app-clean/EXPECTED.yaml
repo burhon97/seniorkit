@@ -1,0 +1,13 @@
+# Facets that detection must produce for this fixture (golden: SC1).
+facets:
+  framework: [expo, react, react-native]
+  language: [typescript]
+  lint: [eslint]
+  navigation: [expo-router]
+  package_manager: [npm]
+  script: [android, ios, lint, start, test, typecheck]
+  state: [tanstack-query]
+  storage: [secure]
+  test: [jest, testing-library]
+  typechecker: [tsc]
+  validation: [zod]

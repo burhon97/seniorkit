@@ -318,6 +318,54 @@ func TestFlutterHostsAreNotKotlinOrSwift(t *testing.T) {
 	}
 }
 
+func TestReactNativeHostsAreNotNativePacks(t *testing.T) {
+	packs, err := pack.LoadAll(pack.Embedded())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := func(files map[string]string) []string {
+		t.Helper()
+		res, err := Detect(project(t, files), packs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, p := range res.Packs {
+			got = append(got, p.ID)
+		}
+		return got
+	}
+	hosts := map[string]string{
+		"android/settings.gradle":                     "pluginManagement { includeBuild(\"../node_modules/@react-native/gradle-plugin\") }\nplugins { id(\"com.facebook.react.settings\") }\n",
+		"android/app/build.gradle":                    "apply plugin: \"com.android.application\"\napply plugin: \"org.jetbrains.kotlin.android\"\napply plugin: \"com.facebook.react\"\n",
+		"android/app/src/main/java/MainActivity.java": "public class MainActivity extends ReactActivity {}\n",
+		"ios/Podfile":                                 "target 'App' do\n  use_react_native!(:path => config[:reactNativePath])\nend\n",
+		"ios/App.xcodeproj/project.pbxproj":           "productType = \"com.apple.product-type.application\";\n",
+	}
+	app := map[string]string{"package.json": `{"dependencies": {"react": "19.3.0", "react-native": "0.88.1"}}`}
+	for k, v := range hosts {
+		app[k] = v
+	}
+	native := []string{"kotlin", "swift", "java"}
+	if got := ids(app); slices.ContainsFunc(got, func(id string) bool { return slices.Contains(native, id) }) {
+		t.Errorf("React Native app got native packs: %v", got)
+	}
+	// A monorepo root whose app lives in a package is recognized by the hosts' markers.
+	if got := ids(hosts); slices.ContainsFunc(got, func(id string) bool { return slices.Contains(native, id) }) {
+		t.Errorf("React Native host folders alone got native packs: %v", got)
+	}
+	// A library lists react-native as a peer: its Kotlin and Swift code is the product.
+	lib := map[string]string{
+		"package.json":                      `{"peerDependencies": {"react-native": "*"}}`,
+		"android/build.gradle":              "apply plugin: \"com.android.library\"\napply plugin: \"org.jetbrains.kotlin.android\"\n",
+		"ios/Lib.xcodeproj/project.pbxproj": "productType = \"com.apple.product-type.framework\";\n",
+		"Package.swift":                     "// swift-tools-version:5.9\n",
+	}
+	if got := ids(lib); !slices.Contains(got, "kotlin") || !slices.Contains(got, "swift") {
+		t.Errorf("React Native library: packs %v, want kotlin and swift", got)
+	}
+}
+
 func TestCppFacets(t *testing.T) {
 	packs, err := pack.LoadAll(pack.Embedded())
 	if err != nil {

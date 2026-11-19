@@ -512,6 +512,21 @@ func TestAllowedToolsForCpp(t *testing.T) {
 	}
 }
 
+func TestAllowedToolsForReactNative(t *testing.T) {
+	got := allowedTools([]detect.Workspace{{Facets: detect.Facets{
+		"language": {"typescript"}, "framework": {"expo", "react", "react-native"}, "package_manager": {"pnpm"},
+	}}})
+	for _, want := range []string{"Bash(npx:*)", "Bash(pnpm:*)", "Bash(adb:*)", "Bash(xcrun:*)"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("missing %s in %v", want, got)
+		}
+	}
+	web := allowedTools([]detect.Workspace{{Facets: detect.Facets{"language": {"typescript"}, "framework": {"react"}}}})
+	if slices.Contains(web, "Bash(adb:*)") {
+		t.Errorf("a React web app allows adb: %v", web)
+	}
+}
+
 func TestAllowedToolsForCsharp(t *testing.T) {
 	for _, langs := range [][]string{{"csharp"}, {"csharp", "typescript"}} {
 		got := allowedTools([]detect.Workspace{{Facets: detect.Facets{"language": langs}}})
