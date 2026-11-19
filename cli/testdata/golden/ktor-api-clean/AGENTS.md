@@ -27,7 +27,7 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Before calling a task done, run the build command above and fix every failure and warning it reports.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=3023d7c7fc1f -->
+<!-- seniorkit:begin id=architecture hash=076a5d47f815 -->
 ## Architecture
 
 - Model absence with nullable types and handle it (`?.`, `?:`, early return); never use `!!` to silence the compiler, and keep `lateinit` for framework-injected fields only.
@@ -36,9 +36,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Group routes by feature in `Route` extension functions, keep handlers thin, put logic in services, and install plugins (auth, serialization, StatusPages) once in `Application` modules.
 - Ask before adding a dependency; declare it in the version catalog (`gradle/libs.versions.toml`) when the project has one, and prefer the libraries already used.
 - Follow the Kotlin coding conventions and the existing package layout; one public class per file, named like the file.
+- Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=1a7d942c9e00 -->
+<!-- seniorkit:begin id=security hash=b86219bf3876 -->
 ## Security
 
 - Validate every request at the boundary (`RequestValidation` or explicit checks on the received DTO) and reject unknown or oversized input.
@@ -47,6 +48,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Never hardcode secrets, keys, or passwords; read them from the environment or a secret store.
 - Never use MD5, SHA-1, DES, ECB, or kotlin.random for security; use SecureRandom, AES-GCM, and a password hasher, and never turn off TLS verification.
 - Return generic error bodies from one handler (the StatusPages plugin); never send exception messages or stack traces to clients.
+- Never expand event text (`github.event.*` titles, bodies, commit messages, branch names, or `github.head_ref`) in a `run:` or `script:` expression; pass it through `env:` and quote the variable.
+- Pin third-party actions to a full commit SHA with the version in a comment (`@<sha> # v4.2.0`); pin `actions/*` too when the project's policy (zizmor) asks for it.
+- Start every workflow with `permissions: contents: read` and grant extra scopes per job; use OIDC (`id-token: write`) for cloud deploys instead of long-lived keys in secrets.
+- Never check out or run pull request code in a `pull_request_target` or `workflow_run` job; those run with secrets and a write token. Use `pull_request` for builds and tests.
 <!-- seniorkit:end id=security -->
 
 <!-- seniorkit:begin id=testing hash=799302cdb173 -->

@@ -30,7 +30,7 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Before calling a task done, run the build and test command above and fix every compiler warning you introduced and every failure.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=f2208b319861 -->
+<!-- seniorkit:begin id=architecture hash=7fe888c3ea06 -->
 ## Architecture
 
 - Keep controllers thin: validate input, call a service, map the result to a response DTO. Business logic lives in services; database access in repositories.
@@ -40,9 +40,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Read configuration through typed properties (`@ConfigurationProperties` or `@ConfigMapping`) with placeholders for the environment; add every new variable to `.env.example`.
 - Log with SLF4J placeholders (`log.info("saved {}", id)`), never `System.out` or `printStackTrace`; never log secrets, tokens, passwords, or full request bodies.
 - Prefer the JDK and the framework's starters; ask before adding a dependency.
+- Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=a21cfde226d0 -->
+<!-- seniorkit:begin id=security hash=ed6b7126c188 -->
 ## Security
 
 - Never concatenate or `String.format` input into SQL or JPQL; use bind parameters (`?`, `:name`, `setParameter`) or derived repository queries.
@@ -53,6 +54,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Set connect and read timeouts on every outbound HTTP client, and never disable certificate or host name verification.
 - Never hardcode secrets or passwords in code or `application*` files; use `${ENV_VAR}` placeholders.
 - Resolve user-supplied file names against a base directory with `normalize()` and reject any path that does not `startsWith` it; never store uploads under the client's file name.
+- Never expand event text (`github.event.*` titles, bodies, commit messages, branch names, or `github.head_ref`) in a `run:` or `script:` expression; pass it through `env:` and quote the variable.
+- Pin third-party actions to a full commit SHA with the version in a comment (`@<sha> # v4.2.0`); pin `actions/*` too when the project's policy (zizmor) asks for it.
+- Start every workflow with `permissions: contents: read` and grant extra scopes per job; use OIDC (`id-token: write`) for cloud deploys instead of long-lived keys in secrets.
+- Never check out or run pull request code in a `pull_request_target` or `workflow_run` job; those run with secrets and a write token. Use `pull_request` for builds and tests.
 <!-- seniorkit:end id=security -->
 
 <!-- seniorkit:begin id=testing hash=28f15bc9df03 -->

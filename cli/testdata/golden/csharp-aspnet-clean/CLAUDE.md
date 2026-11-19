@@ -34,7 +34,7 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Before calling a task done, build and run the tests, and fix every failure and every compiler or analyzer warning you introduced; never hide one with `#pragma warning disable` or `<NoWarn>` without a reason.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=04dc866421c6 -->
+<!-- seniorkit:begin id=architecture hash=e8fdcb75df0a -->
 ## Architecture
 
 - Keep endpoints and controllers thin: bind and validate input, call a service, map the result to a response DTO. Business logic lives in services; data access behind them.
@@ -49,9 +49,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Log with `ILogger<T>` and message templates (`logger.LogInformation("Saved {Id}", id)`), never string interpolation or `Console.WriteLine`; never log secrets, tokens, or full request bodies.
 - Inject `TimeProvider` instead of reading `DateTime.Now`, and store and compare times in UTC (`DateTimeOffset`).
 - Prefer `record` types and `init` properties for data, `IReadOnlyList<T>` in public signatures, and `sealed` classes unless a class is designed for inheritance.
+- Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=3e11356cdce2 -->
+<!-- seniorkit:begin id=security hash=73baec653824 -->
 ## Security
 
 - Never build SQL with interpolation or `+`: use EF Core LINQ, `FromSql($"...")` (it parameterizes), Dapper with `@params`, or `SqlParameter`; never `FromSqlRaw` or `ExecuteSqlRaw` with input.
@@ -65,6 +66,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Never put secrets or passwords in code or `appsettings*.json`; use `dotnet user-secrets` locally and environment variables or a vault in production.
 - Show exception details only in Development, allow CORS only for configured origins, keep antiforgery on for cookie auth, mark cookies `Secure` and `HttpOnly`, and never `Html.Raw` or `MarkupString` user content.
 - Resolve user-supplied file names with `Path.GetFullPath` against a base directory and reject paths outside it; store uploads under a generated name, never `IFormFile.FileName`.
+- Never expand event text (`github.event.*` titles, bodies, commit messages, branch names, or `github.head_ref`) in a `run:` or `script:` expression; pass it through `env:` and quote the variable.
+- Pin third-party actions to a full commit SHA with the version in a comment (`@<sha> # v4.2.0`); pin `actions/*` too when the project's policy (zizmor) asks for it.
+- Start every workflow with `permissions: contents: read` and grant extra scopes per job; use OIDC (`id-token: write`) for cloud deploys instead of long-lived keys in secrets.
+- Never check out or run pull request code in a `pull_request_target` or `workflow_run` job; those run with secrets and a write token. Use `pull_request` for builds and tests.
 <!-- seniorkit:end id=security -->
 
 <!-- seniorkit:begin id=testing hash=5f137c764cf4 -->

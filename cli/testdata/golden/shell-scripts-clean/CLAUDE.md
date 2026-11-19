@@ -25,17 +25,22 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Check shell scripts: `shellcheck path/to/script.sh` and `shfmt -d path/to/script.sh`; tests: `bats -r test`.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=983196292d51 -->
+<!-- seniorkit:begin id=architecture hash=ae0af4e7f1f7 -->
 ## Architecture
 
+- Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers.
 - Start Bash scripts with `#!/usr/bin/env bash` and `set -euo pipefail`; quote every expansion (`"$var"`, `"${arr[@]}"`) and use `[[ ]]`, `local`, and functions instead of long top-level code.
 - Scripts with `#!/bin/sh` stay POSIX (no arrays, `[[`, or `local`); prefer Bash for anything non-trivial, and a real language once a script needs data structures or passes ~200 lines.
 - Create temporary files and directories with `mktemp` and remove them in `trap cleanup EXIT`; guard destructive commands on variables with `${VAR:?}`.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=8071773cef4c -->
+<!-- seniorkit:begin id=security hash=322b2577e37d -->
 ## Security
 
+- Never expand event text (`github.event.*` titles, bodies, commit messages, branch names, or `github.head_ref`) in a `run:` or `script:` expression; pass it through `env:` and quote the variable.
+- Pin third-party actions to a full commit SHA with the version in a comment (`@<sha> # v4.2.0`); pin `actions/*` too when the project's policy (zizmor) asks for it.
+- Start every workflow with `permissions: contents: read` and grant extra scopes per job; use OIDC (`id-token: write`) for cloud deploys instead of long-lived keys in secrets.
+- Never check out or run pull request code in a `pull_request_target` or `workflow_run` job; those run with secrets and a write token. Use `pull_request` for builds and tests.
 - Never `eval` or `Invoke-Expression` text from variables, arguments, or downloads, and never pass unquoted user input to commands; build argument lists as arrays.
 - Never pipe a download into a shell or turn off TLS checks (`curl -k`, `--no-check-certificate`, `-SkipCertificateCheck`); download, verify a pinned checksum, then run.
 - Never hardcode secrets in scripts, echo them, or pass them as command-line arguments (visible in `ps`); read them from the environment or a secret manager, and avoid `set -x` around them.

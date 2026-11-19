@@ -30,7 +30,7 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Before calling a task done, build with warnings on, run the tests, and fix every warning you introduced and every failure; run the sanitizer build for memory or pointer changes.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=9116c0b86431 -->
+<!-- seniorkit:begin id=architecture hash=76fd7e0b469a -->
 ## Architecture
 
 - Document who owns every pointer a function returns or takes; pair each allocator with one release function (`foo_new`/`foo_free`) and make the free accept NULL.
@@ -41,9 +41,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Never rely on undefined behavior: signed overflow, out-of-bounds or misaligned access, use after free, strict-aliasing casts, or reading uninitialized memory.
 - Avoid mutable globals; pass state through a context struct. Make file-local functions and variables `static` and constant data `const`.
 - Prefer `static inline` functions and `enum` constants over macros; parenthesize every macro argument and wrap multi-statement macros in `do { } while (0)`.
+- Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=44cab673aa29 -->
+<!-- seniorkit:begin id=security hash=01f924d25dce -->
 ## Security
 
 - Never use `gets`, `strcpy`, `strcat`, `sprintf`, or `scanf("%s")`; use `snprintf` and `fgets` with the buffer size, and check for truncation.
@@ -54,6 +55,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Create temporary files with `mkstemp`, open files with `O_NOFOLLOW` and explicit modes (`0600` for private data), and check that resolved paths stay inside the expected directory.
 - Drop privileges early and check every `setgid`/`setuid` result; after `chroot`, `chdir("/")`.
 - Never hardcode secrets, keys, or passwords in source or headers; read them from the environment or a file with restricted permissions, and add new variables to `.env.example`.
+- Never expand event text (`github.event.*` titles, bodies, commit messages, branch names, or `github.head_ref`) in a `run:` or `script:` expression; pass it through `env:` and quote the variable.
+- Pin third-party actions to a full commit SHA with the version in a comment (`@<sha> # v4.2.0`); pin `actions/*` too when the project's policy (zizmor) asks for it.
+- Start every workflow with `permissions: contents: read` and grant extra scopes per job; use OIDC (`id-token: write`) for cloud deploys instead of long-lived keys in secrets.
+- Never check out or run pull request code in a `pull_request_target` or `workflow_run` job; those run with secrets and a write token. Use `pull_request` for builds and tests.
 <!-- seniorkit:end id=security -->
 
 <!-- seniorkit:begin id=testing hash=f5067a93faed -->

@@ -104,6 +104,8 @@ var catalog = []Tool{
 	{Name: "bats", Package: "Bats", Methods: []Method{brew("bats-core")}, Manual: "https://bats-core.readthedocs.io/en/stable/installation.html"},
 	{Name: "forge", Package: "Foundry", Probe: []string{"--version"}, Manual: "https://book.getfoundry.sh/getting-started/installation (foundryup)"},
 	{Name: "slither", Package: "Slither", Methods: []Method{pipx("slither-analyzer")}, Manual: "https://github.com/crytic/slither#how-to-install"},
+	{Name: "actionlint", Package: "actionlint", Methods: []Method{brew("actionlint"), goInstall("github.com/rhysd/actionlint/cmd/actionlint@latest")}, Manual: "https://github.com/rhysd/actionlint/blob/main/docs/install.md"},
+	{Name: "zizmor", Package: "zizmor", Methods: []Method{pipx("zizmor"), brew("zizmor")}, Manual: "https://docs.zizmor.sh/installation/"},
 	{Name: "sqlfluff", Package: "SQLFluff", Methods: []Method{pipx("sqlfluff"), brew("sqlfluff")}, Manual: "https://docs.sqlfluff.com/en/stable/gettingstarted.html"},
 	{Name: "squawk", Package: "Squawk", Methods: []Method{brew("squawk"), npmGlobal("squawk-cli")}, Manual: "https://squawkhq.com/docs/"},
 	{Name: "pwsh", Package: "PowerShell", Probe: []string{"-Version"},

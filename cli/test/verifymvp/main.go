@@ -54,6 +54,7 @@ const (
 	minSolTypes     = 12              // SC29
 	minWebTypes     = 8               // SC30
 	minGraphQLTypes = 6               // SC31
+	minGHATypes     = 8               // SC32
 	propertyTest    = "TestPropertyUserTextPreserved"
 )
 
@@ -143,6 +144,7 @@ func main() {
 		{"SC29", fmt.Sprintf("Solidity fixtures meet SC1-SC4 and SC14 with >= %d Solidity issue types", minSolTypes)},
 		{"SC30", fmt.Sprintf("Web fixtures meet SC1-SC4 and SC14 with >= %d Web issue types", minWebTypes)},
 		{"SC31", fmt.Sprintf("GraphQL fixtures meet SC1-SC4 and SC14 with >= %d GraphQL issue types", minGraphQLTypes)},
+		{"SC32", fmt.Sprintf("GitHub Actions checks find >= %d issue types with 100%% recall on the planted fixture", minGHATypes)},
 	} {
 		sc[c[0]] = &result{id: c[0], title: c[1]}
 	}
@@ -232,6 +234,7 @@ func main() {
 	checkStack(sc, sc["SC29"], "Solidity", "solidity", minSolTypes, names, issueTypes)
 	checkStackFacet(sc, sc["SC30"], "Web", "styles", "scss", "web", minWebTypes, names, issueTypes)
 	checkStackFacet(sc, sc["SC31"], "GraphQL", "graphql_server", "apollo", "graphql", minGraphQLTypes, names, issueTypes)
+	checkPrefix(sc, sc["SC32"], "GitHub Actions", "gha", "gha-workflows-vuln", minGHATypes, issueTypes)
 	if len(issueTypes) < minIssueTypes {
 		sc["SC3"].failf("vulnerable fixtures exercise %d issue types", len(issueTypes))
 	}
@@ -240,7 +243,7 @@ func main() {
 	checkBaseline(sc["SC15"], work)
 
 	failed := 0
-	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7", "SC8", "SC11", "SC14", "SC15", "SC17", "SC18", "SC19", "SC20", "SC21", "SC22", "SC23", "SC24", "SC25", "SC26", "SC27", "SC28", "SC29", "SC30", "SC31"} {
+	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7", "SC8", "SC11", "SC14", "SC15", "SC17", "SC18", "SC19", "SC20", "SC21", "SC22", "SC23", "SC24", "SC25", "SC26", "SC27", "SC28", "SC29", "SC30", "SC31", "SC32"} {
 		r := sc[id]
 		status := "PASS"
 		if len(r.fails) > 0 {
@@ -448,6 +451,29 @@ func checkStackFacet(sc map[string]*result, r *result, name, facet, value, prefi
 		}
 	}
 	r.notef("%d fixtures, %d %s issue types", len(fixtures), n, name)
+	if n < minTypes {
+		r.failf("vulnerable fixtures exercise %d %s issue types", n, name)
+	}
+}
+
+// checkPrefix covers an add-on that applies to every stack (its fixture has
+// no facets of its own): the named fixture passes SC1-SC4 and SC14, and the
+// vulnerable fixtures exercise at least minTypes of the prefix's issue types.
+func checkPrefix(sc map[string]*result, r *result, name, prefix, fixture string, minTypes int, issueTypes map[string]bool) {
+	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC14"} {
+		for _, f := range sc[id].fails {
+			if strings.HasPrefix(f, fixture+":") || strings.HasPrefix(f, fixture+" ") {
+				r.failf("%s: %s", id, f)
+			}
+		}
+	}
+	n := 0
+	for id := range issueTypes {
+		if strings.HasPrefix(id, prefix+".") {
+			n++
+		}
+	}
+	r.notef("%d %s issue types", n, name)
 	if n < minTypes {
 		r.failf("vulnerable fixtures exercise %d %s issue types", n, name)
 	}

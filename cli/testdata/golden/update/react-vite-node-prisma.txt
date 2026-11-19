@@ -23,12 +23,12 @@ CLAUDE.md: update (4 unchanged, 3 update)
  <!-- seniorkit:end id=stack -->
  
  <!-- seniorkit:begin id=commands hash=9147a605cd63 -->
-@@ -31,21 +27,22 @@
+@@ -31,22 +27,23 @@
  - Before calling a task done, run the lint, typecheck, and test commands above and fix every failure.
  <!-- seniorkit:end id=commands -->
  
--<!-- seniorkit:begin id=architecture hash=6346c07bea64 -->
-+<!-- seniorkit:begin id=architecture hash=5d5437b14845 -->
+-<!-- seniorkit:begin id=architecture hash=a4a010201bb6 -->
++<!-- seniorkit:begin id=architecture hash=4dc52caaa259 -->
  ## Architecture
  
  - Keep TypeScript strict: no `any`, `@ts-ignore`, or non-null `!` to silence errors; fix the types instead.
@@ -36,10 +36,11 @@ CLAUDE.md: update (4 unchanged, 3 update)
 +- Reuse one shared Prisma client instance; never create a client per request.
  - Match the existing folder structure, naming, and patterns before introducing new ones; keep modules small and focused.
  - Ask before adding a dependency; prefer the platform and the libraries already in `package.json`.
+ - Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers.
  <!-- seniorkit:end id=architecture -->
  
--<!-- seniorkit:begin id=security hash=01c5cc23a1fc -->
-+<!-- seniorkit:begin id=security hash=c6effe021492 -->
+-<!-- seniorkit:begin id=security hash=2e5301b5b2c9 -->
++<!-- seniorkit:begin id=security hash=a745550a032d -->
  ## Security
  
  - Validate every external input (request body, params, search params, form data, env) with a Zod schema at the boundary; on `safeParse` failure return 400.
@@ -68,12 +69,12 @@ AGENTS.md: update (4 unchanged, 3 update)
  <!-- seniorkit:end id=stack -->
  
  <!-- seniorkit:begin id=commands hash=9147a605cd63 -->
-@@ -31,21 +27,22 @@
+@@ -31,22 +27,23 @@
  - Before calling a task done, run the lint, typecheck, and test commands above and fix every failure.
  <!-- seniorkit:end id=commands -->
  
--<!-- seniorkit:begin id=architecture hash=6346c07bea64 -->
-+<!-- seniorkit:begin id=architecture hash=5d5437b14845 -->
+-<!-- seniorkit:begin id=architecture hash=a4a010201bb6 -->
++<!-- seniorkit:begin id=architecture hash=4dc52caaa259 -->
  ## Architecture
  
  - Keep TypeScript strict: no `any`, `@ts-ignore`, or non-null `!` to silence errors; fix the types instead.
@@ -81,10 +82,11 @@ AGENTS.md: update (4 unchanged, 3 update)
 +- Reuse one shared Prisma client instance; never create a client per request.
  - Match the existing folder structure, naming, and patterns before introducing new ones; keep modules small and focused.
  - Ask before adding a dependency; prefer the platform and the libraries already in `package.json`.
+ - Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers.
  <!-- seniorkit:end id=architecture -->
  
--<!-- seniorkit:begin id=security hash=01c5cc23a1fc -->
-+<!-- seniorkit:begin id=security hash=c6effe021492 -->
+-<!-- seniorkit:begin id=security hash=2e5301b5b2c9 -->
++<!-- seniorkit:begin id=security hash=a745550a032d -->
  ## Security
  
  - Validate every external input (request body, params, search params, form data, env) with a Zod schema at the boundary; on `safeParse` failure return 400.
@@ -191,4 +193,5 @@ AGENTS.md: update (4 unchanged, 3 update)
  ## Endpoint matrix
  
 
+.claude/skills/gha-workflows/SKILL.md: up to date
 Dry run: 7 file(s) would change.
