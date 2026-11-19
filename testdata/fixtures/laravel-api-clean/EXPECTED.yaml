@@ -1,0 +1,14 @@
+# Facets that detection must produce for this fixture (golden: SC1).
+facets:
+  auth: [sanctum]
+  composer_script: [test]
+  database: [postgres]
+  entry: [artisan]
+  format: [pint]
+  framework: [laravel]
+  language: [php]
+  lockfile: [composer]
+  orm: [eloquent]
+  static: [phpstan]
+  templates: [blade]
+  test: [pest]

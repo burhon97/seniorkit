@@ -80,7 +80,7 @@ func Scan(root string) (*FileIndex, error) {
 }
 
 func scanFS(root string, fsys fs.FS) (*FileIndex, error) {
-	ignore := loadGitignore(fsys)
+	ignore := newIgnores(fsys)
 	idx := &FileIndex{root: root, fsys: fsys, byPath: map[string]int{}}
 
 	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
@@ -99,12 +99,13 @@ func scanFS(root string, fsys fs.FS) (*FileIndex, error) {
 			return nil
 		}
 		if d.IsDir() {
-			if skipDirs[d.Name()] || (ignore != nil && ignore.MatchesPath(p+"/")) || isVirtualenv(fsys, p) {
+			if skipDirs[d.Name()] || ignore.matches(p, true) || isVirtualenv(fsys, p) {
 				return fs.SkipDir
 			}
+			ignore.load(p)
 			return nil
 		}
-		if !d.Type().IsRegular() || (ignore != nil && ignore.MatchesPath(p)) {
+		if !d.Type().IsRegular() || ignore.matches(p, false) {
 			return nil
 		}
 		info, err := d.Info()
@@ -137,8 +138,53 @@ func scanFS(root string, fsys fs.FS) (*FileIndex, error) {
 	return idx, nil
 }
 
-func loadGitignore(fsys fs.FS) *gitignore.GitIgnore {
-	data, err := fs.ReadFile(fsys, ".gitignore")
+// ignores holds the .gitignore of each directory walked so far. Git reads
+// one in every directory, with patterns relative to it, and the deepest file
+// with a matching pattern decides: Laravel's bootstrap/cache/.gitignore ("*",
+// "!.gitignore") hides generated files the root one never mentions.
+type ignores struct {
+	fsys  fs.FS
+	byDir map[string]*gitignore.GitIgnore
+}
+
+func newIgnores(fsys fs.FS) *ignores {
+	ig := &ignores{fsys: fsys, byDir: map[string]*gitignore.GitIgnore{}}
+	ig.load(".")
+	return ig
+}
+
+// load reads dir's .gitignore, if it has one; the walk calls it on entering dir.
+func (ig *ignores) load(dir string) {
+	if g := loadGitignore(ig.fsys, path.Join(dir, ".gitignore")); g != nil {
+		ig.byDir[dir] = g
+	}
+}
+
+// matches reports whether git ignores p (a directory when dir is true).
+func (ig *ignores) matches(p string, dir bool) bool {
+	for d := path.Dir(p); ; d = path.Dir(d) {
+		if g := ig.byDir[d]; g != nil {
+			rel := p
+			if d != "." {
+				rel = strings.TrimPrefix(p, d+"/")
+			}
+			if dir {
+				rel += "/"
+			}
+			// A file whose only match is a negation reports no pattern, so its
+			// parent decides; git would re-include the path (rare, and the safe side).
+			if ignored, how := g.MatchesPathHow(rel); how != nil {
+				return ignored
+			}
+		}
+		if d == "." {
+			return false
+		}
+	}
+}
+
+func loadGitignore(fsys fs.FS, name string) *gitignore.GitIgnore {
+	data, err := fs.ReadFile(fsys, name)
 	if err != nil {
 		return nil
 	}

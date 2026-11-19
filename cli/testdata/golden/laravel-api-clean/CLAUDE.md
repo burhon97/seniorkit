@@ -1,0 +1,63 @@
+<!-- seniorkit:begin id=intro hash=82ab49b35507 -->
+# CLAUDE.md
+
+Project guidance for Claude Code. Blocks between `seniorkit` markers are managed by
+SeniorKit (`seniorkit update`); add your own rules outside them and they are kept.
+<!-- seniorkit:end id=intro -->
+
+<!-- seniorkit:begin id=communication hash=7f01d9ae4564 -->
+## Communication
+
+- Keep replies short and clear: lead with the result, then only what the user needs to decide or do.
+- Use plain words; explain any technical term in a few words. No filler, and do not repeat the question or earlier answers.
+- Prefer a short list or table over long paragraphs; show code or command output only when it matters.
+<!-- seniorkit:end id=communication -->
+
+<!-- seniorkit:begin id=stack hash=afa5579c91e4 -->
+## Stack
+
+- Laravel on PHP with PostgreSQL and Eloquent; API auth with Sanctum.
+<!-- seniorkit:end id=stack -->
+
+<!-- seniorkit:begin id=commands hash=6cde6da1983e -->
+## Commands
+
+- Test: `composer test`
+- Static analysis: `./vendor/bin/phpstan analyse`
+- Format: `./vendor/bin/pint`
+- Dependency audit: `composer audit`
+- Before calling a task done, run the format, static analysis, and test commands above and fix every failure.
+<!-- seniorkit:end id=commands -->
+
+<!-- seniorkit:begin id=architecture hash=873cbe37c295 -->
+## Architecture
+
+- Type every parameter, property, and return value, and start new files with `declare(strict_types=1);`; no `mixed` or untyped arrays where a class or a typed array works.
+- Keep controllers thin: validate with a FormRequest, put logic in actions or services, return API Resources; never query or build responses in Blade views or routes files.
+- Never call `env()` outside `config/`; read settings with `config()` so `config:cache` keeps working.
+- Load relations eagerly (`with()`, and `Model::preventLazyLoading()` outside production); never query inside a loop.
+- Ask before adding a Composer package; prefer the framework and the packages already in composer.json, and commit composer.lock with every change to it.
+- Follow PSR-12 and PSR-4 autoloading and the existing folder layout; one class per file, named like the file.
+<!-- seniorkit:end id=architecture -->
+
+<!-- seniorkit:begin id=security hash=9f12b9ecdcb8 -->
+## Security
+
+- Validate every request field with FormRequest rules (or `$request->validate()`) and use only `$request->validated()`.
+- Never put variables in SQL text: use the query builder, or `?` bindings in `DB::select` and every `*Raw` method.
+- Escape all output: `{{ }}` in Blade; never `{!! !!}` for user data.
+- Authorize the specific record in every action with policies (`$this->authorize()`, `Gate`, `can` middleware), not only that the user is signed in.
+- Never call `eval`, `unserialize` on outside data, `extract($_REQUEST)`, or shell functions with request values; never `include` a path built from input.
+- Hash passwords with `password_hash()` (or `Hash::make`), compare secrets with `hash_equals()`, and generate tokens with `random_bytes()`.
+- Validate uploads by type and size, store them outside the web root under generated names, and never trust the client's file name or MIME type.
+- Never hardcode secrets or commit `.env`; read them from the environment and list new variables in `.env.example`.
+- Never ship debug mode or `display_errors` on in production; return generic error messages and log the details.
+<!-- seniorkit:end id=security -->
+
+<!-- seniorkit:begin id=testing hash=3a819e610b81 -->
+## Testing
+
+- Add or update Pest tests for every behavior change, next to the existing ones in `tests/` (Feature tests for HTTP, Unit tests for logic).
+- Test database code against a real database of the same engine with `RefreshDatabase` and model factories; never mock the ORM.
+- Test the rejection path of every validation rule and authorization check (422/403/404), not only the happy path.
+<!-- seniorkit:end id=testing -->

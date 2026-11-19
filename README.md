@@ -1,6 +1,6 @@
 # SeniorKit
 
-Make AI coding assistants (Claude Code, OpenAI Codex) produce senior-level, secure code. Supports TypeScript (React, Next.js, Vue, Nuxt, Angular, Svelte, SvelteKit, Node with Express, Fastify, or NestJS), Go, Python (Django, FastAPI, Flask), Java (Spring Boot, Quarkus, Micronaut with Maven or Gradle), C and C++ (CMake, Make, or Meson), C# (.NET, ASP.NET Core), and Rust (Cargo: axum, Actix Web, CLIs, libraries).
+Make AI coding assistants (Claude Code, OpenAI Codex) produce senior-level, secure code. Supports TypeScript (React, Next.js, Vue, Nuxt, Angular, Svelte, SvelteKit, Node with Express, Fastify, or NestJS), Go, Python (Django, FastAPI, Flask), Java (Spring Boot, Quarkus, Micronaut with Maven or Gradle), C and C++ (CMake, Make, or Meson), C# (.NET, ASP.NET Core), Rust (Cargo: axum, Actix Web, CLIs, libraries), and PHP (Composer: Laravel, Symfony, Slim, WordPress plugins and themes).
 
 - `seniorkit init`: detects your stack and generates a lean `CLAUDE.md`, `AGENTS.md`, and `.claude/` (agents, skills, hooks), always through a diff you approve.
 - `seniorkit update`: refreshes that config as your project changes and keeps your own rules.

@@ -296,40 +296,40 @@ dep_audit:
     when: "package_manager == \"npm\" || !package_manager"
 # Project sides this pack provides; each gets a <side>-dev and <side>-reviewer agent.
 roles:
-  frontend: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\"]))"
+  frontend: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
   backend: "framework in [\"next\", \"nuxt\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"]"
 # The senior skill set of each role (see skills in the schema).
 skills:
   - id: typescript-frontend-architecture
     template: templates/skills/typescript-frontend-architecture.md
-    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\"]))"
+    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
     role: frontend
   - id: typescript-frontend-data
     template: templates/skills/typescript-frontend-data.md
-    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\"]))"
+    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
     role: frontend
   - id: typescript-frontend-performance
     template: templates/skills/typescript-frontend-performance.md
-    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\"]))"
+    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
     role: frontend
   - id: typescript-frontend-accessibility
     template: templates/skills/typescript-frontend-accessibility.md
-    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\"]))"
+    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
     role: frontend
     agents: [dev, reviewer, test, qa]
   - id: typescript-frontend-testing
     template: templates/skills/typescript-frontend-testing.md
-    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\"]))"
+    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
     role: frontend
     agents: [dev, reviewer, test]
   - id: typescript-frontend-security
     template: templates/skills/typescript-frontend-security.md
-    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\"]))"
+    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
     role: frontend
     agents: [dev, reviewer, security]
   - id: typescript-frontend-qa
     template: templates/skills/typescript-frontend-qa.md
-    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\"]))"
+    when: "framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
     role: frontend
     agents: [qa]
   - id: typescript-api-endpoint
@@ -529,12 +529,14 @@ checks:
     category: quality
     severity: low
     title: package.json has no test script
+    when: "(language == \"typescript\" || framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"] || !(framework in [\"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
     fix: "Add a `test` script so people and agents run the tests the same way."
     json_path_missing: { file: package.json, path: scripts.test }
   - id: typescript.no-linter
     category: quality
     severity: low
     title: No ESLint or Biome configuration
+    when: "(language == \"typescript\" || framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"] || !(framework in [\"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
     fix: "Add an ESLint flat config (eslint.config.js) or biome.json and run it in CI."
     absent_file: ["eslint.config.*", ".eslintrc", ".eslintrc.*", "biome.json", "biome.jsonc", ".oxlintrc.json", "oxlint.config.*"]
 rules:
@@ -546,7 +548,7 @@ rules:
   - id: typescript.stack.vite
     section: stack
     level: info
-    when: "(framework in [\"react\", \"vue\", \"svelte\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\"]))) && !(framework in [\"next\", \"nuxt\", \"sveltekit\"])"
+    when: "(framework in [\"react\", \"vue\", \"svelte\"] || (framework == \"vite\" && !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))) && !(framework in [\"next\", \"nuxt\", \"sveltekit\"])"
     text: "{{if has \"framework\" \"vue\"}}Vue 3{{else if has \"framework\" \"svelte\"}}Svelte 5{{else if has \"framework\" \"react\"}}React{{else}}TypeScript{{end}} single-page app{{if has \"framework\" \"vite\"}} built with Vite{{end}}."
   - id: typescript.stack.meta
     section: stack
@@ -631,6 +633,7 @@ rules:
   - id: typescript.commands.verify
     section: commands
     level: must
+    when: "(language == \"typescript\" || framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"] || !(framework in [\"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
     text: "Before calling a task done, run the lint, typecheck, and test commands above and fix every failure."
   - id: typescript.architecture.strict
     section: architecture
@@ -650,7 +653,7 @@ rules:
   - id: typescript.architecture.vite-env
     section: architecture
     level: never
-    when: "(framework in [\"nuxt\", \"angular\"] || (framework == \"vite\" && (framework in [\"react\", \"vue\", \"svelte\"] || !(framework in [\"express\", \"fastify\", \"nestjs\"])))) && !(framework in [\"next\", \"sveltekit\"])"
+    when: "(framework in [\"nuxt\", \"angular\"] || (framework == \"vite\" && (framework in [\"react\", \"vue\", \"svelte\"] || !(framework in [\"express\", \"fastify\", \"nestjs\", \"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"])))) && !(framework in [\"next\", \"sveltekit\"])"
     text: "Never put secrets in {{if has \"framework\" \"nuxt\"}}`runtimeConfig.public` or `NUXT_PUBLIC_*` variables{{else if has \"framework\" \"angular\"}}`environment*.ts` files{{else}}`VITE_*` variables{{end}}: they are bundled into the browser."
   - id: typescript.architecture.prisma-client
     section: architecture
@@ -675,10 +678,12 @@ rules:
   - id: typescript.architecture.conventions
     section: architecture
     level: should
+    when: "(language == \"typescript\" || framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"] || !(framework in [\"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
     text: "Match the existing folder structure, naming, and patterns before introducing new ones; keep modules small and focused."
   - id: typescript.architecture.dependencies
     section: architecture
     level: should
+    when: "(language == \"typescript\" || framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"] || !(framework in [\"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
     text: "Ask before adding a dependency; prefer the platform and the libraries already in `package.json`."
   - id: typescript.security.validate
     section: security
@@ -688,7 +693,7 @@ rules:
   - id: typescript.security.validate-missing
     section: security
     level: must
-    when: "!validation && framework != \"nestjs\""
+    when: "(language == \"typescript\" || framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"] || !(framework in [\"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"])) && (!validation && framework != \"nestjs\")"
     text: "Validate every external input at the boundary with a schema library (add Zod); never trust request data."
   - id: typescript.security.public-endpoints
     section: security
@@ -723,6 +728,7 @@ rules:
   - id: typescript.security.secrets
     section: security
     level: never
+    when: "(language == \"typescript\" || framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"] || !(framework in [\"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
     text: "Never hardcode secrets, tokens, or connection strings; read them from env and add new variables to `.env.example`."
   - id: typescript.security.prisma-raw
     section: security
@@ -762,6 +768,7 @@ rules:
   - id: typescript.security.errors
     section: security
     level: must
+    when: "(language == \"typescript\" || framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"] || !(framework in [\"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
     text: "Return generic error messages to clients; log details server-side without secrets or personal data."
   - id: typescript.testing.runner
     section: testing
@@ -771,7 +778,7 @@ rules:
   - id: typescript.testing.missing
     section: testing
     level: must
-    when: "!(test in [\"vitest\", \"jest\", \"karma\"])"
+    when: "(language == \"typescript\" || framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"] || !(framework in [\"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"])) && (!(test in [\"vitest\", \"jest\", \"karma\"]))"
     text: "No unit test runner is set up: before writing tests, ask the user to add Vitest; never substitute another runner or change config to work around it."
   - id: typescript.testing.rtl
     section: testing
@@ -786,4 +793,5 @@ rules:
   - id: typescript.testing.rejections
     section: testing
     level: must
+    when: "(language == \"typescript\" || framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"] || !(framework in [\"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
     text: "Test the rejection path of every validated input and every authorization check, not only the happy path."

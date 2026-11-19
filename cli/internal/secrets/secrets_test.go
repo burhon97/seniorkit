@@ -239,3 +239,47 @@ func write(t *testing.T, root, rel, content string) {
 		t.Fatal(err)
 	}
 }
+
+// A project that ignores .env.local commits .env and .env.<name> as
+// secret-free defaults (Symfony, Next.js, Vite): only .local files are
+// private, and the committed defaults are scanned for secrets.
+func TestIsLocalEnvFileFollowsTheProjectConvention(t *testing.T) {
+	for _, tt := range []struct {
+		gitignore string
+		local     []string
+		committed []string
+	}{
+		{"", []string{".env", ".env.dev", ".env.local"}, nil},
+		{"/.env.local\n/.env.local.php\n/.env.*.local\n", []string{".env.local", ".env.local.php", ".env.prod.local"}, []string{".env", ".env.dev", ".env.test"}},
+		{".env*.local\n", []string{".env.local", ".env.development.local"}, []string{".env", ".env.production"}},
+		{"*.local\n", []string{".env.local"}, []string{".env"}},
+		{".env\n.env.*\n!.env.example\n", []string{".env", ".env.local"}, nil},
+	} {
+		root := t.TempDir()
+		if err := os.WriteFile(filepath.Join(root, ".gitignore"), []byte(tt.gitignore), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		sc, err := Load(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range tt.local {
+			if !sc.IsLocalEnvFile(f) {
+				t.Errorf("gitignore %q: %s should be local", tt.gitignore, f)
+			}
+		}
+		for _, f := range tt.committed {
+			if sc.IsLocalEnvFile(f) {
+				t.Errorf("gitignore %q: %s should be a committed default", tt.gitignore, f)
+			}
+			if len(sc.ScanFile(f, []byte("STRIPE_KEY=sk_"+"live_51HxQ2aB3cD4eF5gH6iJ7kL8m\n"))) == 0 {
+				t.Errorf("gitignore %q: committed %s is not scanned for secrets", tt.gitignore, f)
+			}
+			// Throwaway development values (Symfony's generated APP_SECRET) are not leaks.
+			generic := len(sc.ScanFile(f, []byte("APP_SECRET=65d7eb2616e763ef"+"53bd8dca4825d7d9\n"))) > 0
+			if dev := devEnvFiles[f]; generic == dev {
+				t.Errorf("gitignore %q: %s generic secret reported = %v", tt.gitignore, f, generic)
+			}
+		}
+	}
+}
