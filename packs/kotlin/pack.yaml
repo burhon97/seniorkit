@@ -20,6 +20,10 @@ detect:
     # Newer hosts apply dev.flutter plugins; older ones apply scripts from the Flutter SDK.
     - content_regex: { files: "**/settings.gradle*", pattern: 'dev\.flutter\.flutter-plugin-loader|flutter_tools/gradle/' }
     - content_regex: { files: "**/build.gradle*", pattern: 'dev\.flutter\.flutter-gradle-plugin|flutter_tools/gradle/flutter\.gradle' }
+    # A React Native app's android/ and ios/ folders are its native hosts, covered by the
+    # typescript pack. Libraries list react-native as a peer and keep the native packs.
+    - json_path: { file: package.json, path: dependencies.react-native }
+    - content_regex: { files: "**/settings.gradle*", pattern: '@react-native/gradle-plugin|com\.facebook\.react\.settings|cli-platform-android/native_modules\.gradle' }
   facets:
     - facet: language
       value: kotlin

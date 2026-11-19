@@ -19,6 +19,10 @@ detect:
     - content_regex: { files: "pubspec.yaml", pattern: '(?m)^\s+sdk:\s*flutter\b' }
     - content_regex: { files: "**/AppDelegate.swift", pattern: '\bFlutterAppDelegate\b' }
     - content_regex: { files: "**/Podfile", pattern: 'flutter_install_all_(?:ios|macos)_pods' }
+    # A React Native app's android/ and ios/ folders are its native hosts, covered by the
+    # typescript pack. Libraries list react-native as a peer and keep the native packs.
+    - json_path: { file: package.json, path: dependencies.react-native }
+    - content_regex: { files: "**/Podfile", pattern: '\buse_react_native!' }
   facets:
     - facet: language
       value: swift
