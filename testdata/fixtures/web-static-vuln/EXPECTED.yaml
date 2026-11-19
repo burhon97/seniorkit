@@ -1,0 +1,21 @@
+# Facets detection must produce (SC1) and every issue planted in this fixture (SC3).
+# The audit benchmark requires exactly these findings: check id, file, and line (0 = file-level).
+facets:
+  markup: [html]
+  styles: [css, scss]
+findings:
+  - { check: ai.missing-agents-md, file: "", line: 0 }
+  - { check: ai.missing-claude-md, file: "", line: 0 }
+  - { check: ai.no-hooks, file: "", line: 0 }
+  - { check: quality.no-ci, file: "", line: 0 }
+  - { check: web.clickable-div, file: "index.html", line: 10 }
+  - { check: web.html-no-lang, file: "index.html", line: 2 }
+  - { check: web.img-no-alt, file: "index.html", line: 9 }
+  - { check: web.inline-event-handler, file: "index.html", line: 10 }
+  - { check: web.inline-event-handler, file: "index.html", line: 11 }
+  - { check: web.missing-sri, file: "index.html", line: 5 }
+  - { check: web.mixed-content, file: "index.html", line: 6 }
+  - { check: web.outline-removed, file: "css/site.css", line: 2 }
+  - { check: web.positive-tabindex, file: "index.html", line: 11 }
+  - { check: web.sass-import, file: "scss/main.scss", line: 1 }
+  - { check: web.zoom-disabled, file: "index.html", line: 4 }

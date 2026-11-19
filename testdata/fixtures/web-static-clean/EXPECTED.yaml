@@ -1,0 +1,5 @@
+# Facets detection must produce (SC1). A clean fixture plants no issues.
+facets:
+  lint: [html-validate, stylelint]
+  markup: [html]
+  styles: [css, scss]
