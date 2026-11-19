@@ -1,0 +1,7 @@
+// !$*UTF8*$!
+{
+	objects = {
+		B1 /* Bank */ = { isa = PBXNativeTarget; name = Bank; productType = "com.apple.product-type.application"; };
+		B2 /* Debug */ = { isa = XCBuildConfiguration; buildSettings = { IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; }; name = Debug; };
+	};
+}

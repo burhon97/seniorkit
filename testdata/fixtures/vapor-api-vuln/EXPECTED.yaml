@@ -1,0 +1,25 @@
+# Facets detection must produce (SC1) and every issue planted in this fixture (SC3).
+# The audit benchmark requires exactly these findings: check id, file, and line (0 = file-level).
+facets:
+  build: [spm]
+  framework: [vapor]
+  language: [swift]
+findings:
+  - { check: ai.missing-agents-md, file: "", line: 0 }
+  - { check: ai.missing-claude-md, file: "", line: 0 }
+  - { check: ai.no-hooks, file: "", line: 0 }
+  - { check: quality.no-ci, file: "", line: 0 }
+  - { check: quality.no-tests, file: "", line: 0 }
+  - { check: swift.blocking-main, file: "Sources/App/routes.swift", line: 24 }
+  - { check: swift.command-injection, file: "Sources/App/routes.swift", line: 22 }
+  - { check: swift.cors-any-origin, file: "Sources/App/routes.swift", line: 7 }
+  - { check: swift.empty-catch, file: "Sources/App/routes.swift", line: 47 }
+  - { check: swift.insecure-random, file: "Sources/App/routes.swift", line: 36 }
+  - { check: swift.log-secret, file: "Sources/App/routes.swift", line: 34 }
+  - { check: swift.no-lint, file: "", line: 0 }
+  - { check: swift.open-redirect, file: "Sources/App/routes.swift", line: 29 }
+  - { check: swift.path-traversal, file: "Sources/App/routes.swift", line: 16 }
+  - { check: swift.print-logging, file: "Sources/App/routes.swift", line: 34 }
+  - { check: swift.sql-injection, file: "Sources/App/routes.swift", line: 12 }
+  - { check: swift.unchecked-sendable, file: "Sources/App/routes.swift", line: 45 }
+  - { check: swift.weak-hash, file: "Sources/App/routes.swift", line: 35 }
