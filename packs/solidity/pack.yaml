@@ -1,0 +1,355 @@
+# Solidity pack: smart contracts built with Foundry or Hardhat (Truffle and Ape too), with
+# OpenZeppelin, Solmate, or Solady, including upgradeable (proxy) contracts.
+schema: 1
+id: solidity
+version: 0.1.0
+name: Solidity (Foundry, Hardhat)
+detect:
+  # A Foundry, Hardhat, Truffle, or Ape config, or Solidity sources. Git submodules
+  # (Foundry's lib/) are not scanned, so dependencies never count as project code.
+  applies:
+    - file_exists: foundry.toml
+    - glob: "hardhat.config.*"
+    - file_exists: truffle-config.js
+    - file_exists: ape-config.yaml
+    - glob: "**/*.sol"
+  facets:
+    - facet: language
+      value: solidity
+      any:
+        - glob: "**/*.sol"
+        - file_exists: foundry.toml
+    - facet: framework
+      value: foundry
+      any:
+        - file_exists: foundry.toml
+    - facet: framework
+      value: hardhat
+      any:
+        - glob: "hardhat.config.*"
+    - facet: framework
+      value: truffle
+      any:
+        - file_exists: truffle-config.js
+    - facet: framework
+      value: ape
+      any:
+        - file_exists: ape-config.yaml
+    - facet: test
+      value: forge
+      any:
+        - glob: "**/*.t.sol"
+    - facet: test
+      value: hardhat
+      any:
+        - content_regex: { files: "test/**/*.[jt]s", pattern: '\b(?:ethers|viem|hre|loadFixture)\b' }
+    - facet: lint
+      value: solhint
+      any:
+        - glob: ".solhint.json"
+        - glob: ".solhint.y*ml"
+        - glob: ".solhintrc*"
+    - facet: lint
+      value: slither
+      any:
+        - file_exists: slither.config.json
+        - content_regex: { files: ".github/workflows/*.y*ml", pattern: '\bslither\b' }
+    - facet: lint
+      value: aderyn
+      any:
+        - file_exists: aderyn.toml
+        - content_regex: { files: ".github/workflows/*.y*ml", pattern: '\baderyn\b' }
+    - facet: format
+      value: forge-fmt
+      any:
+        - content_regex: { files: "foundry.toml", pattern: '(?m)^\[fmt\]' }
+        - content_regex: { files: ".github/workflows/*.y*ml", pattern: 'forge fmt --check' }
+    - facet: format
+      value: prettier-solidity
+      any:
+        - content_regex: { files: "package.json", pattern: '"prettier-plugin-solidity"' }
+    - facet: sol_lib
+      value: openzeppelin
+      any:
+        - content_regex: { files: "package.json", pattern: '"@openzeppelin/contracts' }
+        - content_regex: { files: ".gitmodules", pattern: 'openzeppelin-contracts' }
+        - content_regex: { files: "remappings.txt", pattern: '@openzeppelin/' }
+        - content_regex: { files: "foundry.toml", pattern: '@openzeppelin/' }
+    - facet: sol_lib
+      value: solmate
+      any:
+        - content_regex: { files: ".gitmodules", pattern: 'solmate' }
+        - content_regex: { files: "package.json", pattern: '"solmate"' }
+    - facet: sol_lib
+      value: solady
+      any:
+        - content_regex: { files: ".gitmodules", pattern: 'solady' }
+        - content_regex: { files: "package.json", pattern: '"solady"' }
+    - facet: upgrades
+      value: proxy
+      any:
+        - content_regex: { files: "package.json", pattern: '"@openzeppelin/contracts-upgradeable"|"@openzeppelin/hardhat-upgrades"' }
+        - content_regex: { files: ".gitmodules", pattern: 'openzeppelin-contracts-upgradeable|openzeppelin-foundry-upgrades' }
+        - content_regex: { files: "**/*.sol", pattern: '\bis\s+[^{]*\b(?:Initializable|UUPSUpgradeable)\b' }
+# Commands the pre-commit hook runs before Claude commits (see verify in the schema).
+verify:
+  - name: format
+    run: "forge fmt --check"
+    when: 'format == "forge-fmt"'
+  - name: build
+    run: "forge build"
+    when: 'framework == "foundry"'
+  - name: test
+    run: "forge test"
+    when: 'framework == "foundry" && test == "forge"'
+  - name: compile
+    run: "npx --no-install hardhat compile"
+    when: 'framework == "hardhat" && framework != "foundry"'
+  - name: solhint
+    run: "npx --no-install solhint --max-warnings 0"
+    args: ["contracts/**/*.sol", "src/**/*.sol"]
+    when: 'lint == "solhint"'
+roles:
+  smart-contract: ""
+skills:
+  - id: solidity-contracts
+    template: templates/skills/solidity-contracts.md
+    role: smart-contract
+  - id: solidity-security
+    template: templates/skills/solidity-security.md
+    role: smart-contract
+    agents: [dev, reviewer, security]
+  - id: solidity-testing
+    template: templates/skills/solidity-testing.md
+    role: smart-contract
+    agents: [dev, reviewer, test]
+  - id: solidity-upgrades
+    template: templates/skills/solidity-upgrades.md
+    when: 'upgrades == "proxy"'
+    role: smart-contract
+    agents: [dev, reviewer, security]
+  - id: solidity-deploy
+    template: templates/skills/solidity-deploy.md
+    role: smart-contract
+    agents: [dev, security]
+# Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
+# Contract checks skip mocks, deploy scripts (*.s.sol), and dependency folders.
+checks:
+  - id: solidity.tx-origin-auth
+    category: security
+    severity: high
+    confidence: 0.8
+    title: tx.origin used for authorization
+    fix: "Check `msg.sender` (or use OpenZeppelin `Ownable`/`AccessControl`); any contract the owner calls can act as the owner when access is checked with `tx.origin`."
+    regex:
+      files: ["**/*.sol"]
+      exclude: ["**/lib/**", "**/node_modules/**", "**/mocks/**", "**/mock/**", "**/audits/**", "**/certora/**", "**/echidna/**", "**/harnesses/**", "**/*.s.sol", "**/script/**", "**/scripts/**"]
+      pattern: '\btx\.origin\s*[!=]=\s*[A-Za-z_]*(?:[Oo]wner|[Aa]dmin|[Aa]uthori[sz]ed|[Gg]overnance)\w*|\b[A-Za-z_]*(?:[Oo]wner|[Aa]dmin)\w*(?:\(\))?\s*[!=]=\s*tx\.origin\b'
+  - id: solidity.unchecked-call
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Result of a low-level call or send is ignored
+    fix: "Capture and check the result: `(bool ok, ) = to.call{value: amount}(\"\"); require(ok, TransferFailed());`, or use OpenZeppelin `Address.sendValue`/`functionCall`."
+    regex:
+      files: ["**/*.sol"]
+      exclude: ["**/lib/**", "**/node_modules/**", "**/mocks/**", "**/mock/**", "**/audits/**", "**/certora/**", "**/echidna/**", "**/harnesses/**", "**/*.s.sol", "**/script/**", "**/scripts/**"]
+      # A call used as a statement (the line before ends a statement), so its bool result is dropped.
+      pattern: '(?:\A|[;{}][ \t]*(?://[^\n]*)?\n)(?:[ \t]*(?://[^\n]*)?\n)*(?P<at>[ \t]*(?:payable\s*\([^)]*\)|[A-Za-z_][\w.\[\]]*(?:\([^)]*\))?)\.(?:call|delegatecall|send)\s*(?:\{[^}]*\})?\s*\()[^;]*\)\s*;'
+  - id: solidity.erc20-unchecked-transfer
+    category: security
+    severity: low
+    confidence: 0.6
+    title: ERC-20 transfer without checking its result
+    fix: "Use OpenZeppelin `SafeERC20` (`token.safeTransfer(to, amount)`, `safeTransferFrom`) for tokens you do not control; tokens such as USDT return nothing or false instead of reverting. Your own token or an ERC-721 that reverts is fine."
+    regex:
+      files: ["**/*.sol"]
+      exclude: ["**/lib/**", "**/node_modules/**", "**/mocks/**", "**/mock/**", "**/audits/**", "**/certora/**", "**/echidna/**", "**/harnesses/**", "**/*.s.sol", "**/script/**", "**/scripts/**"]
+      # A two- or three-argument transfer/transferFrom used as a statement.
+      pattern: '(?:\A|[;{}][ \t]*(?://[^\n]*)?\n)(?:[ \t]*(?://[^\n]*)?\n)*(?P<at>[ \t]*(?:I?ERC20\w*\s*\([^)]*\)|[A-Za-z_]\w*(?:\[[^\]]*\])?)\.transfer(?:From)?)\s*\([^;()]*(?:\([^()]*\)[^;()]*)*,[^;]*\)\s*;'
+  - id: solidity.weak-randomness
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Randomness taken from block values
+    fix: "Use a verifiable randomness source (Chainlink VRF, or commit-reveal); block.timestamp, prevrandao, and blockhash are known to or chosen by block builders."
+    regex:
+      files: ["**/*.sol"]
+      exclude: ["**/lib/**", "**/node_modules/**", "**/mocks/**", "**/mock/**", "**/audits/**", "**/certora/**", "**/echidna/**", "**/harnesses/**", "**/*.s.sol", "**/script/**", "**/scripts/**"]
+      pattern: '(?i)\bkeccak256\s*\(\s*abi\.encode(?:Packed)?\s*\([^;]*\b(?:block\.timestamp|block\.difficulty|block\.prevrandao|blockhash\s*\(|block\.number)[^;]*\)\s*\)\s*\)?\s*%|\b(?:block\.timestamp|block\.prevrandao|block\.difficulty)\s*%\s*\d'
+  - id: solidity.unprotected-initializer
+    category: security
+    severity: high
+    confidence: 0.7
+    title: initialize() can be called by anyone, more than once
+    fix: "Add the `initializer` (or `reinitializer(n)`) modifier from OpenZeppelin `Initializable`, and call `_disableInitializers()` in the implementation's constructor."
+    regex:
+      files: ["**/*.sol"]
+      exclude: ["**/lib/**", "**/node_modules/**", "**/mocks/**", "**/mock/**", "**/audits/**", "**/certora/**", "**/echidna/**", "**/harnesses/**", "**/*.s.sol", "**/script/**", "**/scripts/**"]
+      # Visibility followed directly by the body: no modifier at all.
+      pattern: '\bfunction\s+initialize\s*\([^)]*\)\s*(?:external|public)\s*(?:virtual\s*)?(?:override(?:\s*\([^)]*\))?\s*)?\{'
+      # A hand-written one-time guard (if (initialized) revert AlreadyInitialized()).
+      unless: '(?i)already_?initiali[sz]ed|\b_?initiali[sz]ed\s*=\s*true\b'
+  - id: solidity.initializers-not-disabled
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Upgradeable implementation does not disable its initializers
+    fix: "Add `/// @custom:oz-upgrades-unsafe-allow constructor` and `constructor() { _disableInitializers(); }`, so nobody can initialize (and take over) the implementation contract itself."
+    regex:
+      files: ["**/*.sol"]
+      exclude: ["**/lib/**", "**/node_modules/**", "**/mocks/**", "**/mock/**", "**/audits/**", "**/certora/**", "**/echidna/**", "**/harnesses/**", "**/*.s.sol", "**/script/**", "**/scripts/**"]
+      # A deployable (not abstract) contract, outside comments.
+      pattern: '(?m)^[ \t]*contract\s+\w+\s+is\s+[^{]*\b(?:Initializable|UUPSUpgradeable)\b'
+      unless: '_disableInitializers\s*\(\s*\)'
+  - id: solidity.value-call-no-guard
+    category: security
+    severity: low
+    confidence: 0.5
+    title: Ether sent with call{value} in a contract without a reentrancy guard
+    fix: "Update state before the external call (checks-effects-interactions) and add OpenZeppelin `ReentrancyGuard`'s `nonReentrant` to functions that send value or call untrusted contracts."
+    regex:
+      files: ["**/*.sol"]
+      exclude: ["**/lib/**", "**/node_modules/**", "**/mocks/**", "**/mock/**", "**/audits/**", "**/certora/**", "**/echidna/**", "**/harnesses/**", "**/*.s.sol", "**/script/**", "**/scripts/**"]
+      pattern: '\.call\s*\{\s*value\s*:|\.call\.value\s*\('
+      unless: '(?i)nonReentrant|ReentrancyGuard|\breentrancy|\block\b|library\s+\w+'
+  - id: solidity.ecrecover
+    category: security
+    severity: low
+    confidence: 0.7
+    title: Raw ecrecover (malleable signatures, zero address on failure)
+    fix: "Use OpenZeppelin `ECDSA.recover` (or `SignatureChecker` for smart-contract wallets), and bind signatures to the chain, contract, and a nonce (EIP-712) so they cannot be replayed."
+    regex:
+      files: ["**/*.sol"]
+      exclude: ["**/lib/**", "**/node_modules/**", "**/mocks/**", "**/mock/**", "**/audits/**", "**/certora/**", "**/echidna/**", "**/harnesses/**", "**/*.s.sol", "**/script/**", "**/scripts/**"]
+      pattern: '\becrecover\s*\('
+      unless: 'library\s+(?:ECDSA|SignatureChecker|ECRecover)\b'
+  - id: solidity.selfdestruct
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: selfdestruct (deprecated, and no longer deletes code)
+    fix: "Remove selfdestruct; since EIP-6780 it only sends the balance, so pause or withdraw functions with access control replace it."
+    regex:
+      files: ["**/*.sol"]
+      exclude: ["**/lib/**", "**/node_modules/**", "**/mocks/**", "**/mock/**", "**/audits/**", "**/certora/**", "**/echidna/**", "**/harnesses/**", "**/*.s.sol", "**/script/**", "**/scripts/**"]
+      pattern: '(?m)^[^/\n]*\b(?:selfdestruct|suicide)\s*\('
+  - id: solidity.private-secret
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Secret kept in contract storage (private is still public)
+    fix: "Never store passwords, keys, or answers on-chain; anyone can read any storage slot. Store a hash and use commit-reveal, or keep the secret off-chain."
+    regex:
+      files: ["**/*.sol"]
+      exclude: ["**/lib/**", "**/node_modules/**", "**/mocks/**", "**/mock/**", "**/audits/**", "**/certora/**", "**/echidna/**", "**/harnesses/**", "**/*.s.sol", "**/script/**", "**/scripts/**"]
+      pattern: '(?i)\b(?:string|bytes\d*|uint\d*)\s+(?:private|internal)\s+(?:constant\s+|immutable\s+)?\w*(?:password|passwd|secret|privatekey|seedphrase|mnemonic)\w*'
+  - id: solidity.old-compiler
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: Solidity before 0.8 (no overflow checks)
+    fix: "Move to a current 0.8.x compiler (built-in overflow checks, custom errors); below 0.8, every arithmetic operation needs SafeMath."
+    regex:
+      files: ["**/*.sol"]
+      exclude: ["**/lib/**", "**/node_modules/**", "**/mocks/**", "**/mock/**", "**/audits/**", "**/certora/**", "**/echidna/**", "**/harnesses/**", "**/*.s.sol", "**/script/**", "**/scripts/**"]
+      # A pin or caret below 0.8; ranges such as >=0.5.0 in interfaces compile with 0.8 too.
+      pattern: '(?m)^[ \t]*pragma\s+solidity\s+(?:[\^~=]\s*)?0\.[4-7]\.\d+\s*;'
+  - id: solidity.floating-pragma
+    category: quality
+    severity: low
+    title: Contract compiled with a floating pragma
+    fix: "Pin the compiler in deployable contracts (`pragma solidity 0.8.28;`) and in foundry.toml/hardhat.config, so the audited bytecode is the deployed one; libraries may keep `^`."
+    regex:
+      files: ["src/**/*.sol", "contracts/**/*.sol"]
+      exclude: ["**/lib/**", "**/node_modules/**", "**/mocks/**", "**/mock/**", "**/audits/**", "**/certora/**", "**/echidna/**", "**/harnesses/**", "**/interfaces/**", "**/libraries/**", "**/I[A-Z]*.sol"]
+      pattern: '(?m)^[ \t]*pragma\s+solidity\s+(?:\^|>=)\s*0\.8'
+      unless: '(?m)^\s*library\s+\w+'
+  - id: solidity.hardcoded-private-key
+    category: security
+    severity: critical
+    confidence: 0.8
+    title: Private key written in a deploy config or script
+    fix: "Load deployer keys from an encrypted keystore (`cast wallet import`, `--account`), a hardware wallet, or a secret manager; move the funds off the exposed key now."
+    regex:
+      files: ["hardhat.config.*", "truffle-config.js", "foundry.toml", "script/**/*.sol", "scripts/**/*.[jt]s", "**/*.s.sol"]
+      pattern: '(?i)(?:private_?key|accounts|PRIVATE_KEY|deployer\w*|pk)\s*[:=(\[]\s*\[?\s*(?:vm\.envOr\([^,]*,\s*)?(?:uint256\s*\()?["'']?(?:0x)?[0-9a-f]{64}["'']?'
+  - id: solidity.no-static-analysis
+    category: quality
+    severity: low
+    title: Contracts without a static analyzer in the setup
+    fix: "Run Slither (or Aderyn) in CI and solhint locally; they catch reentrancy, unchecked calls, and shadowing that tests miss."
+    absent_regex:
+      files: [".solhint.json", ".solhint.yml", ".solhint.yaml", "slither.config.json", "aderyn.toml", ".github/workflows/*.yml", ".github/workflows/*.yaml", "package.json", "Makefile", "justfile"]
+      pattern: '(?i)slither|solhint|aderyn|mythril|semgrep'
+rules:
+  - id: solidity.stack.contracts
+    section: stack
+    level: info
+    text: "Solidity smart contracts{{if has \"framework\" \"foundry\"}} built with Foundry{{else if has \"framework\" \"hardhat\"}} built with Hardhat{{end}}{{if has \"sol_lib\" \"openzeppelin\"}}, on OpenZeppelin Contracts{{end}}."
+  - id: solidity.stack.upgrades
+    section: stack
+    level: info
+    when: 'upgrades == "proxy"'
+    text: "Some contracts are upgradeable through proxies: their storage layout is append-only."
+  - id: solidity.commands.foundry
+    section: commands
+    level: info
+    when: 'framework == "foundry"'
+    text: "Build: `forge build`; test: `forge test` (one test: `forge test --mt test_name -vvv`); gas: `forge test --gas-report`; format: `forge fmt`{{if has \"lint\" \"slither\"}}; analyze: `slither .`{{end}}."
+  - id: solidity.commands.hardhat
+    section: commands
+    level: info
+    when: 'framework == "hardhat"'
+    text: "Compile: `npx hardhat compile`; test: `npx hardhat test`; coverage: `npx hardhat coverage`{{if has \"lint\" \"solhint\"}}; lint: `npx solhint 'contracts/**/*.sol'`{{end}}."
+  - id: solidity.architecture.libraries
+    section: architecture
+    level: should
+    text: "Build on audited libraries ({{if has \"sol_lib\" \"solady\"}}Solady, {{end}}{{if has \"sol_lib\" \"solmate\"}}Solmate, {{end}}OpenZeppelin) for tokens, access control, and signatures; never reimplement ERC-20, ownership, or ECDSA by hand."
+  - id: solidity.architecture.cei
+    section: architecture
+    level: must
+    text: "Follow checks-effects-interactions: validate inputs, update state, then make external calls; add `nonReentrant` to functions that send value or call untrusted contracts."
+  - id: solidity.architecture.style
+    section: architecture
+    level: should
+    text: "Use a pinned 0.8.x compiler, custom errors (`error Unauthorized();`), events for every state change, `immutable`/`constant` where possible, and NatSpec on every external function."
+  - id: solidity.architecture.access
+    section: architecture
+    level: must
+    text: "Give every state-changing external function explicit access control (`onlyOwner`, `onlyRole`) or a documented reason it is open; prefer `Ownable2Step` and `AccessControl` over hand-written checks."
+  - id: solidity.architecture.upgrades
+    section: architecture
+    level: must
+    when: 'upgrades == "proxy"'
+    text: "In upgradeable contracts, use `initializer` instead of constructors, call `_disableInitializers()` in the implementation's constructor, and never reorder, remove, or retype storage variables; append only (or use ERC-7201 namespaces)."
+  - id: solidity.security.calls
+    section: security
+    level: never
+    text: "Never ignore the result of `call`, `send`, or an ERC-20 `transfer`; use `SafeERC20` and check `(bool ok, )`. Never use `tx.origin` for authorization or `delegatecall` to an address a caller controls."
+  - id: solidity.security.values
+    section: security
+    level: never
+    text: "Never derive randomness from block values, trust a single spot-price oracle (use Chainlink with staleness checks or a TWAP), or accept a signature without a nonce, chain ID, and deadline (EIP-712)."
+  - id: solidity.security.keys
+    section: security
+    level: never
+    text: "Never put private keys or mnemonics in code, configs, or `.env` files committed to git; deploy with an encrypted keystore (`cast wallet import`, `--account`) or a hardware wallet."
+  - id: solidity.security.storage
+    section: security
+    level: never
+    text: "Never store secrets on-chain: `private` storage is readable by anyone. Never loop over an unbounded array that users can grow; it ends in out-of-gas."
+  - id: solidity.testing.foundry
+    section: testing
+    level: must
+    when: 'framework == "foundry"'
+    text: "Add Foundry tests for every behavior change: unit tests with `vm.expectRevert` for each failure path, fuzz tests (`testFuzz_`) for inputs, and invariant tests for core accounting."
+  - id: solidity.testing.hardhat
+    section: testing
+    level: must
+    when: 'framework == "hardhat" && framework != "foundry"'
+    text: "Add Hardhat tests for every behavior change, with `loadFixture`, a revert test (`revertedWithCustomError`) for each failure path, and an event test for each state change."
+  - id: solidity.testing.coverage
+    section: testing
+    level: should
+    text: "Keep line and branch coverage high on contracts that hold value (`{{if has \"framework\" \"foundry\"}}forge coverage{{else}}npx hardhat coverage{{end}}`), and test against a mainnet fork for integrations with deployed protocols."

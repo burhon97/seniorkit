@@ -339,3 +339,25 @@ func TestFilesAndGrep(t *testing.T) {
 		t.Fatal("cancelled grep succeeded")
 	}
 }
+
+// A group named "at" moves the reported line to where it starts, so a
+// pattern can require something on the line before its finding.
+func TestGrepReportsTheAtGroupLine(t *testing.T) {
+	root := t.TempDir()
+	src := "contract C {\n    function f() external {\n        (bool ok, ) =\n            to.call(data);\n        to.call(data);\n    }\n}\n"
+	if err := os.WriteFile(filepath.Join(root, "C.sol"), []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	idx, err := scan.Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	re := regexp.MustCompile(`(?m)[;{}][ \t]*\n(?P<at>[ \t]*to\.call\()`)
+	ms, err := Grep(context.Background(), idx, []string{"C.sol"}, re)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ms) != 1 || ms[0].Line != 5 {
+		t.Fatalf("matches = %+v, want one on line 5", ms)
+	}
+}

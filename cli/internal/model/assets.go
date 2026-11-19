@@ -232,7 +232,7 @@ func (a *Assets) Skills(applied []string, d Data) ([]Skill, error) {
 }
 
 // Roles returns the project sides the applied packs provide for these
-// facets, in pack.Roles order (frontend, backend, mobile).
+// facets, in pack.Roles order (frontend, backend, mobile, smart-contract).
 func (a *Assets) Roles(applied []string, facets map[string][]string) []string {
 	var out []string
 	for _, role := range pack.Roles {

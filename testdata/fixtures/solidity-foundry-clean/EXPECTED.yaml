@@ -1,0 +1,8 @@
+# Facets detection must produce (SC1). A clean fixture plants no issues.
+facets:
+  format: [forge-fmt]
+  framework: [foundry]
+  language: [solidity]
+  lint: [slither]
+  sol_lib: [openzeppelin]
+  test: [forge]

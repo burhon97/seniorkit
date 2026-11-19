@@ -49,6 +49,24 @@ func TestScanSkipsIgnoredAndVendoredDirs(t *testing.T) {
 	}
 }
 
+// Git submodules (Foundry's lib/forge-std) are other repositories: skipped.
+func TestScanSkipsGitSubmodules(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, ".gitmodules", "[submodule \"lib/forge-std\"]\n\tpath = lib/forge-std\n\turl = https://github.com/foundry-rs/forge-std\n")
+	write(t, root, "lib/forge-std/src/Test.sol", "x")
+	write(t, root, "lib/own/Helper.sol", "x")
+	write(t, root, "src/Vault.sol", "x")
+
+	idx, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{".gitmodules", "lib/own/Helper.sol", "src/Vault.sol"}
+	if got := paths(idx); !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
 // Regexp metacharacters in .gitignore are literal: git's own .gitignore has
 // "*+", which must not ignore every file.
 func TestScanGitignoreMetacharactersAreLiteral(t *testing.T) {

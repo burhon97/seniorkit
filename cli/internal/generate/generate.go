@@ -419,7 +419,7 @@ var frameworkFacets = []string{"framework", "router"}
 
 // frameworkNames spells facet values the way their projects do.
 var frameworkNames = map[string]string{
-	"next": "Next.js", "react": "React", "vite": "Vite", "vue": "Vue", "nuxt": "Nuxt", "angular": "Angular", "svelte": "Svelte", "sveltekit": "SvelteKit", "nestjs": "NestJS", "laravel": "Laravel", "symfony": "Symfony", "slim": "Slim", "wordpress": "WordPress", "ktor": "Ktor", "android": "Android", "kmp": "Kotlin Multiplatform", "vapor": "Vapor", "hummingbird": "Hummingbird", "apple-app": "Apple app", "flutter": "Flutter", "dart_frog": "Dart Frog", "shelf": "Shelf", "serverpod": "Serverpod", "dbt": "dbt", "express": "Express", "fastify": "Fastify",
+	"next": "Next.js", "react": "React", "vite": "Vite", "vue": "Vue", "nuxt": "Nuxt", "angular": "Angular", "svelte": "Svelte", "sveltekit": "SvelteKit", "nestjs": "NestJS", "laravel": "Laravel", "symfony": "Symfony", "slim": "Slim", "wordpress": "WordPress", "ktor": "Ktor", "android": "Android", "kmp": "Kotlin Multiplatform", "vapor": "Vapor", "hummingbird": "Hummingbird", "apple-app": "Apple app", "flutter": "Flutter", "dart_frog": "Dart Frog", "shelf": "Shelf", "serverpod": "Serverpod", "dbt": "dbt", "foundry": "Foundry", "hardhat": "Hardhat", "truffle": "Truffle", "ape": "Ape", "express": "Express", "fastify": "Fastify",
 	"django": "Django", "fastapi": "FastAPI", "flask": "Flask",
 	"spring-boot": "Spring Boot", "quarkus": "Quarkus", "micronaut": "Micronaut",
 	"qt": "Qt", "aspnetcore": "ASP.NET Core", "blazor": "Blazor", "worker": "Worker Service",
