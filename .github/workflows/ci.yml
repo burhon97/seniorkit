@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Runs everything, including the Windows and macOS tests, on any branch:
+  # gh workflow run ci --ref <branch>
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -74,10 +77,14 @@ jobs:
         run: CGO_ENABLED=0 go build ./...
 
   # The CLI runs on users' laptops: test it on Windows and macOS too, where
-  # memory, CPU, and process handling use each system's own code.
+  # memory, CPU, and process handling use each system's own code. Their
+  # minutes cost 2x and 10x Linux's, so they run after merging to main, or on
+  # a manual run, not on every pull request.
   cli-os:
     needs: changes
-    if: needs.changes.outputs.go == 'true'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && needs.changes.outputs.go == 'true')
     strategy:
       fail-fast: false
       matrix:
