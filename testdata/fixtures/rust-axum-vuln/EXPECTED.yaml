@@ -12,6 +12,7 @@ facets:
   framework: [axum]
   http_client: [reqwest]
   language: [rust]
+  markup: [html]
   packages: [lockfile]
   runtime: [tokio]
   templates: [askama]

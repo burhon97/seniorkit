@@ -247,6 +247,9 @@ Confidence below 1 marks a heuristic check; see [scoring.md](scoring.md) for how
 | `typescript.unvalidated-body` | medium | 0.6 | typescript | Request data used without schema validation | Parse the body, params, and query with a schema (`schema.safeParse(...)`) and use only the parsed value; return 400 on failure. |
 | `typescript.vue-html` | medium | 0.8 | typescript | HTML injected with v-html without sanitizing | Render the content with text interpolation (`{{ }}`), or sanitize it with DOMPurify before binding it to v-html. |
 | `typescript.weak-crypto-lib` | low | 1.0 | typescript | Unmaintained or weak crypto library | Use the built-in Web Crypto or node:crypto APIs (and bcrypt/argon2 for passwords) instead. |
+| `web.inline-event-handler` | low | 0.7 | web | Inline event handler attribute (onclick=...) | Attach handlers from a script (`addEventListener`); inline handlers need `unsafe-inline` in the Content Security Policy, which also lets injected scripts run. |
+| `web.missing-sri` | medium | 0.8 | web | Script from a public CDN without Subresource Integrity | Add `integrity="sha384-..."` and `crossorigin="anonymous"` (the CDN lists the hash), or serve the file from your own origin; a compromised CDN otherwise runs its code on your page. |
+| `web.mixed-content` | medium | 0.8 | web | Page loads a script, style, frame, image, or form over http:// | Use `https://` (or a protocol-relative path to your own origin); browsers block or flag http resources on https pages, and anyone on the network can change them. |
 
 ## AI setup
 
@@ -355,3 +358,10 @@ Confidence below 1 marks a heuristic check; see [scoring.md](scoring.md) for how
 | `swift.unchecked-sendable` | low | 1.0 | swift | @unchecked Sendable or nonisolated(unsafe) without a reason | Make the type truly Sendable (immutable, an actor, or a Mutex), or document next to it which lock protects its state. |
 | `typescript.no-linter` | low | 1.0 | typescript | No ESLint or Biome configuration | Add an ESLint flat config (eslint.config.js) or biome.json and run it in CI. |
 | `typescript.no-test-script` | low | 1.0 | typescript | package.json has no test script | Add a `test` script so people and agents run the tests the same way. |
+| `web.clickable-div` | low | 0.7 | web | div or span used as a button | Use `<button type="button">` (or `<a href>` for navigation); a clickable div cannot be reached or pressed with the keyboard and is not announced as a button. |
+| `web.html-no-lang` | low | 1.0 | web | Page without a lang attribute | Set the page language (`<html lang="en">`) so screen readers pronounce it correctly and browsers offer translation. |
+| `web.img-no-alt` | medium | 0.8 | web | Image without alt text | Describe the image in `alt` (`alt="Sales by month, rising from 10 to 40"`), or `alt=""` for a purely decorative one; screen readers read the file name otherwise. |
+| `web.outline-removed` | low | 0.6 | web | Focus outline removed without a replacement | Keep a visible focus style: style `:focus-visible` (`outline: 2px solid var(--focus)`) instead of removing the outline; keyboard users otherwise cannot see where they are. |
+| `web.positive-tabindex` | low | 0.9 | web | Positive tabindex changes the keyboard order | Use `tabindex="0"` (focusable in document order) or `-1` (focusable from script), and order the markup the way it should be read. |
+| `web.sass-import` | low | 0.8 | web | Sass @import (deprecated, removed in Dart Sass 3) | Load partials with `@use 'path' as *;` (or `@forward` from an index), which namespaces variables and loads each module once; run `npx sass-migrator module` to convert. |
+| `web.zoom-disabled` | medium | 0.9 | web | Viewport stops users from zooming | Remove `user-scalable=no` and `maximum-scale` from the viewport meta tag (`<meta name="viewport" content="width=device-width, initial-scale=1">`); people with low vision need to zoom. |
