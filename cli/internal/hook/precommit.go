@@ -15,6 +15,7 @@ import (
 	"github.com/burhon97/senior-kit/cli/internal/detect"
 	"github.com/burhon97/senior-kit/cli/internal/model"
 	"github.com/burhon97/senior-kit/cli/internal/pack"
+	"github.com/burhon97/senior-kit/cli/internal/scan"
 	"github.com/burhon97/senior-kit/cli/internal/state"
 )
 
@@ -164,6 +165,17 @@ func verify(ctx context.Context, root string, opts Options) Result {
 		if left <= 0 {
 			failed = append(failed, fmt.Sprintf("`%s` did not run: the %s budget for all checks ran out.", c, timeout))
 			continue
+		}
+		if len(c.Args) > 0 {
+			files, err := argFiles(filepath.Join(root, filepath.FromSlash(c.Dir)), c.Args)
+			if err != nil {
+				res.warn("`%s` skipped: could not list its files: %v", c, err)
+				continue
+			}
+			if len(files) == 0 {
+				continue // nothing for this linter to check
+			}
+			c.Argv = append(slices.Clip(c.Argv), files...)
 		}
 		// A wrapper such as ./mvnw exists but fails without a JDK; that is a
 		// missing tool, not a failed check.
@@ -360,6 +372,29 @@ func jsonPart(s string) string {
 		return ""
 	}
 	return s[start : end+1]
+}
+
+// maxArgFiles bounds the files appended to one command, well under the
+// operating systems' argument limits.
+const maxArgFiles = 2000
+
+// argFiles lists the project files under dir that match one of globs, as the
+// scanner sees them (.gitignore and vendored directories excluded), sorted.
+func argFiles(dir string, globs []string) ([]string, error) {
+	idx, err := scan.Scan(dir)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, f := range idx.Files() {
+		if slices.ContainsFunc(globs, func(g string) bool { return scan.MatchGlob(g, f.Path) }) {
+			out = append(out, f.Path)
+			if len(out) == maxArgFiles {
+				break
+			}
+		}
+	}
+	return out, nil
 }
 
 // GitPreCommit is the git hook: secrets in the staged changes, then the

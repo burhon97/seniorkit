@@ -54,6 +54,10 @@ func IsTestFile(p string) bool {
 			}
 		}
 	}
+	// Shell: Bats suites and Pester tests (Foo.Tests.ps1).
+	if strings.HasSuffix(base, ".bats") || strings.HasSuffix(base, ".Tests.ps1") {
+		return true
+	}
 	// Dart: foo_test.dart under test/ or integration_test/.
 	if strings.HasSuffix(base, "_test.dart") || strings.HasPrefix(p, "integration_test/") || strings.Contains(p, "/integration_test/") {
 		return true
