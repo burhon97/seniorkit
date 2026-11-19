@@ -102,6 +102,8 @@ var catalog = []Tool{
 	{Name: "shellcheck", Package: "ShellCheck", Methods: []Method{brew("shellcheck"), winget("koalaman.shellcheck")}, Manual: "https://github.com/koalaman/shellcheck#installing"},
 	{Name: "shfmt", Package: "shfmt", Methods: []Method{brew("shfmt")}, Manual: "https://github.com/mvdan/sh#shfmt"},
 	{Name: "bats", Package: "Bats", Methods: []Method{brew("bats-core")}, Manual: "https://bats-core.readthedocs.io/en/stable/installation.html"},
+	{Name: "forge", Package: "Foundry", Probe: []string{"--version"}, Manual: "https://book.getfoundry.sh/getting-started/installation (foundryup)"},
+	{Name: "slither", Package: "Slither", Methods: []Method{pipx("slither-analyzer")}, Manual: "https://github.com/crytic/slither#how-to-install"},
 	{Name: "sqlfluff", Package: "SQLFluff", Methods: []Method{pipx("sqlfluff"), brew("sqlfluff")}, Manual: "https://docs.sqlfluff.com/en/stable/gettingstarted.html"},
 	{Name: "squawk", Package: "Squawk", Methods: []Method{brew("squawk"), npmGlobal("squawk-cli")}, Manual: "https://squawkhq.com/docs/"},
 	{Name: "pwsh", Package: "PowerShell", Probe: []string{"-Version"},

@@ -106,7 +106,7 @@ verify:
 
 ### `roles`: the project's sides
 
-`roles` maps each side the pack provides (`frontend`, `backend`, `mobile`) to a facet expression (empty = always). Each detected side gets a `<side>-dev` and a `<side>-reviewer` agent that preload the side's skills; the security reviewer, test writer, and QA engineer cover the whole project.
+`roles` maps each side the pack provides (`frontend`, `backend`, `mobile`, `smart-contract`) to a facet expression (empty = always). Each detected side gets a `<side>-dev` and a `<side>-reviewer` agent that preload the side's skills; the security reviewer, test writer, and QA engineer cover the whole project.
 
 ```yaml
 roles:
@@ -142,7 +142,7 @@ checks:
 
 | Detector | One finding when |
 |---|---|
-| `regex: { files, pattern, exclude?, unless?, tests?, ignore_comments? }` | per match; `unless` skips files that also match it, `tests: true` includes test files and `#[cfg(test)]` items in Rust files, `ignore_comments: true` skips lines that hold only a comment (`#`, `//`, `/*`, `*`; this includes Rust attributes such as `#[derive(...)]`, so leave it off when the match starts at one). The pattern runs over the whole file, so use `(?m)` for `^` and `$` per line |
+| `regex: { files, pattern, exclude?, unless?, tests?, ignore_comments? }` | per match; `unless` skips files that also match it, `tests: true` includes test files and `#[cfg(test)]` items in Rust files, `ignore_comments: true` skips lines that hold only a comment (`#`, `//`, `/*`, `*`; this includes Rust attributes such as `#[derive(...)]`, so leave it off when the match starts at one). The pattern runs over the whole file, so use `(?m)` for `^` and `$` per line, and `[ \t]*` rather than `\s*` after `^` (`\s` crosses blank lines). A group named `at` sets the reported line: `[;{}]\n(?P<at>[ \t]*\w+\.call\()` requires the line before to end a statement and reports the call's line |
 | `absent_regex: { files, pattern }` | no matching file contains the pattern |
 | `absent_file: [paths]` | none of the files exist |
 | `json_path_missing: { file, path }` | the dotted path is missing from the JSON file |

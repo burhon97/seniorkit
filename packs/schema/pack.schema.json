@@ -91,7 +91,8 @@
       "properties": {
         "frontend": { "type": "string" },
         "backend": { "type": "string" },
-        "mobile": { "type": "string" }
+        "mobile": { "type": "string" },
+        "smart-contract": { "type": "string" }
       }
     },
     "skills": {
@@ -106,7 +107,7 @@
           "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{2,63}$" },
           "template": { "type": "string", "pattern": "^templates/[a-z0-9/_-]+\\.md$" },
           "when": { "type": "string" },
-          "role": { "description": "The side whose agents preload the skill; omitted, every side's.", "enum": ["frontend", "backend", "mobile"] },
+          "role": { "description": "The side whose agents preload the skill; omitted, every side's.", "enum": ["frontend", "backend", "mobile", "smart-contract"] },
           "agents": {
             "description": "Agent kinds that preload the skill. Default: dev and reviewer.",
             "type": "array",

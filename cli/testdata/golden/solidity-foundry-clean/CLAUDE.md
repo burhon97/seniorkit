@@ -1,0 +1,51 @@
+<!-- seniorkit:begin id=intro hash=82ab49b35507 -->
+# CLAUDE.md
+
+Project guidance for Claude Code. Blocks between `seniorkit` markers are managed by
+SeniorKit (`seniorkit update`); add your own rules outside them and they are kept.
+<!-- seniorkit:end id=intro -->
+
+<!-- seniorkit:begin id=communication hash=7f01d9ae4564 -->
+## Communication
+
+- Keep replies short and clear: lead with the result, then only what the user needs to decide or do.
+- Use plain words; explain any technical term in a few words. No filler, and do not repeat the question or earlier answers.
+- Prefer a short list or table over long paragraphs; show code or command output only when it matters.
+<!-- seniorkit:end id=communication -->
+
+<!-- seniorkit:begin id=stack hash=284b31ffb48f -->
+## Stack
+
+- Solidity smart contracts built with Foundry, on OpenZeppelin Contracts.
+<!-- seniorkit:end id=stack -->
+
+<!-- seniorkit:begin id=commands hash=91e8bc1b6d34 -->
+## Commands
+
+- Build: `forge build`; test: `forge test` (one test: `forge test --mt test_name -vvv`); gas: `forge test --gas-report`; format: `forge fmt`; analyze: `slither .`.
+<!-- seniorkit:end id=commands -->
+
+<!-- seniorkit:begin id=architecture hash=24ff9740bea8 -->
+## Architecture
+
+- Build on audited libraries (OpenZeppelin) for tokens, access control, and signatures; never reimplement ERC-20, ownership, or ECDSA by hand.
+- Follow checks-effects-interactions: validate inputs, update state, then make external calls; add `nonReentrant` to functions that send value or call untrusted contracts.
+- Use a pinned 0.8.x compiler, custom errors (`error Unauthorized();`), events for every state change, `immutable`/`constant` where possible, and NatSpec on every external function.
+- Give every state-changing external function explicit access control (`onlyOwner`, `onlyRole`) or a documented reason it is open; prefer `Ownable2Step` and `AccessControl` over hand-written checks.
+<!-- seniorkit:end id=architecture -->
+
+<!-- seniorkit:begin id=security hash=01e0e7827a35 -->
+## Security
+
+- Never ignore the result of `call`, `send`, or an ERC-20 `transfer`; use `SafeERC20` and check `(bool ok, )`. Never use `tx.origin` for authorization or `delegatecall` to an address a caller controls.
+- Never derive randomness from block values, trust a single spot-price oracle (use Chainlink with staleness checks or a TWAP), or accept a signature without a nonce, chain ID, and deadline (EIP-712).
+- Never put private keys or mnemonics in code, configs, or `.env` files committed to git; deploy with an encrypted keystore (`cast wallet import`, `--account`) or a hardware wallet.
+- Never store secrets on-chain: `private` storage is readable by anyone. Never loop over an unbounded array that users can grow; it ends in out-of-gas.
+<!-- seniorkit:end id=security -->
+
+<!-- seniorkit:begin id=testing hash=3e664b3ceb6b -->
+## Testing
+
+- Add Foundry tests for every behavior change: unit tests with `vm.expectRevert` for each failure path, fuzz tests (`testFuzz_`) for inputs, and invariant tests for core accounting.
+- Keep line and branch coverage high on contracts that hold value (`forge coverage`), and test against a mainnet fork for integrations with deployed protocols.
+<!-- seniorkit:end id=testing -->
