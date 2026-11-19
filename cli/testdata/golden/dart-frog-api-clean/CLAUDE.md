@@ -26,7 +26,7 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Before calling a task done, run format, analyze, and test above with no new analyzer warnings, and fix every failure.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=df28b5cb9c23 -->
+<!-- seniorkit:begin id=architecture hash=c1e85e2256a1 -->
 ## Architecture
 
 - Keep sound null safety: handle `null` explicitly (`?.`, `??`, early return, pattern matching); no `!` to silence the analyzer and no `late` without a guaranteed initializer.
@@ -35,15 +35,20 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Await or explicitly `unawaited()` every Future, handle stream errors, cancel subscriptions, and move CPU-heavy work to an isolate (`Isolate.run` or `compute`).
 - Ask before adding a package; prefer packages already in pubspec.yaml and well-maintained ones on pub.dev (verified publisher, recent releases), and commit pubspec.lock for apps.
 - Follow Effective Dart and the existing folder layout; `lowerCamelCase` members, `UpperCamelCase` types, `snake_case` files.
+- Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=1eae4802d5f7 -->
+<!-- seniorkit:begin id=security hash=4dc31adf3359 -->
 ## Security
 
 - Validate every request body, path, and query parameter before use, cap body sizes, and return 400 for invalid input; never trust a JSON map's shape.
 - Authenticate in middleware and check in the handler that the caller may act on the specific record; never build SQL or shell commands with string interpolation.
 - Never hardcode secrets; read them from `Platform.environment` at startup and fail when one is missing; never log or return them.
 - Never use `Random()`, MD5, or SHA-1 for security; use `Random.secure()`, sha256, and maintained crypto packages.
+- Never expand event text (`github.event.*` titles, bodies, commit messages, branch names, or `github.head_ref`) in a `run:` or `script:` expression; pass it through `env:` and quote the variable.
+- Pin third-party actions to a full commit SHA with the version in a comment (`@<sha> # v4.2.0`); pin `actions/*` too when the project's policy (zizmor) asks for it.
+- Start every workflow with `permissions: contents: read` and grant extra scopes per job; use OIDC (`id-token: write`) for cloud deploys instead of long-lived keys in secrets.
+- Never check out or run pull request code in a `pull_request_target` or `workflow_run` job; those run with secrets and a write token. Use `pull_request` for builds and tests.
 <!-- seniorkit:end id=security -->
 
 <!-- seniorkit:begin id=testing hash=b883df1d44e1 -->

@@ -1606,6 +1606,12 @@ func allowedTools(scopes []detect.Workspace) []string {
 				add("Bash(aderyn:*)")
 			}
 		}
+		if f.Has("lint", "actionlint") {
+			add("Bash(actionlint:*)")
+		}
+		if f.Has("lint", "zizmor") {
+			add("Bash(zizmor:*)")
+		}
 		if f.Has("lint", "sqlfluff") {
 			add("Bash(sqlfluff:*)")
 		}

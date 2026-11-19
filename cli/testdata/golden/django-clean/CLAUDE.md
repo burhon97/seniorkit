@@ -30,7 +30,7 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Before calling a task done, run the lint, typecheck, and test commands above and fix every failure.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=dec535178113 -->
+<!-- seniorkit:begin id=architecture hash=77e0bdb97b40 -->
 ## Architecture
 
 - Type-hint every function signature; model structured data with dataclasses or Pydantic, not untyped dicts or `Any`.
@@ -39,9 +39,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Read configuration from environment variables in one settings module; add every new variable to `.env.example`.
 - Log with the `logging` module, never `print`; never log secrets, tokens, passwords, or full request bodies.
 - Prefer the standard library; ask before adding a dependency, and add it through the package manager so the lockfile changes with it.
+- Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=b185ed6e2789 -->
+<!-- seniorkit:begin id=security hash=911d62b94d2f -->
 ## Security
 
 - Never build SQL with f-strings, `%`, `+`, or `.format()`; pass parameters (`cursor.execute(sql, params)`, SQLAlchemy bind values) or use the ORM.
@@ -54,6 +55,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Never use `random` for tokens or keys (use `secrets`), and never hash passwords with MD5 or SHA-1 (use argon2 or bcrypt).
 - Return generic error messages to clients; keep tracebacks and internal details in logs.
 - Resolve user-supplied file paths against a base directory and reject any path that ends up outside it.
+- Never expand event text (`github.event.*` titles, bodies, commit messages, branch names, or `github.head_ref`) in a `run:` or `script:` expression; pass it through `env:` and quote the variable.
+- Pin third-party actions to a full commit SHA with the version in a comment (`@<sha> # v4.2.0`); pin `actions/*` too when the project's policy (zizmor) asks for it.
+- Start every workflow with `permissions: contents: read` and grant extra scopes per job; use OIDC (`id-token: write`) for cloud deploys instead of long-lived keys in secrets.
+- Never check out or run pull request code in a `pull_request_target` or `workflow_run` job; those run with secrets and a write token. Use `pull_request` for builds and tests.
 <!-- seniorkit:end id=security -->
 
 <!-- seniorkit:begin id=testing hash=958b964fd5da -->

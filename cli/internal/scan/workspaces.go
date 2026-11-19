@@ -156,11 +156,12 @@ func (x *FileIndex) Sub(dir string) (*FileIndex, error) {
 func (x *FileIndex) Parent() *FileIndex { return x.parent }
 
 // Outside returns an index of the repository's files that lie in no
-// workspace package: the root's own files in a monorepo.
-func (x *FileIndex) Outside() (*FileIndex, error) {
+// workspace package and in none of the skip directories: the root's own
+// files in a monorepo.
+func (x *FileIndex) Outside(skip ...string) (*FileIndex, error) {
 	s := &FileIndex{root: x.root, fsys: x.fsys, byPath: map[string]int{}, parent: x}
 	for _, f := range x.files {
-		inside := slices.ContainsFunc(x.Workspaces, func(dir string) bool { return strings.HasPrefix(f.Path, dir+"/") })
+		inside := slices.ContainsFunc(append(slices.Clip(x.Workspaces), skip...), func(dir string) bool { return strings.HasPrefix(f.Path, dir+"/") })
 		if !inside {
 			s.byPath[f.Path] = len(s.files)
 			s.files = append(s.files, f)

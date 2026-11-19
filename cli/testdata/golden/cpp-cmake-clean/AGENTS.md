@@ -30,7 +30,7 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Before calling a task done, build with warnings on, run the tests, and fix every warning you introduced and every failure; run the sanitizer build for memory, lifetime, or pointer changes.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=1a14ce61747d -->
+<!-- seniorkit:begin id=architecture hash=bdf07ca9a254 -->
 ## Architecture
 
 - Own every resource with RAII (`std::unique_ptr`, containers, scoped guards); no owning raw pointers and no `new`/`delete` outside a RAII class.
@@ -42,9 +42,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Never rely on undefined behavior: signed overflow, out-of-bounds access, use after free or move, `reinterpret_cast` type punning (use `std::memcpy` or `std::bit_cast`), or reading uninitialized members.
 - Use C++ casts (`static_cast`, never C-style casts); prefer `enum class`, `constexpr`, and templates or `inline` functions over macros.
 - Never write `using namespace` at file scope in a header; keep headers free of mutable globals (use `inline constexpr` constants).
+- Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=7815c885f843 -->
+<!-- seniorkit:begin id=security hash=5b07de4dae16 -->
 ## Security
 
 - Never use `gets`, `strcpy`, `strcat`, `sprintf`, or `scanf("%s")`; use `std::string`, `std::getline`, and bounds-checked access (`.at()`) for indexes from input.
@@ -54,6 +55,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Get random bytes for keys, tokens, and nonces from the OS (`getrandom`), never `rand()`, `std::mt19937`, or `std::random_device` alone; compare secrets in constant time.
 - Create temporary files with `mkstemp`, give files explicit narrow permissions, and check that a `std::filesystem::weakly_canonical` path from input stays inside the expected directory.
 - Never hardcode secrets, keys, or passwords in source or headers; read them from the environment or a file with restricted permissions, and add new variables to `.env.example`.
+- Never expand event text (`github.event.*` titles, bodies, commit messages, branch names, or `github.head_ref`) in a `run:` or `script:` expression; pass it through `env:` and quote the variable.
+- Pin third-party actions to a full commit SHA with the version in a comment (`@<sha> # v4.2.0`); pin `actions/*` too when the project's policy (zizmor) asks for it.
+- Start every workflow with `permissions: contents: read` and grant extra scopes per job; use OIDC (`id-token: write`) for cloud deploys instead of long-lived keys in secrets.
+- Never check out or run pull request code in a `pull_request_target` or `workflow_run` job; those run with secrets and a write token. Use `pull_request` for builds and tests.
 <!-- seniorkit:end id=security -->
 
 <!-- seniorkit:begin id=testing hash=9a65ccb2bf18 -->

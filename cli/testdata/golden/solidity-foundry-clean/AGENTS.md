@@ -25,22 +25,27 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Build: `forge build`; test: `forge test` (one test: `forge test --mt test_name -vvv`); gas: `forge test --gas-report`; format: `forge fmt`; analyze: `slither .`.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=24ff9740bea8 -->
+<!-- seniorkit:begin id=architecture hash=fb246207b5f2 -->
 ## Architecture
 
 - Build on audited libraries (OpenZeppelin) for tokens, access control, and signatures; never reimplement ERC-20, ownership, or ECDSA by hand.
 - Follow checks-effects-interactions: validate inputs, update state, then make external calls; add `nonReentrant` to functions that send value or call untrusted contracts.
 - Use a pinned 0.8.x compiler, custom errors (`error Unauthorized();`), events for every state change, `immutable`/`constant` where possible, and NatSpec on every external function.
 - Give every state-changing external function explicit access control (`onlyOwner`, `onlyRole`) or a documented reason it is open; prefer `Ownable2Step` and `AccessControl` over hand-written checks.
+- Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=01e0e7827a35 -->
+<!-- seniorkit:begin id=security hash=a635fde16e98 -->
 ## Security
 
 - Never ignore the result of `call`, `send`, or an ERC-20 `transfer`; use `SafeERC20` and check `(bool ok, )`. Never use `tx.origin` for authorization or `delegatecall` to an address a caller controls.
 - Never derive randomness from block values, trust a single spot-price oracle (use Chainlink with staleness checks or a TWAP), or accept a signature without a nonce, chain ID, and deadline (EIP-712).
 - Never put private keys or mnemonics in code, configs, or `.env` files committed to git; deploy with an encrypted keystore (`cast wallet import`, `--account`) or a hardware wallet.
 - Never store secrets on-chain: `private` storage is readable by anyone. Never loop over an unbounded array that users can grow; it ends in out-of-gas.
+- Never expand event text (`github.event.*` titles, bodies, commit messages, branch names, or `github.head_ref`) in a `run:` or `script:` expression; pass it through `env:` and quote the variable.
+- Pin third-party actions to a full commit SHA with the version in a comment (`@<sha> # v4.2.0`); pin `actions/*` too when the project's policy (zizmor) asks for it.
+- Start every workflow with `permissions: contents: read` and grant extra scopes per job; use OIDC (`id-token: write`) for cloud deploys instead of long-lived keys in secrets.
+- Never check out or run pull request code in a `pull_request_target` or `workflow_run` job; those run with secrets and a write token. Use `pull_request` for builds and tests.
 <!-- seniorkit:end id=security -->
 
 <!-- seniorkit:begin id=testing hash=3e664b3ceb6b -->

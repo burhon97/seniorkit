@@ -34,7 +34,7 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Before calling a task done, run Clippy with `-D warnings`, the tests, and `cargo fmt --check`, and fix every failure; never silence a lint with `#[allow]` without a comment saying why.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=b10c0d50021f -->
+<!-- seniorkit:begin id=architecture hash=c7afec011dd5 -->
 ## Architecture
 
 - Return `Result` and propagate with `?`: typed error enums (`thiserror`) in libraries. Never `unwrap()` fallible I/O or input.
@@ -49,12 +49,13 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Read configuration once at startup into a typed struct (env vars or a config file), fail fast on missing values, and add every new environment variable to `.env.example`.
 - Log with `tracing` (`#[instrument]`, fields like `user_id = %id`), not `println!`; never log secrets, tokens, or full request bodies.
 - Keep the public API small and documented (`///` with an example on every `pub` item), implement common traits (`Debug`, `Clone`, `PartialEq`, `Default`) where they make sense, and mark growing enums `#[non_exhaustive]`.
+- Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers.
 - Change the schema only with a new migration; never edit one that has run. Keep each migration safe on a live database: add columns nullable or with a default, backfill in batches, and split renames and drops into expand-then-contract steps.
 - Let the database enforce the data: primary keys, `NOT NULL`, foreign keys (with an index on the referencing column), `UNIQUE`, and `CHECK`; use `NUMERIC` for money and time-zone-aware timestamps.
 - Name the columns you read and write (no `SELECT *` in views, procedures, or app queries), and check new queries on large tables with `EXPLAIN` before they ship.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=ed2ddab25613 -->
+<!-- seniorkit:begin id=security hash=e6c3f87219a2 -->
 ## Security
 
 - Never build SQL with `format!` or `+`: bind values (`sqlx::query!` or `.bind()`) and pick identifiers such as tables and sort columns from an allowlist.
@@ -68,6 +69,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Resolve user-supplied paths against a base directory and reject `..`, absolute paths, and symlinks out of it; use `enclosed_name()` for zip entries and generated names for uploads.
 - Allow CORS only for configured origins, mark cookies `Secure`, `HttpOnly`, and `SameSite`, set request body and timeout limits, and let templates escape output (no `|safe` on user content).
 - Keep `Cargo.lock` committed for binaries, run `cargo audit` or `cargo deny` on dependency changes, and upgrade a crate with a RustSec advisory before adding workarounds.
+- Never expand event text (`github.event.*` titles, bodies, commit messages, branch names, or `github.head_ref`) in a `run:` or `script:` expression; pass it through `env:` and quote the variable.
+- Pin third-party actions to a full commit SHA with the version in a comment (`@<sha> # v4.2.0`); pin `actions/*` too when the project's policy (zizmor) asks for it.
+- Start every workflow with `permissions: contents: read` and grant extra scopes per job; use OIDC (`id-token: write`) for cloud deploys instead of long-lived keys in secrets.
+- Never check out or run pull request code in a `pull_request_target` or `workflow_run` job; those run with secrets and a write token. Use `pull_request` for builds and tests.
 - Never give the application role superuser/DBA rights, write access `TO PUBLIC`, or `GRANT ALL`; grant each role only what it uses.
 - Never write passwords or keys in SQL scripts, seeds, or migrations; take them from the migration tool's variables or a secret manager.
 <!-- seniorkit:end id=security -->

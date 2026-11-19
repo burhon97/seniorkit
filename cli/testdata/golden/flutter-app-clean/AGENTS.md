@@ -27,7 +27,7 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Before calling a task done, run format, analyze, and test above with no new analyzer warnings, and fix every failure.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=956d46c3a23f -->
+<!-- seniorkit:begin id=architecture hash=7f6874465dc0 -->
 ## Architecture
 
 - Keep sound null safety: handle `null` explicitly (`?.`, `??`, early return, pattern matching); no `!` to silence the analyzer and no `late` without a guaranteed initializer.
@@ -38,9 +38,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Await or explicitly `unawaited()` every Future, handle stream errors, cancel subscriptions, and move CPU-heavy work to an isolate (`Isolate.run` or `compute`).
 - Ask before adding a package; prefer packages already in pubspec.yaml and well-maintained ones on pub.dev (verified publisher, recent releases), and commit pubspec.lock for apps.
 - Follow Effective Dart and the existing folder layout (feature folders under `lib/`); `lowerCamelCase` members, `UpperCamelCase` types, `snake_case` files.
+- Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=8376694f151f -->
+<!-- seniorkit:begin id=security hash=fe9c654d9fa5 -->
 ## Security
 
 - Keep tokens and passwords in flutter_secure_storage (Keychain and Keystore), never in SharedPreferences, Hive, plain files, or logs.
@@ -48,6 +49,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Never accept bad certificates, allow cleartext HTTP, or expose WebView JavaScript channels to pages you do not control.
 - Treat deep links, push payloads, platform-channel messages, and WebView messages as untrusted input: parse strictly and confirm before acting on them.
 - Never use `Random()`, MD5, or SHA-1 for security; use `Random.secure()`, sha256, and maintained crypto packages.
+- Never expand event text (`github.event.*` titles, bodies, commit messages, branch names, or `github.head_ref`) in a `run:` or `script:` expression; pass it through `env:` and quote the variable.
+- Pin third-party actions to a full commit SHA with the version in a comment (`@<sha> # v4.2.0`); pin `actions/*` too when the project's policy (zizmor) asks for it.
+- Start every workflow with `permissions: contents: read` and grant extra scopes per job; use OIDC (`id-token: write`) for cloud deploys instead of long-lived keys in secrets.
+- Never check out or run pull request code in a `pull_request_target` or `workflow_run` job; those run with secrets and a write token. Use `pull_request` for builds and tests.
 <!-- seniorkit:end id=security -->
 
 <!-- seniorkit:begin id=testing hash=522ea1571316 -->

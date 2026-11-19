@@ -1,0 +1,159 @@
+# GitHub Actions add-on pack: workflows and composite actions in any repository. Checks
+# cover the attacks seen in real supply-chain incidents: script injection, pwn requests
+# (pull_request_target), unpinned third-party actions, and over-broad tokens.
+schema: 1
+id: gha
+version: 0.1.0
+name: GitHub Actions
+addon: true
+detect:
+  applies:
+    - glob: ".github/workflows/*.yml"
+    - glob: ".github/workflows/*.yaml"
+  facets:
+    - facet: lint
+      value: actionlint
+      any:
+        - glob: ".github/actionlint.y*ml"
+        - content_regex: { files: ".github/workflows/*.y*ml", pattern: '\bactionlint\b' }
+    - facet: lint
+      value: zizmor
+      any:
+        - glob: "zizmor.y*ml"
+        - glob: ".github/zizmor.y*ml"
+        - content_regex: { files: ".github/workflows/*.y*ml", pattern: '\bzizmor\b' }
+    - facet: ci_updates
+      value: dependabot
+      any:
+        - content_regex: { files: ".github/dependabot.y*ml", pattern: 'package-ecosystem:\s*["'']?github-actions' }
+    - facet: ci_updates
+      value: renovate
+      any:
+        - glob: "renovate.json*"
+        - glob: ".github/renovate.json*"
+# Commands the pre-commit hook runs before Claude commits (see verify in the schema).
+verify:
+  - name: actionlint
+    run: "actionlint"
+    when: 'lint == "actionlint"'
+  - name: zizmor
+    run: "zizmor --offline --min-severity medium .github/workflows"
+    when: 'lint == "zizmor"'
+skills:
+  - id: gha-workflows
+    template: templates/skills/gha-workflows.md
+    agents: [dev, reviewer, security]
+# Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
+checks:
+  - id: gha.script-injection
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Untrusted event text expanded inside a run or script step
+    fix: "Pass the value through an environment variable (`env: TITLE: ${{ github.event.issue.title }}` and `\"$TITLE\"` in the script); `${{ }}` is pasted into the script before it runs, so a crafted title or branch name runs commands."
+    regex:
+      files: [".github/workflows/*.yml", ".github/workflows/*.yaml", "**/action.yml", "**/action.yaml"]
+      # On a run:/script: line, or a script line (not a `key: value` input or env entry). toJSON(...)
+      # yields a quoted JSON string, which github-script and jq read safely.
+      pattern: '(?m)(?:^[ \t]*(?:-[ \t]+)?(?:run|script)[ \t]*:[^\n]*|^[ \t]*(?:[^\s\w#-]|\w[\w-]*[^\w\s:-]|\w[\w-]*[ \t]+[^:\s])[^\n]*)\$\{\{[ \t]*(?:(?:format|join)\([^}\n]*?)?\b(?:github\.event\.(?:issue\.(?:title|body)|pull_request\.(?:title|body|head\.(?:ref|label))|comment\.body|review\.body|review_comment\.body|discussion\.(?:title|body)|head_commit\.(?:message|author\.(?:name|email))|commits\b[^}\n]*\.(?:message|author\.(?:name|email))|pages\b[^}\n]*\.page_name|workflow_run\.(?:head_branch|display_title|head_commit\.message))|github\.head_ref)\b'
+  - id: gha.pr-target-checkout
+    category: security
+    severity: critical
+    confidence: 0.8
+    title: pull_request_target workflow checks out the pull request's code
+    fix: "Use `pull_request` for building and testing PR code; if `pull_request_target` is required, never check out or run the PR head in it (it runs with secrets and a write token), or split into a `workflow_run` that only reads artifacts."
+    regex:
+      files: [".github/workflows/*.yml", ".github/workflows/*.yaml"]
+      pattern: '(?s)\bpull_request_target\b.*?(?P<at>\bref:[ \t]*["'']?(?:\$\{\{[ \t]*github\.(?:event\.pull_request\.head\.(?:sha|ref)|head_ref)\b|refs/pull/\$\{\{[^}]*\}\}/(?:merge|head)))'
+  - id: gha.unpinned-action
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Third-party action pinned to a tag or branch, not a commit
+    fix: "Pin third-party actions to a full commit SHA with the version in a comment (`uses: owner/action@<40-char sha> # v2.1.0`) and let Dependabot or Renovate update them; a moved tag runs new code with your secrets (as in the tj-actions/changed-files attack)."
+    regex:
+      files: [".github/workflows/*.yml", ".github/workflows/*.yaml", "**/action.yml", "**/action.yaml"]
+      # Any owner but actions/ and github/; a ref that is not a 40-character SHA; zizmor's
+      # `# zizmor: ignore[unpinned-uses]` comment is honored.
+      pattern: '(?im)^[ \t]*(?:-[ \t]+)?uses:[ \t]*["'']?(?:a(?:|c(?:|t(?:|i(?:|o(?:|n(?:|s(?:[a-z0-9_.\-][\w.\-]*)|[a-rt-z0-9_.\-][\w.\-]*)|[a-mo-z0-9_.\-][\w.\-]*)|[a-np-z0-9_.\-][\w.\-]*)|[a-hj-z0-9_.\-][\w.\-]*)|[a-su-z0-9_.\-][\w.\-]*)|[a-bd-z0-9_.\-][\w.\-]*)|g(?:|i(?:|t(?:|h(?:|u(?:|b(?:[a-z0-9_.\-][\w.\-]*)|[ac-z0-9_.\-][\w.\-]*)|[a-tv-z0-9_.\-][\w.\-]*)|[a-gi-z0-9_.\-][\w.\-]*)|[a-su-z0-9_.\-][\w.\-]*)|[a-hj-z0-9_.\-][\w.\-]*)|[b-fh-z0-9][\w.\-]*)/[\w.\-/]+@(?:[^\s#"'']*[^0-9a-f\s#"''][^\s#"'']*|[0-9a-f]{1,39}|[0-9a-f]{41,})["'']?[ \t]*(?:#(?:[^\nz]|z[^\ni])*)?$'
+  - id: gha.write-all
+    category: security
+    severity: medium
+    confidence: 0.9
+    title: Workflow token granted write-all permissions
+    fix: "Grant only what the job needs (`permissions: contents: read`, plus e.g. `pull-requests: write` on the one job that comments)."
+    regex:
+      files: [".github/workflows/*.yml", ".github/workflows/*.yaml"]
+      pattern: '(?m)^[ \t]*permissions:[ \t]*["'']?write-all\b'
+  - id: gha.no-permissions
+    category: security
+    severity: low
+    confidence: 0.7
+    title: Workflow without a permissions block
+    fix: "Add `permissions: contents: read` at the top of the workflow (and widen per job); without it the token gets the repository default, which is read-write in older repositories and organizations."
+    regex:
+      files: [".github/workflows/*.yml", ".github/workflows/*.yaml"]
+      pattern: '\A[^\n]*'
+      unless: '(?m)^[ \t]*permissions[ \t]*:'
+  - id: gha.insecure-commands
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Deprecated set-env/add-path commands turned back on
+    fix: "Remove `ACTIONS_ALLOW_UNSECURE_COMMANDS`; write to `$GITHUB_ENV` and `$GITHUB_PATH` instead. The old commands let any log line set environment variables."
+    regex:
+      files: [".github/workflows/*.yml", ".github/workflows/*.yaml", "**/action.yml", "**/action.yaml"]
+      pattern: 'ACTIONS_ALLOW_UNSECURE_COMMANDS["'']?[ \t]*[:=][ \t]*["'']?true'
+  - id: gha.curl-pipe-shell
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: Workflow downloads a script and runs it in one step
+    fix: "Use a pinned action or package, or download the script, verify a pinned checksum, then run it."
+    regex:
+      files: [".github/workflows/*.yml", ".github/workflows/*.yaml", "**/action.yml", "**/action.yaml"]
+      pattern: '(?m)^[^#\n]*\b(?:curl|wget)\b[^|\n#]*\|[ \t]*(?:sudo[ \t]+(?:-\w+[ \t]+)*)?(?:ba|z|da)?sh\b'
+  - id: gha.self-hosted-on-pr
+    category: security
+    severity: low
+    confidence: 0.5
+    title: Pull request workflow runs on a self-hosted runner
+    fix: "Run pull request jobs on GitHub-hosted runners (or ephemeral, isolated self-hosted ones); in a public repository anyone can open a PR that runs code on the machine."
+    regex:
+      files: [".github/workflows/*.yml", ".github/workflows/*.yaml"]
+      pattern: '(?s)\bpull_request(?:_target)?\b.*?(?P<at>\bruns-on:[ \t]*\[?[ \t]*["'']?self-hosted\b)'
+  - id: gha.no-action-updates
+    category: quality
+    severity: low
+    title: Actions are not updated automatically
+    when: '!ci_updates'
+    fix: "Add a `github-actions` entry to `.github/dependabot.yml` (or use Renovate) so pinned actions get update PRs with release notes."
+    absent_regex:
+      files: [".github/dependabot.yml", ".github/dependabot.yaml", "renovate.json", "renovate.json5", ".github/renovate.json", ".github/renovate.json5", ".renovaterc", ".renovaterc.json"]
+      pattern: 'github-actions|extends'
+rules:
+  - id: gha.security.injection
+    section: security
+    level: never
+    text: "Never expand event text (`github.event.*` titles, bodies, commit messages, branch names, or `github.head_ref`) in a `run:` or `script:` expression; pass it through `env:` and quote the variable."
+  - id: gha.security.pinning
+    section: security
+    level: must
+    text: "Pin third-party actions to a full commit SHA with the version in a comment (`@<sha> # v4.2.0`){{if facet \"ci_updates\"}}, updated by {{facet \"ci_updates\"}}{{end}}; pin `actions/*` too when the project's policy (zizmor) asks for it."
+  - id: gha.security.permissions
+    section: security
+    level: must
+    text: "Start every workflow with `permissions: contents: read` and grant extra scopes per job; use OIDC (`id-token: write`) for cloud deploys instead of long-lived keys in secrets."
+  - id: gha.security.pr-target
+    section: security
+    level: never
+    text: "Never check out or run pull request code in a `pull_request_target` or `workflow_run` job; those run with secrets and a write token. Use `pull_request` for builds and tests."
+  - id: gha.architecture.jobs
+    section: architecture
+    level: should
+    text: "Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers."
+  - id: gha.commands.lint
+    section: commands
+    level: info
+    when: 'lint in ["actionlint", "zizmor"]'
+    text: "Check workflows: {{if has \"lint\" \"actionlint\"}}`actionlint`{{end}}{{if has \"lint\" \"zizmor\"}}{{if has \"lint\" \"actionlint\"}} and {{end}}`zizmor .github/workflows`{{end}}."

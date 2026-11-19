@@ -29,7 +29,7 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Before calling a task done, run the lint, typecheck, and test commands above and fix every failure.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=9dcc426f5d46 -->
+<!-- seniorkit:begin id=architecture hash=49f0f5901545 -->
 ## Architecture
 
 - Keep TypeScript strict: no `any`, `@ts-ignore`, or non-null `!` to silence errors; fix the types instead.
@@ -37,9 +37,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Never put secrets in `runtimeConfig.public` or `NUXT_PUBLIC_*` variables: they are bundled into the browser.
 - Match the existing folder structure, naming, and patterns before introducing new ones; keep modules small and focused.
 - Ask before adding a dependency; prefer the platform and the libraries already in `package.json`.
+- Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=1b32a5778aa1 -->
+<!-- seniorkit:begin id=security hash=c9d0e1adc9b0 -->
 ## Security
 
 - Validate every external input (request body, params, search params, form data, env) with a Zod schema at the boundary; on `safeParse` failure return 400.
@@ -48,6 +49,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Never pass non-constant data to `v-html`, `eval`, or `new Function`.
 - Set security headers (CSP, `X-Content-Type-Options`, `Referrer-Policy`) in `routeRules` or the `nuxt-security` module.
 - Return generic error messages to clients; log details server-side without secrets or personal data.
+- Never expand event text (`github.event.*` titles, bodies, commit messages, branch names, or `github.head_ref`) in a `run:` or `script:` expression; pass it through `env:` and quote the variable.
+- Pin third-party actions to a full commit SHA with the version in a comment (`@<sha> # v4.2.0`); pin `actions/*` too when the project's policy (zizmor) asks for it.
+- Start every workflow with `permissions: contents: read` and grant extra scopes per job; use OIDC (`id-token: write`) for cloud deploys instead of long-lived keys in secrets.
+- Never check out or run pull request code in a `pull_request_target` or `workflow_run` job; those run with secrets and a write token. Use `pull_request` for builds and tests.
 <!-- seniorkit:end id=security -->
 
 <!-- seniorkit:begin id=testing hash=d4795f29a775 -->
