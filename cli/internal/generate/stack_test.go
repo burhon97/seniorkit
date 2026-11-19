@@ -27,6 +27,7 @@ func TestStackLabelNamesDetectedFrameworks(t *testing.T) {
 		{"php", map[string][]string{"framework": {"laravel"}}, "PHP (Laravel)"},
 		{"kotlin", map[string][]string{"framework": {"android", "kmp"}}, "Kotlin (Android, Kotlin Multiplatform)"},
 		{"kotlin", map[string][]string{"framework": {"spring-boot"}}, "Kotlin (Spring Boot)"},
+		{"swift", map[string][]string{"framework": {"apple-app", "vapor"}}, "Swift (Apple app, Vapor)"},
 		{"php", map[string][]string{"framework": {"wordpress", "react"}}, "PHP (WordPress)"},
 		// Another pack's frameworks in a monorepo's union never leak in.
 		{"python", map[string][]string{"framework": {"react", "fastapi"}}, "Python (FastAPI)"},

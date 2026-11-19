@@ -1,0 +1,11 @@
+# Facets that detection must produce for this fixture (golden: SC1).
+facets:
+  auth: [jwt]
+  build: [spm]
+  database: [postgres]
+  framework: [vapor]
+  language: [swift]
+  lint: [swiftlint]
+  orm: [fluent]
+  swift_mode: [v6]
+  test: [swift-testing]

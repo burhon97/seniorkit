@@ -1,0 +1,11 @@
+name: ci
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+      - run: swiftlint lint --strict
+      - run: xcodebuild test -scheme Notes -destination 'platform=iOS Simulator,name=iPhone 16'
