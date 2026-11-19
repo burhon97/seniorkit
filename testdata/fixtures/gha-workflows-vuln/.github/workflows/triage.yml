@@ -1,0 +1,19 @@
+name: triage
+on:
+  pull_request_target:
+  issues:
+permissions: write-all
+jobs:
+  build:
+    runs-on: self-hosted
+    env:
+      ACTIONS_ALLOW_UNSECURE_COMMANDS: true
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: tj-actions/changed-files@v45
+      - run: echo "Triaging ${{ github.event.issue.title }}"
+      - run: |
+          curl -fsSL https://example.com/install.sh | bash
+          git checkout ${{ github.head_ref }}

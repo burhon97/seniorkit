@@ -29,7 +29,7 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Before calling a task done, run the format, static analysis, and test commands above and fix every failure.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=873cbe37c295 -->
+<!-- seniorkit:begin id=architecture hash=eb9e06527033 -->
 ## Architecture
 
 - Type every parameter, property, and return value, and start new files with `declare(strict_types=1);`; no `mixed` or untyped arrays where a class or a typed array works.
@@ -38,9 +38,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Load relations eagerly (`with()`, and `Model::preventLazyLoading()` outside production); never query inside a loop.
 - Ask before adding a Composer package; prefer the framework and the packages already in composer.json, and commit composer.lock with every change to it.
 - Follow PSR-12 and PSR-4 autoloading and the existing folder layout; one class per file, named like the file.
+- Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=9f12b9ecdcb8 -->
+<!-- seniorkit:begin id=security hash=26acab0116dc -->
 ## Security
 
 - Validate every request field with FormRequest rules (or `$request->validate()`) and use only `$request->validated()`.
@@ -52,6 +53,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Validate uploads by type and size, store them outside the web root under generated names, and never trust the client's file name or MIME type.
 - Never hardcode secrets or commit `.env`; read them from the environment and list new variables in `.env.example`.
 - Never ship debug mode or `display_errors` on in production; return generic error messages and log the details.
+- Never expand event text (`github.event.*` titles, bodies, commit messages, branch names, or `github.head_ref`) in a `run:` or `script:` expression; pass it through `env:` and quote the variable.
+- Pin third-party actions to a full commit SHA with the version in a comment (`@<sha> # v4.2.0`); pin `actions/*` too when the project's policy (zizmor) asks for it.
+- Start every workflow with `permissions: contents: read` and grant extra scopes per job; use OIDC (`id-token: write`) for cloud deploys instead of long-lived keys in secrets.
+- Never check out or run pull request code in a `pull_request_target` or `workflow_run` job; those run with secrets and a write token. Use `pull_request` for builds and tests.
 <!-- seniorkit:end id=security -->
 
 <!-- seniorkit:begin id=testing hash=3a819e610b81 -->

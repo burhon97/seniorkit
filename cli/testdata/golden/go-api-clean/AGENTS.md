@@ -30,7 +30,7 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Before calling a task done, run the test, vet, and lint commands above and fix every failure.
 <!-- seniorkit:end id=commands -->
 
-<!-- seniorkit:begin id=architecture hash=36b02ddd6185 -->
+<!-- seniorkit:begin id=architecture hash=a38b971d579e -->
 ## Architecture
 
 - Keep handlers thin: decode and validate in the handler, business logic in a service, SQL in a repository or store package.
@@ -40,13 +40,14 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Define interfaces where they are consumed, keep them small, and return concrete types.
 - Log with `log/slog` structured fields; never log secrets, tokens, or full request bodies.
 - Prefer the standard library; ask before adding a dependency.
+- Give jobs `timeout-minutes`, cancel superseded runs with `concurrency`, cache dependencies with the setup actions' `cache:` option, and gate deploys with protected `environment:` reviewers.
 - Change the schema only with a new migration; never edit one that has run. Keep each migration safe on a live database: add columns nullable or with a default, backfill in batches, and split renames and drops into expand-then-contract steps.
 - On tables with data, create indexes `CONCURRENTLY`, add foreign keys and checks `NOT VALID` then `VALIDATE`, and set `lock_timeout` in migrations so a blocked DDL fails fast instead of queueing every query.
 - Let the database enforce the data: primary keys, `NOT NULL`, foreign keys (with an index on the referencing column), `UNIQUE`, and `CHECK`; use `NUMERIC` for money and time-zone-aware timestamps.
 - Name the columns you read and write (no `SELECT *` in views, procedures, or app queries), and check new queries on large tables with `EXPLAIN` before they ship.
 <!-- seniorkit:end id=architecture -->
 
-<!-- seniorkit:begin id=security hash=a734238467f8 -->
+<!-- seniorkit:begin id=security hash=af860423714d -->
 ## Security
 
 - Never build SQL with `fmt.Sprintf` or string concatenation; pass values as query parameters (`$1`, `$2`).
@@ -57,6 +58,10 @@ SeniorKit (`seniorkit update`); add your own rules outside them and they are kep
 - Never use `math/rand` for tokens or keys (use `crypto/rand`), and never set `InsecureSkipVerify: true`.
 - Never pass user input to a shell (`sh -c`); call `exec.Command` with an explicit argument list.
 - Confine user-supplied file paths to a base directory with `os.Root`; never join raw input into a path.
+- Never expand event text (`github.event.*` titles, bodies, commit messages, branch names, or `github.head_ref`) in a `run:` or `script:` expression; pass it through `env:` and quote the variable.
+- Pin third-party actions to a full commit SHA with the version in a comment (`@<sha> # v4.2.0`); pin `actions/*` too when the project's policy (zizmor) asks for it.
+- Start every workflow with `permissions: contents: read` and grant extra scopes per job; use OIDC (`id-token: write`) for cloud deploys instead of long-lived keys in secrets.
+- Never check out or run pull request code in a `pull_request_target` or `workflow_run` job; those run with secrets and a write token. Use `pull_request` for builds and tests.
 - Never give the application role superuser/DBA rights, write access `TO PUBLIC`, or `GRANT ALL`; grant each role only what it uses, and give every `SECURITY DEFINER` function `SET search_path`.
 - Never write passwords or keys in SQL scripts, seeds, or migrations; take them from the migration tool's variables or a secret manager.
 <!-- seniorkit:end id=security -->

@@ -120,7 +120,7 @@ func Detect(idx *scan.FileIndex, packs []*pack.Pack) (*Result, error) {
 
 // rootIsWorkspace reports whether the monorepo root is a package of its own:
 // a stack pack applies there, or an add-on pack (shell, SQL) matches files
-// outside every workspace. An add-on that only sees api/migrations/*.sql
+// outside every workspace and outside .github/. An add-on that only sees api/migrations/*.sql
 // belongs to api/, not the root.
 func rootIsWorkspace(idx *scan.FileIndex, packs []*pack.Pack, res *Result) (bool, error) {
 	var addons []*pack.Pack
@@ -134,7 +134,9 @@ func rootIsWorkspace(idx *scan.FileIndex, packs []*pack.Pack, res *Result) (bool
 	if len(addons) == 0 {
 		return false, nil
 	}
-	outside, err := idx.Outside()
+	// Every monorepo keeps its workflows in the root .github/; they do not
+	// make the root a package (the GitHub Actions checks run repo-wide).
+	outside, err := idx.Outside(".github")
 	if err != nil {
 		return false, err
 	}
