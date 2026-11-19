@@ -20,7 +20,7 @@ import (
 const MaxConfigLines = 200
 
 // codeFiles are the source files the cross-stack checks read.
-var codeFiles = []string{"**/*.go", "**/*.ts", "**/*.tsx", "**/*.vue", "**/*.svelte", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.py", "**/*.java", "**/*.c", "**/*.h", "**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx", "**/*.cs", "**/*.rs", "**/*.php", "**/*.kt", "**/*.kts", "**/*.swift", "**/*.m", "**/*.mm"}
+var codeFiles = []string{"**/*.go", "**/*.ts", "**/*.tsx", "**/*.vue", "**/*.svelte", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.py", "**/*.java", "**/*.c", "**/*.h", "**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx", "**/*.cs", "**/*.rs", "**/*.php", "**/*.kt", "**/*.kts", "**/*.swift", "**/*.m", "**/*.mm", "**/*.dart"}
 
 // Builtin returns every built-in check.
 func Builtin() []*audit.Check {
@@ -197,7 +197,7 @@ func mergeKeys(a, b map[string][]string) map[string][]string {
 }
 
 var (
-	envReadRe   = regexp.MustCompile(`process\.env\.|import\.meta\.env\.|os\.Getenv\(|os\.LookupEnv\(|os\.environ\b|os\.getenv\(|System\.getenv\(|Environment\.GetEnvironmentVariable\(|(?:^|[^\w.])env::var(?:_os)?\(|dotenvy::var\(|\$_ENV\[|Environment\.get\(|ProcessInfo\.processInfo\.environment\[|(?:^|[^\w.>$:])env\(\s*['"]|(?:^|[^\w.])(?:secure_)?getenv\(`)
+	envReadRe   = regexp.MustCompile(`process\.env\.|import\.meta\.env\.|os\.Getenv\(|os\.LookupEnv\(|os\.environ\b|os\.getenv\(|System\.getenv\(|Environment\.GetEnvironmentVariable\(|(?:^|[^\w.])env::var(?:_os)?\(|dotenvy::var\(|\$_ENV\[|Environment\.get\(|Platform\.environment\[|ProcessInfo\.processInfo\.environment\[|(?:^|[^\w.>$:])env\(\s*['"]|(?:^|[^\w.])(?:secure_)?getenv\(`)
 	corsAnyRe   = regexp.MustCompile(`(?i)origin["']?\s*:\s*["']\*["']|Access-Control-Allow-Origin["']?\s*,\s*["']\*["']|Allow(?:ed)?Origins:\s*\[\]string\{\s*"\*"|allow_origins\s*=\s*\[\s*["']\*["']|CORS_(?:ORIGIN|ALLOW)_ALL(?:_ORIGINS)?\s*=\s*True`)
 	corsCredsRe = regexp.MustCompile(`(?i)credentials["']?\s*:\s*true|Allow-Credentials["']?\s*,\s*["']true|AllowCredentials:\s*true|allow_credentials\s*=\s*True|CORS_ALLOW_CREDENTIALS\s*=\s*True`)
 	// seniorkit-ignore security.weak-jwt: this is the check's own pattern, not a JWT call.

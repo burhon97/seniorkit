@@ -14,6 +14,11 @@ detect:
     - file_exists: project.yml
     - file_exists: Project.swift
     - file_exists: Podfile
+  # A Flutter app's ios/ and macos/ folders are generated hosts, covered by the dart pack.
+  unless:
+    - content_regex: { files: "pubspec.yaml", pattern: '(?m)^\s+sdk:\s*flutter\b' }
+    - content_regex: { files: "**/AppDelegate.swift", pattern: '\bFlutterAppDelegate\b' }
+    - content_regex: { files: "**/Podfile", pattern: 'flutter_install_all_(?:ios|macos)_pods' }
   facets:
     - facet: language
       value: swift

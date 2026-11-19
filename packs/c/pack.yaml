@@ -16,6 +16,10 @@ detect:
     - content_regex: { files: "src/Makefile", pattern: '(?m)\$\(CC\)|^\s*CC\s*[:?]?=|\w\.c\b' }
     - glob: "*.c"
     - glob: "src/*.c"
+  # A Flutter app's linux/ and windows/ folders are generated CMake hosts, covered by the dart pack.
+  unless:
+    - content_regex: { files: "pubspec.yaml", pattern: '(?m)^\s+sdk:\s*flutter\b' }
+    - content_regex: { files: "**/CMakeLists.txt", pattern: 'FLUTTER_MANAGED_DIR|flutter_assemble' }
   facets:
     - facet: language
       value: c

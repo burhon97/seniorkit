@@ -13,6 +13,13 @@ detect:
     - content_regex: { files: "gradle/libs.versions.toml", pattern: 'org\.jetbrains\.kotlin' }
     - content_regex: { files: "pom.xml", pattern: 'kotlin-maven-plugin' }
     - glob: "src/main/kotlin/**/*.kt"
+  # A Flutter app's android/ folder is a generated host, covered by the dart pack: it applies
+  # Flutter's Gradle plugin (also when it is a workspace of its own).
+  unless:
+    - content_regex: { files: "pubspec.yaml", pattern: '(?m)^\s+sdk:\s*flutter\b' }
+    # Newer hosts apply dev.flutter plugins; older ones apply scripts from the Flutter SDK.
+    - content_regex: { files: "**/settings.gradle*", pattern: 'dev\.flutter\.flutter-plugin-loader|flutter_tools/gradle/' }
+    - content_regex: { files: "**/build.gradle*", pattern: 'dev\.flutter\.flutter-gradle-plugin|flutter_tools/gradle/flutter\.gradle' }
   facets:
     - facet: language
       value: kotlin
