@@ -84,6 +84,10 @@ Everything below is the first release.
 - **Cursor:** the `ai.legacy-cursorrules` check reports a deprecated `.cursorrules` file; Cursor reads the generated `AGENTS.md`.
 - **Packs** are declarative: a new stack is a `pack.yaml` and templates ([pack-authoring.md](docs/pack-authoring.md)).
 
+### Changed
+
+- **CI tests Windows and macOS after merging:** the `cli-os` job now runs on pushes to `main` and on manual runs (`gh workflow run ci --ref <branch>`), not on every pull request, since those runners' minutes cost 2x and 10x Linux's.
+
 ### Security
 
 - Signed (cosign, keyless), reproducible release builds with an SBOM per archive ([releasing.md](docs/releasing.md#verifying-a-release)).
