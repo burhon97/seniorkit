@@ -1592,6 +1592,15 @@ func allowedTools(scopes []detect.Workspace) []string {
 		if f.Has("shell", "powershell") {
 			add("Bash(pwsh:*)")
 		}
+		if f.Has("lint", "sqlfluff") {
+			add("Bash(sqlfluff:*)")
+		}
+		if f.Has("lint", "squawk") {
+			add("Bash(squawk:*)")
+		}
+		if f.Has("framework", "dbt") {
+			add("Bash(dbt:*)")
+		}
 		// Laravel and Symfony apps ship a package.json for their assets, so PHP
 		// also adds its tools whatever the other languages are.
 		if f.Has("language", "php") {
