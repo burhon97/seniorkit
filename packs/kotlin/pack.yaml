@@ -1,0 +1,712 @@
+# Kotlin pack: Gradle (or Maven) builds for Spring Boot and Ktor services, Android apps,
+# and Kotlin Multiplatform projects.
+schema: 1
+id: kotlin
+version: 0.1.0
+name: Kotlin (Spring Boot, Ktor, Android)
+detect:
+  # A build that applies the Kotlin plugin, directly or through a Gradle version catalog
+  # (alias(libs.plugins...)), or Kotlin sources. Plugins and libraries are matched as text
+  # in every build file and in gradle/libs.versions.toml; Gradle is never run.
+  applies:
+    - content_regex: { files: "**/build.gradle*", pattern: 'kotlin\(\s*"|org\.jetbrains\.kotlin|\bkotlin-android\b|libs\.plugins\.kotlin' }
+    - content_regex: { files: "gradle/libs.versions.toml", pattern: 'org\.jetbrains\.kotlin' }
+    - content_regex: { files: "pom.xml", pattern: 'kotlin-maven-plugin' }
+    - glob: "src/main/kotlin/**/*.kt"
+  facets:
+    - facet: language
+      value: kotlin
+      any:
+        - glob: "**/*.kt"
+        - glob: "**/*.kts"
+    - facet: build
+      value: gradle
+      any:
+        - file_exists: build.gradle.kts
+        - file_exists: build.gradle
+        - file_exists: settings.gradle.kts
+    - facet: build
+      value: maven
+      any:
+        - file_exists: pom.xml
+    - facet: wrapper
+      value: gradlew
+      any:
+        - file_exists: gradlew
+    - facet: wrapper
+      value: mvnw
+      any:
+        - file_exists: mvnw
+    - facet: framework
+      value: spring-boot
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'org\.springframework\.boot' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'org\.springframework\.boot' }
+        - content_regex: { files: "pom.xml", pattern: 'org\.springframework\.boot' }
+    # Ktor servers only: ktor-client in an Android app is a network library.
+    - facet: framework
+      value: ktor
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'ktor-server-|io\.ktor\.plugin' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'ktor-server-|io\.ktor\.plugin' }
+    - facet: framework
+      value: android
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'com\.android\.(?:application|library)|libs\.plugins\.android\.(?:application|library)|androidApplication|androidLibrary' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'com\.android\.(?:application|library)' }
+    - facet: framework
+      value: kmp
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'kotlin\(\s*"multiplatform"\s*\)|org\.jetbrains\.kotlin\.multiplatform|kotlinMultiplatform|libs\.plugins\.kotlin\.multiplatform' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'org\.jetbrains\.kotlin\.multiplatform' }
+    - facet: ui
+      value: compose
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'androidx\.compose|org\.jetbrains\.compose|compose\s*=\s*true|plugin\.compose|compose\.compiler' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'androidx\.compose|org\.jetbrains\.compose|kotlin\.plugin\.compose' }
+    - facet: ui
+      value: views
+      any:
+        - glob: "**/src/main/res/layout/*.xml"
+    - facet: orm
+      value: jpa
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'spring-boot-starter-data-jpa|jakarta\.persistence|hibernate-core' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'spring-boot-starter-data-jpa|hibernate-core' }
+    - facet: orm
+      value: exposed
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'org\.jetbrains\.exposed|exposed-core' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'org\.jetbrains\.exposed' }
+    - facet: orm
+      value: room
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'androidx\.room|room-runtime|libs\.plugins\.room' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'androidx\.room' }
+    - facet: orm
+      value: sqldelight
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'app\.cash\.sqldelight' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'app\.cash\.sqldelight' }
+    - facet: database
+      value: postgres
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'org\.postgresql' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'org\.postgresql' }
+    - facet: database
+      value: mysql
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'mysql-connector|mariadb-java-client' }
+    - facet: migrations
+      value: flyway
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'flyway' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'flyway' }
+    - facet: migrations
+      value: liquibase
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'liquibase' }
+    - facet: di
+      value: hilt
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'dagger\.hilt|hilt-android|libs\.plugins\.hilt' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'dagger\.hilt|hilt-android' }
+    - facet: di
+      value: koin
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'io\.insert-koin|koin-' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'io\.insert-koin' }
+    - facet: auth
+      value: spring-security
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'spring-boot-starter-security' }
+    - facet: auth
+      value: ktor-auth
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'ktor-server-auth' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'ktor-server-auth' }
+    - facet: test
+      value: junit5
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'junit-jupiter|kotlin-test-junit5|useJUnitPlatform|spring-boot-starter-test' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'junit-jupiter|kotlin-test-junit5' }
+    - facet: test
+      value: kotlin-test
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'kotlin\(\s*"test"\s*\)|kotlin-test\b|ktor-server-test-host|ktor-server-tests|libs\.kotlin\.test' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'kotlin-test\b|ktor-server-test-host' }
+    - facet: test
+      value: kotest
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'io\.kotest' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'io\.kotest' }
+    - facet: test
+      value: junit4
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: '["'':]junit:junit:|libs\.junit\b|testImplementation\(libs\.junit\)' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: '"junit:junit"|module\s*=\s*"junit:junit"' }
+    - facet: test
+      value: mockk
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'io\.mockk' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'io\.mockk' }
+    - facet: test
+      value: compose-ui-test
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'ui-test-junit4|compose\.ui\.test' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'ui-test-junit4' }
+    - facet: test
+      value: robolectric
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'robolectric' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'robolectric' }
+    - facet: test
+      value: testcontainers
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'testcontainers' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'testcontainers' }
+    - facet: lint
+      value: detekt
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'io\.gitlab\.arturbosch\.detekt|dev\.detekt|libs\.plugins\.detekt' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'detekt' }
+    - facet: lint
+      value: ktlint
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'org\.jlleitschuh\.gradle\.ktlint|ktlint' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'ktlint' }
+    - facet: format
+      value: spotless
+      any:
+        - content_regex: { files: "**/build.gradle*", pattern: 'com\.diffplug\.spotless|libs\.plugins\.spotless' }
+        - content_regex: { files: "gradle/libs.versions.toml", pattern: 'com\.diffplug\.spotless' }
+# Commands the pre-commit hook runs before Claude commits (see verify in the schema).
+# check builds, tests, and runs detekt, ktlint, and spotless when they are applied. Android
+# builds run the debug variant only (check would lint and test every variant).
+verify:
+  - name: build
+    run: "{{jvm \"-B -q verify\" \"-q check\"}}"
+    when: 'framework != "android"'
+  - name: build
+    run: "{{jvm \"-B -q verify\" \"-q testDebugUnitTest lintDebug\"}}"
+    when: 'framework == "android"'
+  - name: lint
+    run: "{{jvm \"-B -q verify\" \"-q detekt\"}}"
+    when: 'framework == "android" && lint == "detekt"'
+  - name: format
+    run: "{{jvm \"-B -q verify\" \"-q spotlessCheck\"}}"
+    when: 'framework == "android" && format == "spotless"'
+# No dep_audit: OWASP dependency-check needs a large NVD download, too slow for a commit hook.
+roles:
+  backend: 'framework in ["spring-boot", "ktor"]'
+  mobile: 'framework == "android" || (framework == "kmp" && ui == "compose")'
+skills:
+  - id: kotlin-api-endpoint
+    template: templates/skills/kotlin-api-endpoint.md
+    when: 'framework in ["spring-boot", "ktor"]'
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: kotlin-database
+    template: templates/skills/kotlin-database.md
+    when: 'framework in ["spring-boot", "ktor"] && orm in ["jpa", "exposed"]'
+    role: backend
+  - id: kotlin-coroutines
+    template: templates/skills/kotlin-coroutines.md
+    when: 'framework in ["spring-boot", "ktor"]'
+    role: backend
+  - id: kotlin-errors-observability
+    template: templates/skills/kotlin-errors-observability.md
+    when: 'framework in ["spring-boot", "ktor"]'
+    role: backend
+  - id: kotlin-testing
+    template: templates/skills/kotlin-testing.md
+    when: 'framework in ["spring-boot", "ktor"]'
+    role: backend
+    agents: [dev, reviewer, test]
+  - id: kotlin-security
+    template: templates/skills/kotlin-security.md
+    when: 'framework in ["spring-boot", "ktor"]'
+    role: backend
+    agents: [dev, reviewer, security]
+  - id: kotlin-qa
+    template: templates/skills/kotlin-qa.md
+    when: 'framework in ["spring-boot", "ktor"]'
+    role: backend
+    agents: [qa]
+  - id: kotlin-android-architecture
+    template: templates/skills/kotlin-android-architecture.md
+    when: 'framework in ["android", "kmp"]'
+    role: mobile
+  - id: kotlin-android-data
+    template: templates/skills/kotlin-android-data.md
+    when: 'framework in ["android", "kmp"]'
+    role: mobile
+  - id: kotlin-android-performance
+    template: templates/skills/kotlin-android-performance.md
+    when: 'framework in ["android", "kmp"]'
+    role: mobile
+  - id: kotlin-android-accessibility
+    template: templates/skills/kotlin-android-accessibility.md
+    when: 'framework in ["android", "kmp"]'
+    role: mobile
+    agents: [dev, reviewer, test, qa]
+  - id: kotlin-android-testing
+    template: templates/skills/kotlin-android-testing.md
+    when: 'framework in ["android", "kmp"]'
+    role: mobile
+    agents: [dev, reviewer, test]
+  - id: kotlin-android-security
+    template: templates/skills/kotlin-android-security.md
+    when: 'framework in ["android", "kmp"]'
+    role: mobile
+    agents: [dev, reviewer, security]
+  - id: kotlin-android-qa
+    template: templates/skills/kotlin-android-qa.md
+    when: 'framework in ["android", "kmp"]'
+    role: mobile
+    agents: [qa]
+# Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
+checks:
+  - id: kotlin.sql-injection
+    category: security
+    severity: high
+    confidence: 0.8
+    title: SQL built with string templates or concatenation
+    fix: "Bind values as parameters: `:name` with `setParameter`, JdbcTemplate `?` arguments, Exposed's DSL, Room `@Query` arguments, or `rawQuery(sql, arrayOf(v))`; never `$value` or `+` in SQL text."
+    regex:
+      files: ["**/*.kt"]
+      # A query call whose string argument holds a SQL keyword and a $template or a + concatenation.
+      pattern: '(?i)(?:createQuery|createNativeQuery|queryForObject|queryForList|queryForMap|\.query|\.update|\.execute|\bexec|rawQuery|execSQL|prepareStatement|executeQuery|executeUpdate)\s*\(\s*"[^"]*\b(?:select|insert|update|delete|where|order\s+by|values)\b[^"]*(?:\$\{?[a-z_]|"\s*\+\s*[a-z_])'
+  - id: kotlin.command-injection
+    category: security
+    severity: high
+    confidence: 0.7
+    title: Shell command built from a string template
+    fix: "Pass an argument list to ProcessBuilder (`ProcessBuilder(\"zip\", \"-r\", out, dir)`), never a shell string with templates; validate every value against an allowlist."
+    regex:
+      files: ["**/*.kt"]
+      pattern: 'Runtime\.getRuntime\(\)\.exec\(\s*"[^"]*\$|ProcessBuilder\(\s*(?:listOf\()?\s*"(?:sh|bash|/bin/sh|cmd(?:\.exe)?)"\s*,\s*"(?:-c|/c)"\s*,\s*"[^"]*\$'
+  - id: kotlin.deserialization
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Unsafe deserialization (ObjectInputStream or polymorphic Jackson typing)
+    fix: "Deserialize into explicit DTO types with kotlinx.serialization or Jackson without default typing; never ObjectInputStream on outside data."
+    regex:
+      files: ["**/*.kt"]
+      pattern: '\bObjectInputStream\s*\(|\.(?:activate|enable)DefaultTyping\s*\(|JsonTypeInfo\.Id\.CLASS'
+  - id: kotlin.xxe
+    category: security
+    severity: high
+    confidence: 0.7
+    title: XML parsed without disabling external entities
+    fix: "Set `factory.setFeature(\"http://apache.org/xml/features/disallow-doctype-decl\", true)` (and XMLConstants.FEATURE_SECURE_PROCESSING) on every DocumentBuilderFactory, SAXParserFactory, and XMLInputFactory."
+    regex:
+      files: ["**/*.kt"]
+      pattern: '(?:DocumentBuilderFactory|SAXParserFactory|XMLInputFactory|TransformerFactory)\.new(?:Instance|Factory)\('
+      unless: 'disallow-doctype-decl|FEATURE_SECURE_PROCESSING|SUPPORT_DTD|ACCESS_EXTERNAL_DTD'
+  - id: kotlin.tls-trust-all
+    category: security
+    severity: high
+    confidence: 0.9
+    title: TLS certificate or host name checks turned off
+    fix: "Keep the platform's TrustManager and HostnameVerifier; for a private CA, add it to a trust store (or network_security_config on Android) instead of trusting everything."
+    regex:
+      files: ["**/*.kt"]
+      pattern: 'override\s+fun\s+checkServerTrusted\([^)]*\)\s*(?:\{\s*\}|=\s*Unit)|hostnameVerifier\s*(?:\(\s*)?\{\s*_\s*,\s*_\s*->\s*true\s*\}|HostnameVerifier\s*\{\s*_\s*,\s*_\s*->\s*true|ALLOW_ALL_HOSTNAME_VERIFIER|onReceivedSslError\([^)]*\)\s*\{[^}]*\.proceed\(\)'
+  - id: kotlin.weak-hash
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: MD5 or SHA-1 used
+    fix: "Use SHA-256 or better for integrity, and a password hash (BCrypt, Argon2 via Spring Security's PasswordEncoder) for passwords."
+    regex:
+      files: ["**/*.kt"]
+      pattern: 'MessageDigest\.getInstance\(\s*"(?:MD5|SHA-?1)"'
+  - id: kotlin.weak-cipher
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Weak cipher or ECB mode
+    fix: "Use `AES/GCM/NoPadding` with a random 12-byte IV per message (or Tink); never DES, 3DES, RC4, or ECB (plain \"AES\" means ECB)."
+    regex:
+      files: ["**/*.kt"]
+      pattern: 'Cipher\.getInstance\(\s*"(?:DES|DESede|RC4|RC2|Blowfish|AES|AES/ECB/[^"]*)"'
+  - id: kotlin.insecure-random
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Token or secret from a predictable random generator
+    fix: "Use `java.security.SecureRandom` (or `UUID.randomUUID()` for identifiers); kotlin.random.Random and java.util.Random are predictable."
+    regex:
+      files: ["**/*.kt"]
+      pattern: '(?i)(?:val|var)\s+\w*(?:token|secret|password|nonce|salt|otp|apikey|api_key)\w*[^=\n]*=[^\n]*\b(?:Random\.next|Random\(\)\.next|Random\.Default|Math\.random\(|\(\w+\.\.\w+\)\.random\(\))'
+  - id: kotlin.path-traversal
+    category: security
+    severity: high
+    confidence: 0.8
+    title: File path built from the client's file name
+    fix: "Store uploads under a generated name (`UUID.randomUUID()`), and resolve paths with `.normalize()` and a `startsWith(baseDir)` check."
+    regex:
+      files: ["**/*.kt"]
+      pattern: '(?:File\(|Paths\.get\(|Path\.of\(|\.resolve\()[^)\n]*(?:originalFilename|\.originalFileName|fileName\s*\?:|\.name\b[^)\n]*\))'
+      unless: 'normalize\(\)|canonicalPath|toRealPath'
+  - id: kotlin.open-redirect
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Redirect to a URL taken from the request
+    fix: "Redirect only to relative paths or an allowlist of hosts."
+    regex:
+      files: ["**/*.kt"]
+      pattern: '"redirect:"\s*\+|"redirect:\$|respondRedirect\(\s*call\.(?:request\.)?(?:queryParameters|parameters)\['
+  - id: kotlin.spring-permit-all
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Spring Security permits every request
+    when: 'framework == "spring-boot"'
+    fix: "Deny by default: `authorize(anyRequest, authenticated)` and open only the public paths explicitly."
+    regex:
+      files: ["**/*.kt"]
+      pattern: 'authorize\(\s*anyRequest\s*,\s*permitAll\s*\)|anyRequest\(\)\.permitAll\(\)'
+  - id: kotlin.spring-csrf-disabled
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: CSRF protection turned off in Spring Security
+    when: 'framework == "spring-boot"'
+    fix: "Keep CSRF on for cookie or session authentication; turn it off only for stateless token APIs, with `sessionManagement { sessionCreationPolicy = STATELESS }`."
+    regex:
+      files: ["**/*.kt"]
+      pattern: 'csrf\s*\{\s*disable\(\)\s*\}|\.csrf\s*\{\s*it\.disable\(\)\s*\}|\.csrf\(\)\.disable\(\)|csrf\s*\{\s*it\.disable\(\)'
+      unless: 'STATELESS'
+  - id: kotlin.actuator-exposed
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Every Actuator endpoint exposed over the web
+    when: 'framework == "spring-boot"'
+    fix: "Expose only health and info (`management.endpoints.web.exposure.include=health,info`), and put the rest behind authentication on a separate port."
+    regex:
+      files: ["**/application*.properties", "**/application*.yml", "**/application*.yaml"]
+      pattern: 'exposure\.include\s*[=:]\s*["'']?\*|include:\s*["'']\*["'']'
+  - id: kotlin.cors-any-origin
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: CORS allows any origin
+    fix: "List the allowed origins explicitly (`allowedOrigins = listOf(\"https://app.example.com\")`, Ktor `allowHost(...)`); never any origin with credentials."
+    regex:
+      files: ["**/*.kt"]
+      pattern: 'allowedOrigins\s*(?:=\s*listOf\(|\()\s*"\*"|allowedOriginPatterns\s*(?:=\s*listOf\(|\()\s*"\*"|\banyHost\(\)|@CrossOrigin\s*(?:\(\s*(?:origins\s*=\s*\[?\s*)?"\*"|$)'
+  - id: kotlin.android-debuggable
+    category: security
+    severity: high
+    confidence: 0.9
+    title: Android app marked debuggable in the manifest
+    when: 'framework == "android"'
+    fix: "Remove `android:debuggable`; the debug build type sets it, and release builds must never have it."
+    regex:
+      files: ["**/AndroidManifest.xml"]
+      pattern: 'android:debuggable\s*=\s*"true"'
+  - id: kotlin.android-cleartext
+    category: security
+    severity: medium
+    confidence: 0.8
+    title: Cleartext HTTP traffic allowed
+    when: 'framework == "android"'
+    fix: "Use HTTPS; if a development server needs HTTP, allow it only for that host in a debug network_security_config."
+    regex:
+      files: ["**/AndroidManifest.xml", "**/res/xml/*.xml"]
+      pattern: 'usesCleartextTraffic\s*=\s*"true"|cleartextTrafficPermitted\s*=\s*"true"'
+  - id: kotlin.android-exported-component
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: Exported service, receiver, or provider
+    when: 'framework == "android"'
+    fix: "Set `android:exported=\"false\"` unless other apps must reach it; if they must, protect it with a signature-level `android:permission` and validate every Intent extra."
+    regex:
+      files: ["**/AndroidManifest.xml"]
+      pattern: '<(?:service|receiver|provider)\b[^>]*android:exported\s*=\s*"true"'
+      unless: 'android:permission\s*=\s*"[^"]*"'
+  - id: kotlin.android-webview-risky
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: WebView exposes a JavaScript bridge or file access
+    when: 'framework == "android"'
+    fix: "Load only your own HTTPS content in a WebView with a bridge; keep file and content access off (`allowFileAccess = false`), and never enable universal file access."
+    regex:
+      files: ["**/*.kt"]
+      pattern: '\baddJavascriptInterface\(|allowFileAccess\s*=\s*true|setAllowFileAccess\(\s*true|allowUniversalAccessFromFileURLs\s*=\s*true|setAllowUniversalAccessFromFileURLs\(\s*true|allowFileAccessFromFileURLs\s*=\s*true'
+  - id: kotlin.android-world-readable
+    category: security
+    severity: high
+    confidence: 0.9
+    title: File or preferences readable by other apps
+    when: 'framework == "android"'
+    fix: "Use `Context.MODE_PRIVATE` and share files through a FileProvider with temporary URI permissions."
+    regex:
+      files: ["**/*.kt"]
+      pattern: 'MODE_WORLD_(?:READABLE|WRITEABLE)'
+  - id: kotlin.android-secret-in-prefs
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Token or password stored in plain SharedPreferences or DataStore
+    when: 'framework == "android"'
+    fix: "Encrypt secrets with a key in the Android Keystore (Tink or Jetpack Security) before storing them, or keep only a short-lived token and refresh it."
+    regex:
+      files: ["**/*.kt"]
+      pattern: '(?i)(?:putString|stringPreferencesKey)\(\s*"[^"]*(?:token|password|secret|api_?key)[^"]*"'
+      unless: 'Keystore|EncryptedSharedPreferences|Aead|tink'
+  - id: kotlin.android-log-secret
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Secret written to the Android log
+    when: 'framework == "android"'
+    fix: "Remove it from the log line; logcat is readable on rooted and debug devices and in bug reports."
+    regex:
+      files: ["**/*.kt"]
+      pattern: '(?i)\bLog\.[vdiwe]\([^)\n]*(?:token|password|secret|api_?key|authorization)'
+  - id: kotlin.android-mutable-pending-intent
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: PendingIntent created without FLAG_IMMUTABLE
+    when: 'framework == "android"'
+    fix: "Pass `PendingIntent.FLAG_IMMUTABLE` (or FLAG_MUTABLE only when the receiver must fill it in, with an explicit Intent)."
+    regex:
+      files: ["**/*.kt"]
+      # Arguments may nest one or two levels of calls (Intent(this, X::class.java)).
+      pattern: 'PendingIntent\.get(?:Activity|Service|Broadcast|ForegroundService)\((?:[^()\n]|\((?:[^()\n]|\([^()\n]*\))*\))*,\s*0\s*\)'
+  - id: kotlin.todo-left
+    category: quality
+    severity: medium
+    confidence: 0.9
+    title: TODO() left in main code (it throws at run time)
+    fix: "Implement the branch or throw a specific exception with a message; Kotlin's TODO() throws NotImplementedError when it runs."
+    regex:
+      files: ["**/src/main/**/*.kt", "**/src/commonMain/**/*.kt", "**/src/androidMain/**/*.kt", "**/src/jvmMain/**/*.kt"]
+      # Build logic and test-support modules (core/testing, shared-test) are not app code.
+      exclude: ["build-logic/**", "buildSrc/**", "**/testing/**", "**/*-test/**", "**/*-testing/**", "**/test-*/**"]
+      pattern: '(?:^|[^\w.])TODO\s*\('
+  - id: kotlin.global-scope
+    category: quality
+    severity: medium
+    confidence: 0.8
+    title: Coroutine launched in GlobalScope
+    fix: "Launch in a scope tied to a lifecycle (`viewModelScope`, `lifecycleScope`, a request scope, or an injected application `CoroutineScope`) so the work is cancelled and its errors are handled."
+    regex:
+      files: ["**/*.kt"]
+      # Build logic and test-support modules (core/testing, shared-test) are not app code.
+      exclude: ["build-logic/**", "buildSrc/**", "**/testing/**", "**/*-test/**", "**/*-testing/**", "**/test-*/**"]
+      pattern: '\bGlobalScope\.(?:launch|async)\b'
+  - id: kotlin.run-blocking
+    category: quality
+    severity: medium
+    confidence: 0.6
+    title: runBlocking in application code
+    fix: "Make the caller a suspend function (Spring and Ktor handlers can be `suspend`), or launch in a proper scope; runBlocking blocks a thread and can deadlock a dispatcher."
+    regex:
+      files: ["**/src/main/**/*.kt", "**/src/commonMain/**/*.kt", "**/src/androidMain/**/*.kt"]
+      # Build logic and test-support modules (core/testing, shared-test) are not app code.
+      exclude: ["build-logic/**", "buildSrc/**", "**/testing/**", "**/*-test/**", "**/*-testing/**", "**/test-*/**"]
+      # fun main() = runBlocking { } is the one legitimate place.
+      pattern: '(?:^|[^.\w])runBlocking\s*[({<]'
+      unless: 'fun\s+main\s*\('
+  - id: kotlin.println-logging
+    category: quality
+    severity: low
+    title: println used instead of a logger
+    when: 'framework in ["spring-boot", "ktor", "android"]'
+    fix: "Log through SLF4J (`LoggerFactory.getLogger`), Ktor's `call.application.log`, or Timber/Log on Android, with a level and no secrets."
+    regex:
+      files: ["**/src/main/**/*.kt"]
+      # Build logic and test-support modules (core/testing, shared-test) are not app code.
+      exclude: ["build-logic/**", "buildSrc/**", "**/testing/**", "**/*-test/**", "**/*-testing/**", "**/test-*/**"]
+      pattern: '(?m)^[ \t]*(?:print|println)\('
+  - id: kotlin.empty-catch
+    category: quality
+    severity: low
+    title: Exception caught and ignored
+    fix: "Handle it (retry, fallback, translate), or log it with context and rethrow; in coroutines, rethrow CancellationException."
+    regex:
+      files: ["**/*.kt"]
+      pattern: 'catch\s*\([^)]*\)\s*\{\s*\}'
+  - id: kotlin.no-static-analysis
+    category: quality
+    severity: low
+    title: No detekt, ktlint, or Spotless
+    fix: "Apply detekt (or ktlint through Spotless) in Gradle so `check` runs it, and fail the build on new issues."
+    absent_regex:
+      files: ["**/build.gradle*", "gradle/libs.versions.toml", "pom.xml"]
+      pattern: 'detekt|ktlint|spotless'
+  - id: kotlin.no-gradle-wrapper
+    category: quality
+    severity: low
+    title: Gradle build without the wrapper
+    when: 'build == "gradle"'
+    fix: "Run `gradle wrapper` and commit gradlew, gradlew.bat, and gradle/wrapper/ so every machine builds with the same Gradle."
+    absent_file: ["gradlew"]
+rules:
+  - id: kotlin.stack.spring
+    section: stack
+    level: info
+    when: 'framework == "spring-boot"'
+    text: "Spring Boot service in Kotlin{{if has \"orm\" \"jpa\"}} with Spring Data JPA{{end}}{{if has \"database\" \"postgres\"}} on PostgreSQL{{else if has \"database\" \"mysql\"}} on MySQL{{end}}{{if has \"auth\" \"spring-security\"}}; Spring Security{{end}}."
+  - id: kotlin.stack.ktor
+    section: stack
+    level: info
+    when: 'framework == "ktor"'
+    text: "Ktor server in Kotlin{{if has \"orm\" \"exposed\"}} with Exposed{{end}}{{if has \"database\" \"postgres\"}} on PostgreSQL{{end}}{{if has \"di\" \"koin\"}}, Koin for dependency injection{{end}}."
+  - id: kotlin.stack.android
+    section: stack
+    level: info
+    when: 'framework == "android"'
+    text: "Android app in Kotlin with {{if has \"ui\" \"compose\"}}Jetpack Compose{{else}}Android Views{{end}}{{if has \"di\" \"hilt\"}}, Hilt{{else if has \"di\" \"koin\"}}, Koin{{end}}{{if has \"orm\" \"room\"}}, and Room{{end}}."
+  - id: kotlin.stack.kmp
+    section: stack
+    level: info
+    when: 'framework == "kmp"'
+    text: "Kotlin Multiplatform: shared code in `commonMain`, platform code in `androidMain`, `iosMain`, and the other source sets{{if has \"ui\" \"compose\"}}, UI in Compose Multiplatform{{end}}."
+  - id: kotlin.stack.plain
+    section: stack
+    level: info
+    when: '!(framework in ["spring-boot", "ktor", "android", "kmp"])'
+    text: "Kotlin on the JVM, built with {{if has \"build\" \"gradle\"}}Gradle{{else}}Maven{{end}}."
+  - id: kotlin.commands.build
+    section: commands
+    level: info
+    text: "Build, test, and lint: `{{if has \"framework\" \"android\"}}{{jvm \"-B verify\" \"testDebugUnitTest lintDebug\"}}{{else}}{{jvm \"-B verify\" \"check\"}}{{end}}`"
+  - id: kotlin.commands.one-test
+    section: commands
+    level: info
+    text: "One test class: `{{if has \"framework\" \"android\"}}{{jvm \"-B test -Dtest=NoteServiceTest\" \"testDebugUnitTest --tests '*NoteViewModelTest'\"}}{{else}}{{jvm \"-B test -Dtest=NoteServiceTest\" \"test --tests '*NoteServiceTest'\"}}{{end}}`"
+  - id: kotlin.commands.android-instrumented
+    section: commands
+    level: info
+    when: 'framework == "android"'
+    text: "Instrumented and UI tests (need a running emulator or device): `{{jvm \"\" \"connectedDebugAndroidTest\"}}`"
+  - id: kotlin.commands.verify
+    section: commands
+    level: must
+    text: "Before calling a task done, run the build command above and fix every failure and warning it reports."
+  - id: kotlin.architecture.null-safety
+    section: architecture
+    level: must
+    text: "Model absence with nullable types and handle it (`?.`, `?:`, early return); never use `!!` to silence the compiler, and keep `lateinit` for framework-injected fields only."
+  - id: kotlin.architecture.immutability
+    section: architecture
+    level: should
+    text: "Prefer `val`, read-only collections, and `data class` for values; model closed sets of states and results with `sealed` types and exhaustive `when`."
+  - id: kotlin.architecture.coroutines
+    section: architecture
+    level: must
+    text: "Use structured concurrency: launch in a lifecycle scope, never `GlobalScope`; mark blocking I/O with `withContext(Dispatchers.IO)`; never block inside a coroutine or use `runBlocking` outside `main` and tests."
+  - id: kotlin.architecture.spring
+    section: architecture
+    level: must
+    when: 'framework == "spring-boot"'
+    text: "Keep controllers thin: map request DTOs, call a service, return response DTOs; inject dependencies through the primary constructor and never return JPA entities from controllers."
+  - id: kotlin.architecture.spring-jpa
+    section: architecture
+    level: must
+    when: 'framework == "spring-boot" && orm == "jpa"'
+    text: "JPA entities are regular classes (not `data class`), with the kotlin-jpa and kotlin-spring plugins; write transactions on service methods with `@Transactional`."
+  - id: kotlin.architecture.ktor
+    section: architecture
+    level: must
+    when: 'framework == "ktor"'
+    text: "Group routes by feature in `Route` extension functions, keep handlers thin, put logic in services, and install plugins (auth, serialization, StatusPages) once in `Application` modules."
+  - id: kotlin.architecture.android
+    section: architecture
+    level: must
+    when: 'framework == "android"'
+    text: "Follow unidirectional data flow: the UI observes a `StateFlow<UiState>` from a ViewModel and sends events up; data goes through repositories, never from composables or activities directly."
+  - id: kotlin.architecture.android-lifecycle
+    section: architecture
+    level: must
+    when: 'framework == "android"'
+    text: "Collect flows with `collectAsStateWithLifecycle()` (or `repeatOnLifecycle`), keep no Context or View in ViewModels, and survive configuration changes and process death (`SavedStateHandle`)."
+  - id: kotlin.architecture.kmp
+    section: architecture
+    level: must
+    when: 'framework == "kmp"'
+    text: "Put logic in `commonMain` and keep platform code behind `expect`/`actual` or interfaces; never import Android or iOS APIs from common code."
+  - id: kotlin.architecture.dependencies
+    section: architecture
+    level: should
+    text: "Ask before adding a dependency; declare it in the version catalog (`gradle/libs.versions.toml`) when the project has one, and prefer the libraries already used."
+  - id: kotlin.architecture.conventions
+    section: architecture
+    level: should
+    text: "Follow the Kotlin coding conventions and the existing package layout; one public class per file, named like the file."
+  - id: kotlin.security.validate
+    section: security
+    level: must
+    when: 'framework in ["spring-boot", "ktor"]'
+    text: "Validate every request at the boundary ({{if has \"framework\" \"spring-boot\"}}`@Valid` DTOs with Jakarta constraints{{else}}`RequestValidation` or explicit checks on the received DTO{{end}}) and reject unknown or oversized input."
+  - id: kotlin.security.sql
+    section: security
+    level: never
+    text: "Never build SQL with string templates or `+`; bind parameters ({{if has \"orm\" \"jpa\"}}`:name` in JPQL{{else if has \"orm\" \"exposed\"}}the Exposed DSL{{else if has \"orm\" \"room\"}}Room `@Query` arguments{{else}}prepared statements{{end}})."
+  - id: kotlin.security.authz-spring
+    section: security
+    level: must
+    when: 'framework == "spring-boot"'
+    text: "Deny by default in the SecurityFilterChain (`anyRequest` authenticated) and check that the caller may act on the specific record (`@PreAuthorize` or an ownership check in the service)."
+  - id: kotlin.security.authz-ktor
+    section: security
+    level: must
+    when: 'framework == "ktor"'
+    text: "Wrap protected routes in `authenticate { }` and check in the handler or service that the principal may act on the specific record."
+  - id: kotlin.security.secrets
+    section: security
+    level: never
+    text: "Never hardcode secrets, keys, or passwords{{if has \"framework\" \"android\"}}; an APK can be decompiled, so API secrets belong on a server, not in `BuildConfig` or resources{{else}}; read them from the environment or a secret store{{end}}."
+  - id: kotlin.security.crypto
+    section: security
+    level: never
+    text: "Never use MD5, SHA-1, DES, ECB, or kotlin.random for security; use SecureRandom, AES-GCM, and a password hasher, and never turn off TLS verification."
+  - id: kotlin.security.android-storage
+    section: security
+    level: must
+    when: 'framework == "android"'
+    text: "Keep tokens encrypted with a Keystore-backed key, files in app-private storage, components `exported=\"false\"` unless needed, and PendingIntents `FLAG_IMMUTABLE`."
+  - id: kotlin.security.android-network
+    section: security
+    level: never
+    when: 'framework == "android"'
+    text: "Never allow cleartext HTTP, trust-all TrustManagers, or WebView bridges to remote content; log no tokens or personal data."
+  - id: kotlin.security.errors
+    section: security
+    level: must
+    when: 'framework in ["spring-boot", "ktor"]'
+    text: "Return generic error bodies from one handler ({{if has \"framework\" \"spring-boot\"}}`@RestControllerAdvice` with ProblemDetail{{else}}the StatusPages plugin{{end}}); never send exception messages or stack traces to clients."
+  - id: kotlin.testing.spring
+    section: testing
+    level: must
+    when: 'framework == "spring-boot"'
+    text: "Add or update tests for every behavior change: `@WebMvcTest` or `@SpringBootTest` with MockMvc for HTTP, plain unit tests for services{{if has \"test\" \"testcontainers\"}}, Testcontainers for the database{{end}}."
+  - id: kotlin.testing.ktor
+    section: testing
+    level: must
+    when: 'framework == "ktor"'
+    text: "Add or update tests for every behavior change: `testApplication { }` with a test client for HTTP, plain unit tests for services{{if has \"test\" \"testcontainers\"}}, Testcontainers for the database{{end}}."
+  - id: kotlin.testing.android
+    section: testing
+    level: must
+    when: 'framework == "android"'
+    text: "Add or update tests for every behavior change: ViewModel and repository unit tests with `kotlinx-coroutines-test` (`runTest`, a test dispatcher){{if has \"ui\" \"compose\"}}, and Compose UI tests for screens{{end}}."
+  - id: kotlin.testing.mocks
+    section: testing
+    level: should
+    text: "Prefer fakes for your own interfaces{{if has \"test\" \"mockk\"}} and MockK only at the boundaries{{end}}; never mock the class under test or data classes."
+  - id: kotlin.testing.rejections
+    section: testing
+    level: must
+    text: "Test the failure paths too: invalid input, missing permissions, network and database errors, and empty states."

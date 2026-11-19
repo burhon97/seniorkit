@@ -84,6 +84,16 @@ verify:
     when: 'test == "pytest"'
 ```
 
+### `roles`: the project's sides
+
+`roles` maps each side the pack provides (`frontend`, `backend`, `mobile`) to a facet expression (empty = always). Each detected side gets a `<side>-dev` and a `<side>-reviewer` agent that preload the side's skills; the security reviewer, test writer, and QA engineer cover the whole project.
+
+```yaml
+roles:
+  backend: 'framework in ["spring-boot", "ktor"]'
+  mobile: 'framework == "android"'
+```
+
 ### `skills`: Claude Code skills
 
 At most 14 per pack (7 per role). A skill can branch on facets (`{{if has "framework" "vue"}}`), so one skill serves several frameworks and each project renders only its own version. Each skill is a template rendered to `.claude/skills/<id>/SKILL.md`, at most 80 lines, with valid skill frontmatter (a golden test checks it).
