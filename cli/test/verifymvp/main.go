@@ -55,6 +55,7 @@ const (
 	minWebTypes     = 8               // SC30
 	minGraphQLTypes = 6               // SC31
 	minGHATypes     = 8               // SC32
+	minRNTypes      = 10              // SC33
 	propertyTest    = "TestPropertyUserTextPreserved"
 )
 
@@ -145,6 +146,7 @@ func main() {
 		{"SC30", fmt.Sprintf("Web fixtures meet SC1-SC4 and SC14 with >= %d Web issue types", minWebTypes)},
 		{"SC31", fmt.Sprintf("GraphQL fixtures meet SC1-SC4 and SC14 with >= %d GraphQL issue types", minGraphQLTypes)},
 		{"SC32", fmt.Sprintf("GitHub Actions checks find >= %d issue types with 100%% recall on the planted fixture", minGHATypes)},
+		{"SC33", fmt.Sprintf("React Native fixtures meet SC1-SC4 and SC14 with >= %d React Native issue types", minRNTypes)},
 	} {
 		sc[c[0]] = &result{id: c[0], title: c[1]}
 	}
@@ -235,6 +237,7 @@ func main() {
 	checkStackFacet(sc, sc["SC30"], "Web", "styles", "scss", "web", minWebTypes, names, issueTypes)
 	checkStackFacet(sc, sc["SC31"], "GraphQL", "graphql_server", "apollo", "graphql", minGraphQLTypes, names, issueTypes)
 	checkPrefix(sc, sc["SC32"], "GitHub Actions", "gha", "gha-workflows-vuln", minGHATypes, issueTypes)
+	checkStackFacet(sc, sc["SC33"], "React Native", "framework", "react-native", "typescript.rn-", minRNTypes, names, issueTypes)
 	if len(issueTypes) < minIssueTypes {
 		sc["SC3"].failf("vulnerable fixtures exercise %d issue types", len(issueTypes))
 	}
@@ -243,7 +246,7 @@ func main() {
 	checkBaseline(sc["SC15"], work)
 
 	failed := 0
-	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7", "SC8", "SC11", "SC14", "SC15", "SC17", "SC18", "SC19", "SC20", "SC21", "SC22", "SC23", "SC24", "SC25", "SC26", "SC27", "SC28", "SC29", "SC30", "SC31", "SC32"} {
+	for _, id := range []string{"SC1", "SC2", "SC3", "SC4", "SC5", "SC6", "SC7", "SC8", "SC11", "SC14", "SC15", "SC17", "SC18", "SC19", "SC20", "SC21", "SC22", "SC23", "SC24", "SC25", "SC26", "SC27", "SC28", "SC29", "SC30", "SC31", "SC32", "SC33"} {
 		r := sc[id]
 		status := "PASS"
 		if len(r.fails) > 0 {
@@ -421,7 +424,8 @@ func checkStack(sc map[string]*result, r *result, name, lang string, minTypes in
 }
 
 // checkStackFacet is checkStack for fixtures selected by any facet (the shell
-// add-on has no language facet of its own); prefix is the pack's check id prefix.
+// add-on has no language facet of its own); prefix is the pack's id, or a check
+// id prefix ending in "-" for part of a pack (typescript.rn- for React Native).
 func checkStackFacet(sc map[string]*result, r *result, name, facet, value, prefix string, minTypes int, names []string, issueTypes map[string]bool) {
 	lang := prefix
 	var fixtures []string
@@ -446,7 +450,7 @@ func checkStackFacet(sc map[string]*result, r *result, name, facet, value, prefi
 	}
 	n := 0
 	for id := range issueTypes {
-		if strings.HasPrefix(id, lang+".") {
+		if strings.HasPrefix(id, idPrefix(lang)) {
 			n++
 		}
 	}
@@ -469,7 +473,7 @@ func checkPrefix(sc map[string]*result, r *result, name, prefix, fixture string,
 	}
 	n := 0
 	for id := range issueTypes {
-		if strings.HasPrefix(id, prefix+".") {
+		if strings.HasPrefix(id, idPrefix(prefix)) {
 			n++
 		}
 	}
@@ -633,4 +637,13 @@ func sorted(s []string) []string {
 func fatal(err error) {
 	fmt.Fprintln(os.Stderr, "verify-mvp:", err)
 	os.Exit(2)
+}
+
+// idPrefix is the check id prefix for a pack id (gha -> "gha.") or, when p
+// already ends in "-", p itself (typescript.rn-).
+func idPrefix(p string) string {
+	if strings.HasSuffix(p, "-") {
+		return p
+	}
+	return p + "."
 }
