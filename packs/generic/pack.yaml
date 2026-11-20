@@ -342,3 +342,14 @@ rules:
     section: testing
     level: should
     text: "Add or update tests in the project's existing test framework for every behavior change, including failure paths; if the code has no tests yet, say so and propose the language's standard test tool before adding one."
+# QA skills tell the QA engineer how to run the app, so SeniorKit generates one
+# only for frameworks it knows how to start (other languages get no QA agent).
+skills:
+  - id: generic-rails-qa
+    template: templates/skills/generic-rails-qa.md
+    when: 'framework == "rails"'
+    agents: [qa]
+  - id: generic-phoenix-qa
+    template: templates/skills/generic-phoenix-qa.md
+    when: 'framework == "phoenix"'
+    agents: [qa]

@@ -89,9 +89,9 @@ func TestAgentsWithoutSides(t *testing.T) {
 	for _, f := range files {
 		names = append(names, f.Path)
 	}
-	want := ".claude/agents/developer.md,.claude/agents/code-reviewer.md,.claude/agents/security-reviewer.md,.claude/agents/test-writer.md,.claude/agents/qa-engineer.md"
+	want := ".claude/agents/developer.md,.claude/agents/code-reviewer.md,.claude/agents/security-reviewer.md,.claude/agents/test-writer.md"
 	if strings.Join(names, ",") != want {
-		t.Fatalf("got %v", names)
+		t.Fatalf("got %v (no pack QA skill, so no app to run and no QA engineer)", names)
 	}
 	if !strings.Contains(string(files[0].Content), "`go-testing`") {
 		t.Errorf("developer does not list skills of any role:\n%s", files[0].Content)
@@ -113,5 +113,29 @@ func TestGitHookDegradesWithoutBinary(t *testing.T) {
 		if !strings.Contains(GitHook, s) {
 			t.Errorf("git hook missing %q", s)
 		}
+	}
+}
+
+// The QA engineer tests the running app, so it exists only when a detected
+// pack says how to run it; the core skills alone do not count.
+func TestQAEngineerOnlyForRunnableApps(t *testing.T) {
+	has := func(skills []model.Skill) bool {
+		files, err := Agents(AgentSet{Whole: Side{Stack: "Go"}, Skills: skills}, Claude)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range files {
+			if f.Path == ".claude/agents/qa-engineer.md" {
+				return true
+			}
+		}
+		return false
+	}
+	if has(CoreSkills()) {
+		t.Error("QA engineer generated with only the core skills")
+	}
+	qa := model.Skill{Pack: "go", ID: "go-api-qa", Agents: []string{pack.AgentQA}, Body: "---\nname: go-api-qa\ndescription: x\n---\n"}
+	if !has(append(CoreSkills(), qa)) {
+		t.Error("no QA engineer although a pack ships a QA skill")
 	}
 }

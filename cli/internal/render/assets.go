@@ -78,6 +78,9 @@ type agentSkill struct {
 // Agents renders senior/staff subagents: a developer and a reviewer for each
 // detected side (frontend, backend, mobile, smart-contract), then a security reviewer, a test
 // writer, and a QA engineer for the whole project. Each agent preloads the skills of its role.
+// The QA engineer tests the running app, so it is generated only when a detected
+// pack ships a QA skill that says how to start and exercise it (scripts, schemas,
+// and libraries get none).
 // A project with no detected side gets one developer and one code reviewer.
 //
 // For Codex the same agents become .codex/agents/<name>.toml files.
@@ -114,6 +117,9 @@ func Agents(set AgentSet, h Host) ([]File, error) {
 		{"test-writer", pack.AgentTest},
 		{"qa-engineer", pack.AgentQA},
 	} {
+		if j.kind == pack.AgentQA && !runnable(set.Skills) {
+			continue
+		}
 		d := sideData(whole, set.Skills, j.kind)
 		d.Name, d.Kind, d.Business, d.Host = j.name, j.kind, set.Business, h
 		jobs = append(jobs, job{j.name + ".md", d})
@@ -132,6 +138,17 @@ func Agents(set AgentSet, h Host) ([]File, error) {
 		out = append(out, File{Path: path.Join(".claude/agents", j.data.Name+".md"), Content: []byte(b.String())})
 	}
 	return out, nil
+}
+
+// runnable reports whether a detected pack (not the core layer) ships a skill
+// for the QA engineer, which is how SeniorKit knows how to run the app.
+func runnable(skills []model.Skill) bool {
+	for _, s := range skills {
+		if s.Pack != CorePack && slices.Contains(s.Agents, pack.AgentQA) {
+			return true
+		}
+	}
+	return false
 }
 
 // sideData picks the skills an agent of the given kind loads: those of its

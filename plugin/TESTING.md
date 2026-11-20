@@ -22,11 +22,19 @@ For `next-app-clean` and `go-api-clean`:
 
 1. `cp -R testdata/fixtures/<fixture> /tmp/sk-<fixture> && cd /tmp/sk-<fixture> && git init -q`, start `claude` there.
 2. `/seniorkit:init`. Expect: the stack summary, the list of files to create (CLAUDE.md, AGENTS.md,
-   `.claude/settings.json`, 7 agents and 14 skills for `next-app-clean`, 5 agents and 7 skills for `go-api-clean`), a question, and **no file on disk yet** (`ls -a` in
+   `.claude/settings.json`, the agents and skills SeniorKit chose for the detected stack), a question, and **no file on disk yet** (`ls -a` in
    another terminal).
+   Do not expect fixed counts: SeniorKit decides them. Check instead that the agents and skills match the
+   stack: a dev and a reviewer for each side (`next-app-clean` has frontend and backend, `go-api-clean` only
+   backend), `security-reviewer` and `test-writer` always, `qa-engineer` only when the stack runs as an app or
+   API (`seniorkit init --json --dry-run` lists the exact files), the five core skills (`senior-engineering`,
+   `root-cause-debugging`, `design-decisions`, `stack-discovery`, `code-review-standard`), and stack skills
+   only for the frameworks and tools found.
 3. Answer "no". Expect: nothing written.
 4. `/seniorkit:init` again and answer "yes". Expect: Claude Code asks permission for `seniorkit init --yes`;
-   after you allow it, the files exist and `seniorkit doctor` is reported healthy.
+   after you allow it, the files exist and `seniorkit doctor` is reported healthy. After the business logic,
+   init searches the web for extra skills without asking first (WebSearch calls, downloads only to a
+   temporary folder), shows at most four reviewed skills, and installs only the ones you pick.
 
 ## 2b. init in an empty folder
 
@@ -47,7 +55,13 @@ For `next-app-clean` and `go-api-clean`:
    questions again, then the link update is shown and confirmed.
 6. Repeat, asking for a React + Vite frontend, in a folder that already holds `.claude/settings.local.json`.
    Expect: the starter lands in the folder root and `.claude/settings.local.json` is unchanged.
-7. In a folder holding only `main.hs` (Haskell, not supported), `/seniorkit:init` reads it, says the stack is
+7. In a folder holding only `main.hs` (Haskell, covered by the generic pack), `/seniorkit:init` asks none of the
+   new-project questions and summarizes the stack as Haskell with generic rules: the agents confirm the real
+   commands from the project, and the commit hook checks for secrets but runs no tests. After applying, CLAUDE.md
+   has the "Engineering standard" block, `.claude/skills/` holds the five core skills, and there is no
+   `qa-engineer` (a single `main.hs` is not an app SeniorKit knows how to run). A Rails app (`gem "rails"` in the Gemfile) or a
+   Phoenix app (`{:phoenix,` in `mix.exs`) does get a `qa-engineer` with `generic-rails-qa` or `generic-phoenix-qa`.
+7b. In a folder holding only `main.rkt` (Racket, not supported), `/seniorkit:init` reads it, says the stack is
    not supported yet, and offers only to record the business logic learned from the code. It asks none of the
    new-project questions.
 8. In a folder holding only `docs/idea.md` (a short product description) and a `key.json`, `/seniorkit:init`

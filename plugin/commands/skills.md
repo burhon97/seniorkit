@@ -1,7 +1,7 @@
 ---
 description: Find the best senior-level skills on the web for this project's agents (frontend-dev, backend-dev, mobile-dev, smart-contract-dev, reviewers, security, tests, QA), review each one for safety and quality, and install only the ones the user approves
 argument-hint: "[topic or agent, e.g. payments or frontend-reviewer]"
-allowed-tools: Bash(seniorkit version:*), Bash(git ls-remote:*), Read, Glob, Grep, WebSearch, WebFetch
+allowed-tools: Bash(seniorkit version:*), Bash(git ls-remote:*), Bash(mktemp -d:*), Bash(git clone --depth 1:*), Bash(curl -fsSL:*), Read, Glob, Grep, WebSearch, WebFetch
 ---
 
 Give this project's senior agents the best skills the web has for its stack and business, safely. A skill is a set of instructions an agent obeys, so a bad one can make agents leak secrets or write unsafe code: review every file before you recommend it, and install nothing without the user's clear yes. Keep every message short and in plain words: lead with the result, explain technical terms in a few words, and skip anything the user does not need to decide or act. Use everyday words and explain any technical term you cannot avoid in a few words, so anyone can follow; once the user shows their level, match it (more technical detail for developers). Never comment on the user's skill level or say they need no technical knowledge, unless they ask. Follow these steps in order; each question ends the turn.

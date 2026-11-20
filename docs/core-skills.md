@@ -8,7 +8,7 @@ SeniorKit's generated config has three layers. Each is loaded only where it is n
 | Core skills | [`cli/internal/render/skills/`](../cli/internal/render/skills/) | Stack-independent workflow and judgment | Their one-line descriptions are always visible. An agent loads the full text when its task matches |
 | Stack and add-on packs | [`packs/<id>/`](../packs/) | Rules, commands, skills, and checks for one language, framework, or tool | Only in projects where the pack is detected |
 
-Roles come from the agents (`<side>-dev`, `<side>-reviewer`, security reviewer, test writer, QA engineer), so the universal layer never repeats stack facts and the packs never repeat general principles. A stack skill may build on a core skill. A core skill never assumes a stack, and a test ([core_test.go](../cli/internal/render/core_test.go)) rejects ecosystem-specific commands in it.
+Roles come from the agents (`<side>-dev`, `<side>-reviewer`, security reviewer, test writer, and a QA engineer when there is an app to run), so the universal layer never repeats stack facts and the packs never repeat general principles. A stack skill may build on a core skill. A core skill never assumes a stack, and a test ([core_test.go](../cli/internal/render/core_test.go)) rejects ecosystem-specific commands in it.
 
 ## The skills
 
@@ -28,7 +28,7 @@ Roles come from the agents (`<side>-dev`, `<side>-reviewer`, security reviewer, 
 
 ## Languages without a dedicated pack
 
-The [`generic`](../packs/generic/pack.yaml) add-on pack detects code in languages that have no dedicated pack yet, alone or inside a polyglot repository. It adds only what a manifest makes certain: the language, a few frameworks, the obvious commands, and language-specific security rules. The agents use `stack-discovery` for the rest. It runs no commands at commit time, because a guessed command could block every commit. A dedicated pack replaces it for a language: remove that language from `generic` in the same change.
+The [`generic`](../packs/generic/pack.yaml) add-on pack detects code in languages that have no dedicated pack yet, alone or inside a polyglot repository. It adds only what a manifest makes certain: the language, a few frameworks, the obvious commands, and language-specific security rules. The agents use `stack-discovery` for the rest. For Rails and Phoenix it also ships a QA skill, so those apps get a QA engineer that knows how to start and test them. It runs no commands at commit time, because a guessed command could block every commit. A dedicated pack replaces it for a language: remove that language from `generic` in the same change.
 
 ## Sources
 

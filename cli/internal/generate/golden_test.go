@@ -2,6 +2,7 @@ package generate
 
 import (
 	"flag"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,7 +20,8 @@ const (
 
 // Budgets (SC5): CLAUDE.md/AGENTS.md at most 150 lines (S1-T8 targets 120
 // for the clean fixtures); assets of 80 lines each. Agents: a dev and a
-// reviewer per side (frontend, backend) plus security, test, and QA, so 7.
+// reviewer per side (frontend, backend) plus security, test, and QA (only for
+// an app SeniorKit knows how to run), so at most 7.
 // Skills: up to 14 per pack (7 per role), and a fixture holds at most two packs.
 const (
 	maxAgents     = 7
@@ -51,7 +53,9 @@ func TestGolden(t *testing.T) {
 				return
 			}
 			agents, skills := 0, 0
+			planned := map[string]bool{}
 			for _, f := range plan.Files {
+				planned[f.Path] = true
 				if f.Status != StatusCreate {
 					t.Errorf("%s: status %s, want create (fixtures have no AI config)", f.Path, f.Status)
 				}
@@ -84,6 +88,26 @@ func TestGolden(t *testing.T) {
 				if string(want) != string(f.After) {
 					t.Errorf("%s differs from %s (run with -update after reviewing):\n%s", f.Path, golden, f.After)
 				}
+			}
+			// A golden file the plan no longer produces (an agent or skill
+			// SeniorKit stopped generating) is stale: -update deletes it.
+			fixtureGolden := filepath.Join(goldenDir, e.Name())
+			err = filepath.WalkDir(fixtureGolden, func(p string, d fs.DirEntry, err error) error {
+				if err != nil || d.IsDir() {
+					return err
+				}
+				rel, err := filepath.Rel(fixtureGolden, p)
+				if err != nil || planned[filepath.ToSlash(rel)] {
+					return err
+				}
+				if *update {
+					return os.Remove(p)
+				}
+				t.Errorf("%s is no longer generated (run with -update to delete it)", p)
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
 			}
 			if agents > maxAgents || skills > maxSkills {
 				t.Errorf("%d agents and %d skills exceed the budget of %d and %d", agents, skills, maxAgents, maxSkills)
