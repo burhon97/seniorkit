@@ -108,7 +108,7 @@ verify:
 
 ### `roles`: the project's sides
 
-`roles` maps each side the pack provides (`frontend`, `backend`, `mobile`, `smart-contract`) to a facet expression (empty = always). Each detected side gets a `<side>-dev` and a `<side>-reviewer` agent that preload the side's skills; the security reviewer, test writer, and QA engineer cover the whole project.
+`roles` maps each side the pack provides (`frontend`, `backend`, `mobile`, `smart-contract`) to a facet expression (empty = always). Each detected side gets a `<side>-dev` and a `<side>-reviewer` agent that preload the side's skills; the security reviewer and test writer cover the whole project. The QA engineer tests the running app, so it is generated only when a detected pack ships a skill with `agents: [qa]` that says how to start and exercise the app; give your pack one when its projects run as an app or API.
 
 ```yaml
 roles:

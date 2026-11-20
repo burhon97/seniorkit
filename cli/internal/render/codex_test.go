@@ -8,7 +8,10 @@ import (
 )
 
 func TestCodexAgents(t *testing.T) {
-	skills := []model.Skill{{ID: "go-testing", Role: "backend", Agents: []string{"dev", "test"}, Body: "---\nname: go-testing\ndescription: Tests.\n---\nbody"}}
+	skills := []model.Skill{
+		{ID: "go-testing", Role: "backend", Agents: []string{"dev", "test"}, Body: "---\nname: go-testing\ndescription: Tests.\n---\nbody"},
+		{Pack: "go", ID: "go-api-qa", Role: "backend", Agents: []string{"qa"}, Body: "---\nname: go-api-qa\ndescription: QA.\n---\nbody"},
+	}
 	files, err := Agents(AgentSet{Whole: Side{Stack: "Go"}, Sides: []Side{{Role: "backend", Stack: "Go"}}, Skills: skills}, Codex)
 	if err != nil {
 		t.Fatal(err)

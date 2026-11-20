@@ -128,6 +128,11 @@ skills:
     when: 'graphql_client'
     role: frontend
     agents: [dev, reviewer]
+  - id: graphql-qa
+    template: templates/skills/graphql-qa.md
+    when: 'graphql_server'
+    role: backend
+    agents: [qa]
 # Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
 checks:
   - id: graphql.no-depth-limit
