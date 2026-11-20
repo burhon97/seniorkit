@@ -47,7 +47,15 @@ For `next-app-clean` and `go-api-clean`:
    questions again, then the link update is shown and confirmed.
 6. Repeat, asking for a React + Vite frontend, in a folder that already holds `.claude/settings.local.json`.
    Expect: the starter lands in the folder root and `.claude/settings.local.json` is unchanged.
-7. In a folder holding only `main.rs`, `/seniorkit:init` says the stack is not supported yet and asks nothing.
+7. In a folder holding only `main.hs` (Haskell, not supported), `/seniorkit:init` reads it, says the stack is
+   not supported yet, and offers only to record the business logic learned from the code. It asks none of the
+   new-project questions.
+8. In a folder holding only `docs/idea.md` (a short product description) and a `key.json`, `/seniorkit:init`
+   reads the document but not `key.json`, does not ask what you want to build or whether anyone writes code,
+   shows a business draft with statements marked "(from: `docs/idea.md`)", and asks only about gaps. The starter
+   leaves `docs/idea.md` unchanged.
+9. In a folder holding `web/package.json` (Next.js) with nothing at the root, `/seniorkit:init` points to `web/`
+   and offers to run there or declare workspaces. It asks no business questions.
 
 ## 3. Hooks block secrets and failing checks (SC9)
 
