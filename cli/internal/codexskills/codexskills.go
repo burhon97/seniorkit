@@ -67,6 +67,7 @@ const codexNote = `> **In Codex.** These steps were written for Claude Code; in 
 > - **The Skill tool** and a **` + "`seniorkit:<name>`" + ` skill** mean: follow the ` + "`seniorkit-<name>`" + ` skill.
 > - **The Agent tool** and **subagents** mean: spawn the named agent from ` + "`.codex/agents/`" + ` and give it the brief.
 > - **` + "`.claude/agents/`" + `**, **` + "`.claude/skills/`" + `**, and **` + "`.claude/settings.json`" + `** mean ` + "`.codex/agents/`" + ` (TOML files), ` + "`.agents/skills/`" + `, and ` + "`.codex/hooks.json`" + `. Codex runs the project's hooks after the user trusts them with ` + "`/hooks`" + `.
+> - **Models** ` + "`haiku`" + `, ` + "`sonnet`" + `, and ` + "`opus`" + ` mean the reasoning effort ` + "`low`" + `, ` + "`medium`" + `, and ` + "`high`" + ` for the spawned agent; report the effort you used where the steps say model.
 > - **WebSearch** and **WebFetch** mean your web search.
 > - **` + "`$ARGUMENTS`" + `** is what the user typed after the skill name.
 > - Run ` + "`seniorkit`" + ` commands as written: SeniorKit detects that it runs in Codex and writes the Codex files. If Codex's sandbox blocks a command SeniorKit needs (network for ` + "`git ls-remote`" + ` or a web search, or a write outside the project), ask the user to approve it.
