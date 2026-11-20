@@ -131,7 +131,7 @@ func (r *Report) WriteText(w io.Writer) {
 	if len(r.Packs) == 0 {
 		// Without a stack, only cross-stack checks ran: a high score here
 		// says little about AI setup or quality.
-		fmt.Fprintln(w, "\nNo supported stack detected (looked for package.json, go.mod, and pyproject.toml or requirements.txt),")
+		fmt.Fprintln(w, "\nNo source code or manifest of a known language found,")
 		fmt.Fprintln(w, "so only the cross-stack security checks ran. In a monorepo, audit each package directory.")
 	}
 	if len(r.Findings) == 0 {

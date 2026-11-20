@@ -5,12 +5,12 @@ Stack changes since the last run:
 
 Setting up for Claude Code (chosen with $SENIORKIT_AGENT).
 
-CLAUDE.md: update (4 unchanged, 3 update)
+CLAUDE.md: update (5 unchanged, 3 update)
 --- a/CLAUDE.md
 +++ b/CLAUDE.md
-@@ -13,12 +13,12 @@
- - Prefer a short list or table over long paragraphs; show code or command output only when it matters.
- <!-- seniorkit:end id=communication -->
+@@ -23,12 +23,12 @@
+ - Never invent an API, flag, or command. Never claim a check passed unless you ran it and read the result; say what is still unverified.
+ <!-- seniorkit:end id=engineering -->
  
 -<!-- seniorkit:begin id=stack hash=7c55c226e9cd -->
 +<!-- seniorkit:begin id=stack hash=1a09dcdff782 -->
@@ -23,7 +23,7 @@ CLAUDE.md: update (4 unchanged, 3 update)
  <!-- seniorkit:end id=stack -->
  
  <!-- seniorkit:begin id=commands hash=9147a605cd63 -->
-@@ -31,22 +27,23 @@
+@@ -41,22 +37,23 @@
  - Before calling a task done, run the lint, typecheck, and test commands above and fix every failure.
  <!-- seniorkit:end id=commands -->
  
@@ -51,12 +51,12 @@ CLAUDE.md: update (4 unchanged, 3 update)
  - Send security headers (`helmet` or `@fastify/helmet`) and set session cookies `httpOnly`, `secure`, and `sameSite`.
  - Return generic error messages to clients; log details server-side without secrets or personal data.
 
-AGENTS.md: update (4 unchanged, 3 update)
+AGENTS.md: update (5 unchanged, 3 update)
 --- a/AGENTS.md
 +++ b/AGENTS.md
-@@ -13,12 +13,12 @@
- - Prefer a short list or table over long paragraphs; show code or command output only when it matters.
- <!-- seniorkit:end id=communication -->
+@@ -23,12 +23,12 @@
+ - Never invent an API, flag, or command. Never claim a check passed unless you ran it and read the result; say what is still unverified.
+ <!-- seniorkit:end id=engineering -->
  
 -<!-- seniorkit:begin id=stack hash=7c55c226e9cd -->
 +<!-- seniorkit:begin id=stack hash=1a09dcdff782 -->
@@ -69,7 +69,7 @@ AGENTS.md: update (4 unchanged, 3 update)
  <!-- seniorkit:end id=stack -->
  
  <!-- seniorkit:begin id=commands hash=9147a605cd63 -->
-@@ -31,22 +27,23 @@
+@@ -41,22 +37,23 @@
  - Before calling a task done, run the lint, typecheck, and test commands above and fix every failure.
  <!-- seniorkit:end id=commands -->
  
@@ -105,6 +105,11 @@ AGENTS.md: update (4 unchanged, 3 update)
 .claude/agents/security-reviewer.md: up to date
 .claude/agents/test-writer.md: up to date
 .claude/agents/qa-engineer.md: up to date
+.claude/skills/senior-engineering/SKILL.md: up to date
+.claude/skills/root-cause-debugging/SKILL.md: up to date
+.claude/skills/design-decisions/SKILL.md: up to date
+.claude/skills/stack-discovery/SKILL.md: up to date
+.claude/skills/code-review-standard/SKILL.md: up to date
 .claude/skills/typescript-frontend-architecture/SKILL.md: up to date
 .claude/skills/typescript-frontend-data/SKILL.md: up to date
 .claude/skills/typescript-frontend-performance/SKILL.md: up to date

@@ -190,7 +190,7 @@ func TestNoWritesWithoutConsent(t *testing.T) {
 		t.Fatalf("diff or hint missing:\n%s", r.stdout)
 	}
 	r = run(t, dir, "init", "--dry-run")
-	if r.code != 0 || !strings.Contains(r.stdout, "Dry run: 17 file(s) would change.") {
+	if r.code != 0 || !strings.Contains(r.stdout, "Dry run: 22 file(s) would change.") {
 		t.Fatalf("dry run: exit %d\n%s", r.code, r.stdout)
 	}
 	for _, f := range []string{"CLAUDE.md", "AGENTS.md", ".seniorkit", ".claude"} {
@@ -294,7 +294,7 @@ func TestSymlinkedTargetIsSkipped(t *testing.T) {
 func TestEmptyProject(t *testing.T) {
 	dir := copyFixture(t, "empty")
 	r := run(t, dir, "init", "--yes")
-	if r.code != 0 || !strings.Contains(r.stdout, "No supported stack detected") {
+	if r.code != 0 || !strings.Contains(r.stdout, "No source code or manifest of a known language found") {
 		t.Fatalf("exit %d\n%s", r.code, r.stdout)
 	}
 	if exists(dir, "CLAUDE.md") || exists(dir, ".seniorkit") {
@@ -330,7 +330,7 @@ func TestJSONOutputMatchesSchema(t *testing.T) {
 	}{
 		{[]string{"init", "--json", "--dry-run"}, 0, true, 0, false},
 		{[]string{"init", "--json"}, 3, true, 0, false},
-		{[]string{"init", "--json", "--yes"}, 0, false, 25, true},
+		{[]string{"init", "--json", "--yes"}, 0, false, 30, true},
 	} {
 		r := run(t, dir, tc.args...)
 		if r.code != tc.code {

@@ -4,6 +4,8 @@ A pack teaches SeniorKit one stack: how to detect it, which rules go into `CLAUD
 
 The shipped packs, [`packs/go`](../packs/go/pack.yaml), [`packs/typescript`](../packs/typescript/pack.yaml), [`packs/python`](../packs/python/pack.yaml), [`packs/java`](../packs/java/pack.yaml), [`packs/c`](../packs/c/pack.yaml), [`packs/cpp`](../packs/cpp/pack.yaml), [`packs/csharp`](../packs/csharp/pack.yaml), and [`packs/rust`](../packs/rust/pack.yaml), are the best reference. The Java, C, C++, C#, and Rust packs are data only: they detect dependencies with `content_regex` on build files (`pom.xml`, `build.gradle*`, `CMakeLists.txt`, `Makefile`, `*.csproj`, `Cargo.toml`) and sources, and the C and C++ packs pick their commands with `when` conditions instead of a template helper (the C++ pack also uses `language != "c"` so a mixed project runs each command once). `packs/schema/pack.schema.json` is the authoritative format, and the loader reports the file and field of every violation.
 
+Every generated project also gets SeniorKit's [core skills](core-skills.md) (engineering workflow, debugging, design decisions, stack discovery, code review). A pack adds only what is specific to its stack: do not repeat general principles in its rules or skills. Code in a language without a dedicated pack is covered by the [`generic`](../packs/generic/pack.yaml) add-on. When you add a pack for one of its languages, remove that language from `generic` in the same change.
+
 ## Layout
 
 ```text

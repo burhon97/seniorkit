@@ -143,7 +143,7 @@ func runPlan(cmd *cobra.Command, name string, f planFlags) error {
 			fmt.Fprintf(out, "Setting up for %s (%s).\n\n", hostNames(plan.Hosts), plan.HostsWhy)
 		}
 		if len(plan.Detection.Packs) == 0 {
-			fmt.Fprintf(out, "No supported stack detected in %s (looked for package.json, go.mod, and pyproject.toml or requirements.txt). Nothing to do.\n", plan.Root)
+			fmt.Fprintf(out, "No source code or manifest of a known language found in %s. Nothing to do yet: add the project's first files, then run init again.\n", plan.Root)
 			return nil
 		}
 	}

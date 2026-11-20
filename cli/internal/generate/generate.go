@@ -277,10 +277,12 @@ func Build(root string, opts Options) (*Plan, error) {
 		plan.Files = append(plan.Files, fp)
 	}
 
-	skills, err := assets.Skills(applied, data)
+	packSkills, err := assets.Skills(applied, data)
 	if err != nil {
 		return nil, err
 	}
+	// The universal skills come first: the stack skills build on them.
+	skills := append(render.CoreSkills(), packSkills...)
 	set := agentSet(assets, packs, det, skills)
 	set.Business = docs.business
 	var whole []render.File
@@ -419,6 +421,11 @@ var frameworkFacets = []string{"framework", "router"}
 
 // frameworkNames spells facet values the way their projects do.
 var frameworkNames = map[string]string{
+	// Languages of the generic pack.
+	"ruby": "Ruby", "elixir": "Elixir", "erlang": "Erlang", "gleam": "Gleam", "scala": "Scala", "haskell": "Haskell",
+	"ocaml": "OCaml", "fsharp": "F#", "clojure": "Clojure", "lua": "Lua", "perl": "Perl", "r": "R", "julia": "Julia",
+	"zig": "Zig", "nim": "Nim", "crystal": "Crystal", "elm": "Elm", "fortran": "Fortran", "terraform": "Terraform",
+	"rails": "Rails", "phoenix": "Phoenix",
 	"next": "Next.js", "react": "React", "vite": "Vite", "vue": "Vue", "nuxt": "Nuxt", "angular": "Angular", "svelte": "Svelte", "sveltekit": "SvelteKit", "nestjs": "NestJS", "laravel": "Laravel", "symfony": "Symfony", "slim": "Slim", "wordpress": "WordPress", "ktor": "Ktor", "android": "Android", "kmp": "Kotlin Multiplatform", "vapor": "Vapor", "hummingbird": "Hummingbird", "apple-app": "Apple app", "flutter": "Flutter", "dart_frog": "Dart Frog", "shelf": "Shelf", "serverpod": "Serverpod", "dbt": "dbt", "foundry": "Foundry", "hardhat": "Hardhat", "truffle": "Truffle", "ape": "Ape", "express": "Express", "fastify": "Fastify",
 	"django": "Django", "fastapi": "FastAPI", "flask": "Flask",
 	"spring-boot": "Spring Boot", "quarkus": "Quarkus", "micronaut": "Micronaut",
@@ -439,6 +446,12 @@ func stackLabel(packs []*pack.Pack, id string, facets map[string][]string) strin
 	}
 	p := packs[i]
 	base, _, _ := strings.Cut(p.Name, " (")
+	if p.Addon {
+		// An add-on that names languages (the generic pack) is labeled by the ones detected.
+		if langs := declaredNames(p, "language", facets); len(langs) > 0 {
+			base = strings.Join(langs, ", ")
+		}
+	}
 	var found []string
 	for _, f := range frameworkFacets {
 		for _, v := range facets[f] {
@@ -459,6 +472,23 @@ func stackLabel(packs []*pack.Pack, id string, facets map[string][]string) strin
 		return base
 	}
 	return base + " (" + strings.Join(found, ", ") + ")"
+}
+
+// declaredNames spells the detected values of facet that pack p itself
+// declares, in detection order.
+func declaredNames(p *pack.Pack, facet string, facets map[string][]string) []string {
+	var out []string
+	for _, v := range facets[facet] {
+		if !slices.ContainsFunc(p.Detect.Facets, func(r pack.FacetRule) bool { return r.Facet == facet && r.Value == v }) {
+			continue
+		}
+		name := frameworkNames[v]
+		if name == "" {
+			name = v
+		}
+		out = append(out, name)
+	}
+	return out
 }
 
 // FacetDelta lists "facet=value" pairs gained and lost since the last run.
