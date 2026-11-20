@@ -90,6 +90,7 @@ Everything below is the first release.
 
 ### Changed
 
+- **`/seniorkit:init` learns a folder that is not empty before asking anything:** with no detected stack, it reads the folder's documents and code (never files that may hold secrets) instead of running the new-project interview. Product documents become a business draft, and only the gaps are asked about (it no longer asks "Does anyone who will work on this already write code?" when the files answer it). A supported project in a subfolder is pointed out, and an unsupported stack gets an offer to record its business logic. The starter no longer overwrites existing files.
 - **CI tests Windows and macOS after merging:** the `cli-os` job now runs on pushes to `main` and on manual runs (`gh workflow run ci --ref <branch>`), not on every pull request, since those runners' minutes cost 2x and 10x Linux's.
 
 ### Security
