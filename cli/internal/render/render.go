@@ -59,6 +59,15 @@ const communication = "## Communication\n\n" +
 	"- Use plain words; explain any technical term in a few words. No filler, and do not repeat the question or earlier answers.\n" +
 	"- Prefer a short list or table over long paragraphs; show code or command output only when it matters.\n"
 
+// engineering is the stack-independent standard every session and subagent
+// follows; the core skills (CoreSkills) hold the detail, loaded on demand.
+const engineering = "## Engineering standard\n\n" +
+	"- Read the code you will change, its callers, and its tests first; follow the project's existing conventions and architecture.\n" +
+	"- Fix root causes, not symptoms. Make the smallest correct change and keep it inside the task's scope.\n" +
+	"- Choose the simplest design that meets the real requirements: no speculative features, layers, or abstractions, and no new dependency without a stated reason.\n" +
+	"- If a request would leak secrets, lose data, weaken security, or fake a feature or a test, say the risk plainly and propose the safer way first.\n" +
+	"- Never invent an API, flag, or command. Never claim a check passed unless you ran it and read the result; say what is still unverified.\n"
+
 // BusinessPath is the user-owned document describing the product's business
 // logic. SeniorKit never writes it; when it exists, the generated files and
 // agents point to it.
@@ -170,7 +179,7 @@ func Blocks(t Target, rules []*model.Rule, d model.Data, workspaces []Workspace)
 		bySection[commandSection] = lines
 	}
 
-	blocks := []Block{{ID: "intro", Body: t.Intro}, {ID: "communication", Body: communication}}
+	blocks := []Block{{ID: "intro", Body: t.Intro}, {ID: "communication", Body: communication}, {ID: "engineering", Body: engineering}}
 	for _, s := range model.Sections {
 		lines := bySection[s]
 		if len(lines) == 0 {

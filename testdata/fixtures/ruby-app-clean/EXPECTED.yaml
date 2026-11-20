@@ -1,0 +1,6 @@
+# Facets that detection must produce for this fixture (golden: SC1).
+facets:
+  build: [bundler]
+  language: [ruby]
+  lint: [rubocop]
+  test: [rspec]

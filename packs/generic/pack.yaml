@@ -1,0 +1,344 @@
+# Generic add-on pack: code in languages that have no dedicated SeniorKit pack yet (Ruby,
+# Elixir, Erlang, Gleam, Scala, Haskell, OCaml, F#, Clojure, Lua, Perl, R, Julia, Zig, Nim,
+# Crystal, Elm, Fortran, Terraform). It applies alone (the project gets the generic developer
+# and code-reviewer agents plus the core skills) or next to a stack pack in a polyglot repo.
+#
+# It names the language and, only where a manifest makes them certain, the project's commands;
+# agents find everything else with the core `stack-discovery` skill. It has no `verify`
+# commands on purpose: a guessed command run by the pre-commit hook could block every commit,
+# and a dedicated pack is the place to add them. When a language here gets its own pack,
+# remove it from this file in the same change.
+schema: 1
+id: generic
+version: 0.1.0
+name: Other languages
+addon: true
+detect:
+  applies:
+    - glob: "**/*.rb"
+    - file_exists: Gemfile
+    - glob: "**/*.ex"
+    - glob: "**/*.exs"
+    - glob: "**/*.erl"
+    - file_exists: rebar.config
+    - file_exists: gleam.toml
+    - glob: "**/*.scala"
+    - file_exists: build.sbt
+    - glob: "**/*.hs"
+    - glob: "**/*.ml"
+    - file_exists: dune-project
+    - glob: "**/*.fs"
+    - glob: "**/*.fsproj"
+    - glob: "**/*.clj"
+    - glob: "**/*.cljs"
+    - file_exists: deps.edn
+    - file_exists: project.clj
+    - glob: "**/*.lua"
+    - glob: "**/*.pl"
+    - glob: "**/*.pm"
+    - glob: "**/*.R"
+    - glob: "**/*.jl"
+    - glob: "**/*.zig"
+    - glob: "**/*.nim"
+    - glob: "**/*.cr"
+    - file_exists: elm.json
+    - glob: "**/*.f90"
+    - glob: "**/*.tf"
+  facets:
+    - facet: language
+      value: ruby
+      any:
+        - glob: "**/*.rb"
+        - file_exists: Gemfile
+    - facet: language
+      value: elixir
+      any:
+        - glob: "**/*.ex"
+        - glob: "**/*.exs"
+    - facet: language
+      value: erlang
+      any:
+        - glob: "**/*.erl"
+        - file_exists: rebar.config
+    - facet: language
+      value: gleam
+      any:
+        - file_exists: gleam.toml
+    - facet: language
+      value: scala
+      any:
+        - glob: "**/*.scala"
+        - file_exists: build.sbt
+    - facet: language
+      value: haskell
+      any:
+        - glob: "**/*.hs"
+    - facet: language
+      value: ocaml
+      any:
+        - glob: "**/*.ml"
+        - file_exists: dune-project
+    - facet: language
+      value: fsharp
+      any:
+        - glob: "**/*.fs"
+        - glob: "**/*.fsproj"
+    - facet: language
+      value: clojure
+      any:
+        - glob: "**/*.clj"
+        - glob: "**/*.cljs"
+        - file_exists: deps.edn
+        - file_exists: project.clj
+    - facet: language
+      value: lua
+      any:
+        - glob: "**/*.lua"
+    - facet: language
+      value: perl
+      any:
+        - glob: "**/*.pl"
+        - glob: "**/*.pm"
+    - facet: language
+      value: r
+      any:
+        - glob: "**/*.R"
+    - facet: language
+      value: julia
+      any:
+        - glob: "**/*.jl"
+    - facet: language
+      value: zig
+      any:
+        - glob: "**/*.zig"
+    - facet: language
+      value: nim
+      any:
+        - glob: "**/*.nim"
+    - facet: language
+      value: crystal
+      any:
+        - glob: "**/*.cr"
+    - facet: language
+      value: elm
+      any:
+        - file_exists: elm.json
+    - facet: language
+      value: fortran
+      any:
+        - glob: "**/*.f90"
+    - facet: language
+      value: terraform
+      any:
+        - glob: "**/*.tf"
+    # Frameworks with conventions strong enough to name.
+    - facet: framework
+      value: rails
+      any:
+        - content_regex: { files: "Gemfile", pattern: '(?m)^\s*gem\s+["'']rails["'']' }
+    - facet: framework
+      value: phoenix
+      any:
+        - content_regex: { files: "mix.exs", pattern: '\{:phoenix,' }
+    # Build tools: only from the manifest that defines them.
+    - facet: build
+      value: bundler
+      any:
+        - file_exists: Gemfile
+    - facet: build
+      value: mix
+      any:
+        - file_exists: mix.exs
+    - facet: build
+      value: rebar3
+      any:
+        - file_exists: rebar.config
+    - facet: build
+      value: gleam
+      any:
+        - file_exists: gleam.toml
+    - facet: build
+      value: sbt
+      any:
+        - file_exists: build.sbt
+    - facet: build
+      value: haskell-stack
+      any:
+        - file_exists: stack.yaml
+    - facet: build
+      value: cabal
+      any:
+        - glob: "*.cabal"
+        - file_exists: cabal.project
+    - facet: build
+      value: dune
+      any:
+        - file_exists: dune-project
+    - facet: build
+      value: lein
+      any:
+        - file_exists: project.clj
+    - facet: build
+      value: zig-build
+      any:
+        - file_exists: build.zig
+    - facet: build
+      value: julia-pkg
+      any:
+        - content_regex: { files: "Project.toml", pattern: '(?m)^uuid\s*=' }
+    - facet: build
+      value: shards
+      any:
+        - file_exists: shard.yml
+    - facet: test
+      value: rspec
+      any:
+        - file_exists: .rspec
+        - content_regex: { files: "Gemfile", pattern: '(?m)^\s*gem\s+["'']rspec(?:-rails)?["'']' }
+    - facet: test
+      value: minitest
+      any:
+        - glob: "test/**/*_test.rb"
+    - facet: test
+      value: prove
+      any:
+        - glob: "t/*.t"
+    - facet: test
+      value: testthat
+      any:
+        - glob: "tests/testthat/*.R"
+    - facet: lint
+      value: rubocop
+      any:
+        - file_exists: .rubocop.yml
+    - facet: lint
+      value: credo
+      any:
+        - content_regex: { files: "mix.exs", pattern: '\{:credo,' }
+    - facet: format
+      value: scalafmt
+      any:
+        - file_exists: .scalafmt.conf
+rules:
+  - id: generic.stack.discover
+    section: stack
+    level: must
+    text: "Some code here is in a language without a dedicated SeniorKit pack, so its rules are generic: confirm its real commands and conventions (load `stack-discovery`) before changing it, and record what you confirm outside the markers."
+  - id: generic.stack.rails
+    section: stack
+    level: info
+    text: "Ruby on Rails: follow its conventions (RESTful routes, migrations, strong parameters) and match the Rails version in `Gemfile.lock` when reading guides."
+    when: 'framework == "rails"'
+  - id: generic.stack.phoenix
+    section: stack
+    level: info
+    text: "Elixir with Phoenix: keep business logic in contexts, not controllers or LiveViews, and match the Phoenix and Ecto versions in `mix.lock` when reading docs."
+    when: 'framework == "phoenix"'
+  - id: generic.commands.rails
+    section: commands
+    level: info
+    text: "Ruby: test with `bin/rails test`{{if has \"test\" \"rspec\"}} or `bundle exec rspec`{{end}}{{if has \"lint\" \"rubocop\"}}; lint with `bundle exec rubocop`{{end}}."
+    when: 'framework == "rails"'
+  - id: generic.commands.ruby
+    section: commands
+    level: info
+    text: "Ruby: {{if has \"test\" \"rspec\"}}test with `bundle exec rspec`{{else}}test with `bundle exec rake test`{{end}}{{if has \"lint\" \"rubocop\"}}; lint with `bundle exec rubocop`{{end}}."
+    when: 'build == "bundler" && framework != "rails" && (test in ["rspec", "minitest"] || lint == "rubocop")'
+  - id: generic.commands.mix
+    section: commands
+    level: info
+    text: "Elixir: `mix test`, `mix format --check-formatted`{{if has \"lint\" \"credo\"}}, and `mix credo --strict`{{end}}; compile with `mix compile --warnings-as-errors`."
+    when: 'build == "mix"'
+  - id: generic.commands.rebar3
+    section: commands
+    level: info
+    text: "Erlang: `rebar3 compile`, `rebar3 eunit`, `rebar3 ct` for Common Test suites, and `rebar3 dialyzer` for type checks."
+    when: 'build == "rebar3"'
+  - id: generic.commands.gleam
+    section: commands
+    level: info
+    text: "Gleam: `gleam test` and `gleam format --check`."
+    when: 'build == "gleam"'
+  - id: generic.commands.sbt
+    section: commands
+    level: info
+    text: "Scala: `sbt test`{{if has \"format\" \"scalafmt\"}} and `sbt scalafmtCheckAll`{{end}}."
+    when: 'build == "sbt"'
+  - id: generic.commands.haskell
+    section: commands
+    level: info
+    text: "Haskell: {{if has \"build\" \"haskell-stack\"}}`stack build` and `stack test`{{else}}`cabal build` and `cabal test`{{end}}."
+    when: 'build in ["haskell-stack", "cabal"]'
+  - id: generic.commands.dune
+    section: commands
+    level: info
+    text: "OCaml: `dune build` and `dune test`."
+    when: 'build == "dune"'
+  - id: generic.commands.lein
+    section: commands
+    level: info
+    text: "Clojure: `lein test`."
+    when: 'build == "lein"'
+  - id: generic.commands.zig
+    section: commands
+    level: info
+    text: "Zig: `zig build` and `zig build test`."
+    when: 'build == "zig-build"'
+  - id: generic.commands.julia
+    section: commands
+    level: info
+    text: "Julia: `julia --project -e 'using Pkg; Pkg.test()'`."
+    when: 'build == "julia-pkg"'
+  - id: generic.commands.shards
+    section: commands
+    level: info
+    text: "Crystal: `crystal spec` and `crystal tool format --check`."
+    when: 'build == "shards"'
+  - id: generic.commands.perl
+    section: commands
+    level: info
+    text: "Perl: `prove -lr t`."
+    when: 'test == "prove"'
+  - id: generic.commands.r
+    section: commands
+    level: info
+    text: "R: `Rscript -e 'testthat::test_local()'`."
+    when: 'test == "testthat"'
+  - id: generic.commands.terraform
+    section: commands
+    level: info
+    text: "Terraform: `terraform fmt -check -recursive`, then `terraform init -backend=false && terraform validate` in each root module; review `terraform plan` before any apply."
+    when: 'language == "terraform"'
+  - id: generic.security.injection
+    section: security
+    level: never
+    text: "Never build SQL, shell commands, file paths, or URLs from user input by string concatenation or interpolation; use the language's bound query parameters, argument lists, and allow-listed paths and hosts."
+  - id: generic.security.rails
+    section: security
+    level: never
+    text: "In Rails, never pass `params` to `where` strings, `order`, `send`, `constantize`, `html_safe`, or `raw`; use strong parameters, hash or `?` conditions, and allow-lists."
+    when: 'framework == "rails"'
+  - id: generic.security.atoms
+    section: security
+    level: never
+    text: "Never turn external input into atoms (`String.to_atom/1`, `list_to_atom/1`); atoms are never garbage-collected, so this can crash the VM. Use `String.to_existing_atom/1` or a map lookup."
+    when: 'language in ["elixir", "erlang", "gleam"]'
+  - id: generic.security.ecto
+    section: security
+    level: never
+    text: "In Ecto, never interpolate values into `fragment/1` or raw SQL; pin them with `^` and use `?` placeholders in `fragment`."
+    when: 'framework == "phoenix"'
+  - id: generic.security.clojure
+    section: security
+    level: never
+    text: "Never call `read-string` or `eval` on untrusted input in Clojure; it can run code. Use `clojure.edn/read-string`."
+    when: 'language == "clojure"'
+  - id: generic.security.terraform
+    section: security
+    level: never
+    text: "Never commit Terraform state (`*.tfstate`) or `*.tfvars` holding secrets; use a remote backend with encryption and locking, and mark secret variables and outputs `sensitive = true`."
+    when: 'language == "terraform"'
+  - id: generic.testing.existing
+    section: testing
+    level: should
+    text: "Add or update tests in the project's existing test framework for every behavior change, including failure paths; if the code has no tests yet, say so and propose the language's standard test tool before adding one."

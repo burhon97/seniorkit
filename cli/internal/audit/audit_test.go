@@ -279,7 +279,7 @@ func TestReportJSONAndErrors(t *testing.T) {
 	var b bytes.Buffer
 	r.WriteText(&b)
 	if !strings.Contains(b.String(), "No findings.") || !strings.Contains(b.String(), "warning: check failed to run: go.x: parse failed") ||
-		!strings.Contains(b.String(), "No supported stack detected") {
+		!strings.Contains(b.String(), "No source code or manifest of a known language found") {
 		t.Fatalf("text:\n%s", b.String())
 	}
 	b.Reset()
