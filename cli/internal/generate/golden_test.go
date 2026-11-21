@@ -19,14 +19,16 @@ const (
 )
 
 // Budgets (SC5): CLAUDE.md/AGENTS.md at most 150 lines (S1-T8 targets 120
-// for the clean fixtures); assets of 80 lines each. Agents: a dev and a
-// reviewer per side (frontend, backend) plus security, test, and QA (only for
-// an app SeniorKit knows how to run), so at most 7.
+// for the clean fixtures); agents of 150 lines each (an agent loads only when
+// it runs, so it can carry a senior engineer's full rule set, unlike
+// CLAUDE.md, which every session loads). Agents: a dev and a reviewer per
+// side (frontend, backend) plus security, test, and QA (only for an app that
+// runs), so at most 7.
 // Skills: up to 14 per pack (7 per role), and a fixture holds at most two packs.
 const (
 	maxAgents     = 7
 	maxSkills     = 24
-	maxAssetLines = 80
+	maxAssetLines = 150
 )
 
 // TestGolden renders every fixture and compares each planned file with its
