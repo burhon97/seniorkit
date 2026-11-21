@@ -88,15 +88,6 @@ verify:
   - name: pester
     run: "pwsh -NoProfile -NonInteractive -Command Invoke-Pester -CI"
     when: 'test == "pester"'
-skills:
-  - id: shell-scripting
-    template: templates/skills/shell-scripting.md
-    when: 'shell in ["bash", "zsh"]'
-    agents: [dev, reviewer, security]
-  - id: shell-powershell
-    template: templates/skills/shell-powershell.md
-    when: 'shell == "powershell"'
-    agents: [dev, reviewer, security]
 # Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
 checks:
   - id: shell.curl-pipe-shell

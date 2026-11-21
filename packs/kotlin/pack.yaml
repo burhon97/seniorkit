@@ -211,71 +211,9 @@ verify:
 roles:
   backend: 'framework in ["spring-boot", "ktor"]'
   mobile: 'framework == "android" || (framework == "kmp" && ui == "compose")'
-skills:
-  - id: kotlin-api-endpoint
-    template: templates/skills/kotlin-api-endpoint.md
-    when: 'framework in ["spring-boot", "ktor"]'
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: kotlin-database
-    template: templates/skills/kotlin-database.md
-    when: 'framework in ["spring-boot", "ktor"] && orm in ["jpa", "exposed"]'
-    role: backend
-  - id: kotlin-coroutines
-    template: templates/skills/kotlin-coroutines.md
-    when: 'framework in ["spring-boot", "ktor"]'
-    role: backend
-  - id: kotlin-errors-observability
-    template: templates/skills/kotlin-errors-observability.md
-    when: 'framework in ["spring-boot", "ktor"]'
-    role: backend
-  - id: kotlin-testing
-    template: templates/skills/kotlin-testing.md
-    when: 'framework in ["spring-boot", "ktor"]'
-    role: backend
-    agents: [dev, reviewer, test]
-  - id: kotlin-security
-    template: templates/skills/kotlin-security.md
-    when: 'framework in ["spring-boot", "ktor"]'
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: kotlin-qa
-    template: templates/skills/kotlin-qa.md
-    when: 'framework in ["spring-boot", "ktor"]'
-    role: backend
-    agents: [qa]
-  - id: kotlin-android-architecture
-    template: templates/skills/kotlin-android-architecture.md
-    when: 'framework in ["android", "kmp"]'
-    role: mobile
-  - id: kotlin-android-data
-    template: templates/skills/kotlin-android-data.md
-    when: 'framework in ["android", "kmp"]'
-    role: mobile
-  - id: kotlin-android-performance
-    template: templates/skills/kotlin-android-performance.md
-    when: 'framework in ["android", "kmp"]'
-    role: mobile
-  - id: kotlin-android-accessibility
-    template: templates/skills/kotlin-android-accessibility.md
-    when: 'framework in ["android", "kmp"]'
-    role: mobile
-    agents: [dev, reviewer, test, qa]
-  - id: kotlin-android-testing
-    template: templates/skills/kotlin-android-testing.md
-    when: 'framework in ["android", "kmp"]'
-    role: mobile
-    agents: [dev, reviewer, test]
-  - id: kotlin-android-security
-    template: templates/skills/kotlin-android-security.md
-    when: 'framework in ["android", "kmp"]'
-    role: mobile
-    agents: [dev, reviewer, security]
-  - id: kotlin-android-qa
-    template: templates/skills/kotlin-android-qa.md
-    when: 'framework in ["android", "kmp"]'
-    role: mobile
-    agents: [qa]
+# The QA engineer is part of the team only when the project runs as an app or
+# API (empty = always): `runs` is the facet condition for that.
+runs: 'framework in ["spring-boot", "ktor", "android", "kmp"]'
 # Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
 checks:
   - id: kotlin.sql-injection

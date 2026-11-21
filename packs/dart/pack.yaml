@@ -178,63 +178,9 @@ verify:
 roles:
   backend: 'framework in ["dart_frog", "shelf", "serverpod"]'
   mobile: 'framework == "flutter"'
-skills:
-  - id: dart-flutter-architecture
-    template: templates/skills/dart-flutter-architecture.md
-    when: 'framework == "flutter"'
-    role: mobile
-  - id: dart-flutter-data
-    template: templates/skills/dart-flutter-data.md
-    when: 'framework == "flutter"'
-    role: mobile
-  - id: dart-flutter-performance
-    template: templates/skills/dart-flutter-performance.md
-    when: 'framework == "flutter"'
-    role: mobile
-  - id: dart-flutter-accessibility
-    template: templates/skills/dart-flutter-accessibility.md
-    when: 'framework == "flutter"'
-    role: mobile
-    agents: [dev, reviewer, test, qa]
-  - id: dart-flutter-testing
-    template: templates/skills/dart-flutter-testing.md
-    when: 'framework == "flutter"'
-    role: mobile
-    agents: [dev, reviewer, test]
-  - id: dart-flutter-security
-    template: templates/skills/dart-flutter-security.md
-    when: 'framework == "flutter"'
-    role: mobile
-    agents: [dev, reviewer, security]
-  - id: dart-flutter-qa
-    template: templates/skills/dart-flutter-qa.md
-    when: 'framework == "flutter"'
-    role: mobile
-    agents: [qa]
-  - id: dart-server-endpoint
-    template: templates/skills/dart-server-endpoint.md
-    when: 'framework in ["dart_frog", "shelf", "serverpod"]'
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: dart-async
-    template: templates/skills/dart-async.md
-    when: 'framework in ["dart_frog", "shelf", "serverpod"]'
-    role: backend
-  - id: dart-server-testing
-    template: templates/skills/dart-server-testing.md
-    when: 'framework in ["dart_frog", "shelf", "serverpod"]'
-    role: backend
-    agents: [dev, reviewer, test]
-  - id: dart-server-security
-    template: templates/skills/dart-server-security.md
-    when: 'framework in ["dart_frog", "shelf", "serverpod"]'
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: dart-server-qa
-    template: templates/skills/dart-server-qa.md
-    when: 'framework in ["dart_frog", "shelf", "serverpod"]'
-    role: backend
-    agents: [qa]
+# The QA engineer is part of the team only when the project runs as an app or
+# API (empty = always): `runs` is the facet condition for that.
+runs: 'framework in ["flutter", "dart_frog", "shelf", "serverpod"]'
 # Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
 checks:
   - id: dart.tls-bad-certificate

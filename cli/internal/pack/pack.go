@@ -26,19 +26,20 @@ type Pack struct {
 	Version string `yaml:"version"`
 	Name    string `yaml:"name"`
 	// Addon marks a pack for code that lives inside other projects (shell
-	// scripts, SQL): it adds rules, checks, and skills without sides of its
-	// own, and its role-less skills go to every side's agents.
+	// scripts, SQL): it adds rules and checks without sides of its own.
 	Addon    bool       `yaml:"addon"`
 	Detect   Detect     `yaml:"detect"`
 	Rules    []Rule     `yaml:"rules"`
 	Verify   []Verify   `yaml:"verify"`
 	DepAudit []DepAudit `yaml:"dep_audit"`
-	Skills   []Skill    `yaml:"skills"`
 	Checks   []Check    `yaml:"checks"`
 	// Roles maps a project side ("frontend", "backend") to the facet
 	// condition under which this pack provides it. An empty condition
 	// always holds.
 	Roles map[string]string `yaml:"roles"`
+	// Runs is the facet condition under which the project runs as an app or
+	// API a QA engineer can start and test (empty = always; nil = never).
+	Runs *string `yaml:"runs"`
 }
 
 // Project sides a pack can provide. Each detected side gets its own
@@ -54,7 +55,7 @@ const (
 // Roles lists every side in the order their agents are rendered.
 var Roles = []string{RoleFrontend, RoleBackend, RoleMobile, RoleSmartContract}
 
-// Agent kinds a skill can be given to.
+// Agent kinds in a project's agent team.
 const (
 	AgentDev      = "dev"
 	AgentReviewer = "reviewer"
@@ -128,27 +129,6 @@ type DepAudit struct {
 	Format string   `yaml:"format"`
 	Files  []string `yaml:"files"`
 	When   string   `yaml:"when"`
-}
-
-// Skill is a Claude Code skill template. Body is read from Template by Load.
-type Skill struct {
-	ID       string `yaml:"id"`
-	Template string `yaml:"template"`
-	When     string `yaml:"when"`
-	// Role is the side whose agents get this skill; it must be one of the
-	// pack's roles.
-	Role string `yaml:"role"`
-	// Agents lists the agent kinds that load it; dev and reviewer by default.
-	Agents []string `yaml:"agents"`
-	Body   string   `yaml:"-"`
-}
-
-// AgentKinds returns the agent kinds that load the skill.
-func (s Skill) AgentKinds() []string {
-	if len(s.Agents) == 0 {
-		return []string{AgentDev, AgentReviewer}
-	}
-	return s.Agents
 }
 
 // Detect holds the declarative detection rules.
@@ -291,14 +271,6 @@ func load(fsys fs.FS, schema *jsonschema.Schema, id string) (*Pack, error) {
 	if err := p.check(); err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
-	for i := range p.Skills {
-		sk := &p.Skills[i]
-		body, err := fs.ReadFile(fsys, path.Join(id, sk.Template))
-		if err != nil {
-			return nil, fmt.Errorf("%s: /skills/%d/template: %w", file, i, err)
-		}
-		sk.Body = string(body)
-	}
 	return &p, nil
 }
 
@@ -396,21 +368,6 @@ func (p *Pack) check() error {
 		}
 		if c.Detectors() != 1 {
 			errs = append(errs, fmt.Errorf("/checks/%d: want exactly one detector, got %d", i, c.Detectors()))
-		}
-	}
-	skills := map[string]bool{}
-	for i, sk := range p.Skills {
-		if skills[sk.ID] {
-			errs = append(errs, fmt.Errorf("/skills/%d/id: duplicate skill id %q", i, sk.ID))
-		}
-		skills[sk.ID] = true
-		if !strings.HasPrefix(sk.ID, p.ID+"-") {
-			errs = append(errs, fmt.Errorf("/skills/%d/id: %q must start with %q", i, sk.ID, p.ID+"-"))
-		}
-		// An add-on has no sides of its own; its skill may name any side to
-		// reach only that side's agents (GraphQL client skills: frontend).
-		if _, ok := p.Roles[sk.Role]; sk.Role != "" && !ok && (!p.Addon || !slices.Contains(Roles, sk.Role)) {
-			errs = append(errs, fmt.Errorf("/skills/%d/role: %q is not one of the pack's roles", i, sk.Role))
 		}
 	}
 	return errors.Join(errs...)

@@ -197,71 +197,9 @@ verify:
 roles:
   backend: 'framework in ["vapor", "hummingbird"]'
   mobile: 'framework == "apple-app"'
-skills:
-  - id: swift-api-endpoint
-    template: templates/skills/swift-api-endpoint.md
-    when: 'framework in ["vapor", "hummingbird"]'
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: swift-database
-    template: templates/skills/swift-database.md
-    when: 'framework in ["vapor", "hummingbird"] && (orm == "fluent" || database)'
-    role: backend
-  - id: swift-concurrency
-    template: templates/skills/swift-concurrency.md
-    when: 'framework in ["vapor", "hummingbird"]'
-    role: backend
-  - id: swift-errors-observability
-    template: templates/skills/swift-errors-observability.md
-    when: 'framework in ["vapor", "hummingbird"]'
-    role: backend
-  - id: swift-testing
-    template: templates/skills/swift-testing.md
-    when: 'framework in ["vapor", "hummingbird"]'
-    role: backend
-    agents: [dev, reviewer, test]
-  - id: swift-security
-    template: templates/skills/swift-security.md
-    when: 'framework in ["vapor", "hummingbird"]'
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: swift-qa
-    template: templates/skills/swift-qa.md
-    when: 'framework in ["vapor", "hummingbird"]'
-    role: backend
-    agents: [qa]
-  - id: swift-apple-architecture
-    template: templates/skills/swift-apple-architecture.md
-    when: 'framework == "apple-app"'
-    role: mobile
-  - id: swift-apple-data
-    template: templates/skills/swift-apple-data.md
-    when: 'framework == "apple-app"'
-    role: mobile
-  - id: swift-apple-performance
-    template: templates/skills/swift-apple-performance.md
-    when: 'framework == "apple-app"'
-    role: mobile
-  - id: swift-apple-accessibility
-    template: templates/skills/swift-apple-accessibility.md
-    when: 'framework == "apple-app"'
-    role: mobile
-    agents: [dev, reviewer, test, qa]
-  - id: swift-apple-testing
-    template: templates/skills/swift-apple-testing.md
-    when: 'framework == "apple-app"'
-    role: mobile
-    agents: [dev, reviewer, test]
-  - id: swift-apple-security
-    template: templates/skills/swift-apple-security.md
-    when: 'framework == "apple-app"'
-    role: mobile
-    agents: [dev, reviewer, security]
-  - id: swift-apple-qa
-    template: templates/skills/swift-apple-qa.md
-    when: 'framework == "apple-app"'
-    role: mobile
-    agents: [qa]
+# The QA engineer is part of the team only when the project runs as an app or
+# API (empty = always): `runs` is the facet condition for that.
+runs: 'framework in ["vapor", "hummingbird", "apple-app"]'
 # Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
 checks:
   - id: swift.tls-trust-all

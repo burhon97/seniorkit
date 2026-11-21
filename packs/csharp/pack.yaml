@@ -281,34 +281,9 @@ verify:
 # best-known versions offline.
 roles:
   backend: ""
-skills:
-  - id: csharp-api-endpoint
-    template: templates/skills/csharp-api-endpoint.md
-    when: 'framework == "aspnetcore"'
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: csharp-efcore
-    template: templates/skills/csharp-efcore.md
-    when: 'orm == "efcore"'
-    role: backend
-  - id: csharp-async-concurrency
-    template: templates/skills/csharp-async-concurrency.md
-    role: backend
-  - id: csharp-errors-observability
-    template: templates/skills/csharp-errors-observability.md
-    role: backend
-  - id: csharp-testing
-    template: templates/skills/csharp-testing.md
-    role: backend
-    agents: [dev, reviewer, test]
-  - id: csharp-security
-    template: templates/skills/csharp-security.md
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: csharp-qa
-    template: templates/skills/csharp-qa.md
-    role: backend
-    agents: [qa]
+# The QA engineer is part of the team only when the project runs as an app or
+# API (empty = always): `runs` is the facet condition for that.
+runs: ''
 # Audit checks (see checks in the schema). Patterns are RE2 over the whole file, so anchors need (?m).
 # Source checks skip docs, samples, benchmarks, build output, and generated EF Core migrations.
 checks:

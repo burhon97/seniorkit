@@ -162,41 +162,9 @@ dep_audit:
     when: 'lockfile == "composer"'
 roles:
   backend: ""
-skills:
-  - id: php-api-endpoint
-    template: templates/skills/php-api-endpoint.md
-    when: 'framework in ["laravel", "symfony", "slim"]'
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: php-database
-    template: templates/skills/php-database.md
-    when: 'orm in ["eloquent", "doctrine"] || framework == "wordpress"'
-    role: backend
-  - id: php-templates
-    template: templates/skills/php-templates.md
-    when: 'templates in ["blade", "twig"] || framework == "wordpress"'
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: php-wordpress
-    template: templates/skills/php-wordpress.md
-    when: 'framework == "wordpress"'
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: php-errors-observability
-    template: templates/skills/php-errors-observability.md
-    role: backend
-  - id: php-testing
-    template: templates/skills/php-testing.md
-    role: backend
-    agents: [dev, reviewer, test]
-  - id: php-security
-    template: templates/skills/php-security.md
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: php-qa
-    template: templates/skills/php-qa.md
-    role: backend
-    agents: [qa]
+# The QA engineer is part of the team only when the project runs as an app or
+# API (empty = always): `runs` is the facet condition for that.
+runs: ''
 # Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
 checks:
   - id: php.sql-injection

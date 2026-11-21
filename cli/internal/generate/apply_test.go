@@ -37,12 +37,7 @@ func applyAll(t *testing.T, dir string) []string {
 // file remembers SeniorKit wrote it.
 func TestDeletedBlockStaysDeleted(t *testing.T) {
 	dir := goProject(t)
-	want := []string{"CLAUDE.md", "AGENTS.md", ".claude/settings.json",
-		".claude/agents/developer.md", ".claude/agents/code-reviewer.md", ".claude/agents/security-reviewer.md", ".claude/agents/test-writer.md",
-		".claude/skills/senior-engineering/SKILL.md", ".claude/skills/root-cause-debugging/SKILL.md",
-		".claude/skills/design-decisions/SKILL.md", ".claude/skills/stack-discovery/SKILL.md", ".claude/skills/code-review-standard/SKILL.md",
-		".claude/skills/go-errors-observability/SKILL.md", ".claude/skills/go-concurrency/SKILL.md",
-		".claude/skills/go-testing/SKILL.md", ".claude/skills/go-security/SKILL.md"}
+	want := []string{"CLAUDE.md", "AGENTS.md", ".claude/settings.json", ".claude/agents/developer.md", ".claude/agents/code-reviewer.md", ".claude/agents/security-reviewer.md", ".claude/agents/test-writer.md"}
 	if got := applyAll(t, dir); !slices.Equal(got, want) {
 		t.Fatalf("first apply wrote %v", got)
 	}
@@ -122,19 +117,6 @@ func TestEmptyExistingFileIsMergedNotCreated(t *testing.T) {
 	}
 }
 
-func applyWith(t *testing.T, dir string, opts Options) []string {
-	t.Helper()
-	plan, err := Build(dir, opts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	written, err := plan.Apply(func(FilePlan) bool { return true })
-	if err != nil {
-		t.Fatal(err)
-	}
-	return written
-}
-
 // Removing the whole .claude/ directory is a reset: even update rebuilds it.
 func TestRemovedClaudeDirIsRecreated(t *testing.T) {
 	dir := goProject(t)
@@ -154,18 +136,16 @@ func TestRemovedClaudeDirIsRecreated(t *testing.T) {
 	}
 }
 
-// One deleted file stays deleted on update, and init restores it.
-func TestInitRestoresDeletedFile(t *testing.T) {
+// The hooks file is never left deleted: without it nothing blocks secrets
+// or failing commits, so update and init both restore it.
+func TestDeletedSettingsAreRestored(t *testing.T) {
 	dir := goProject(t)
 	applyAll(t, dir)
-	agent := ".claude/agents/developer.md"
-	if err := os.Remove(filepath.Join(dir, agent)); err != nil {
+	settings := ".claude/settings.json"
+	if err := os.Remove(filepath.Join(dir, settings)); err != nil {
 		t.Fatal(err)
 	}
-	if got := applyAll(t, dir); len(got) != 0 {
-		t.Fatalf("update re-created %v", got)
-	}
-	if got := applyWith(t, dir, Options{RestoreMissing: true}); !slices.Equal(got, []string{agent}) {
-		t.Fatalf("init wrote %v, want [%s]", got, agent)
+	if got := applyAll(t, dir); !slices.Equal(got, []string{settings}) {
+		t.Fatalf("update wrote %v, want [%s]", got, settings)
 	}
 }

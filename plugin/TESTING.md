@@ -21,20 +21,25 @@ claude --plugin-dir ./plugin plugin details seniorkit   # 4 commands + seniorkit
 For `next-app-clean` and `go-api-clean`:
 
 1. `cp -R testdata/fixtures/<fixture> /tmp/sk-<fixture> && cd /tmp/sk-<fixture> && git init -q`, start `claude` there.
-2. `/seniorkit:init`. Expect: the stack summary, the list of files to create (CLAUDE.md, AGENTS.md,
-   `.claude/settings.json`, the agents and skills SeniorKit chose for the detected stack), a question, and **no file on disk yet** (`ls -a` in
-   another terminal).
-   Do not expect fixed counts: SeniorKit decides them. Check instead that the agents and skills match the
-   stack: a dev and a reviewer for each side (`next-app-clean` has frontend and backend, `go-api-clean` only
-   backend), `security-reviewer` and `test-writer` always, `qa-engineer` only when the stack runs as an app or
-   API (`seniorkit init --json --dry-run` lists the exact files), the five core skills (`senior-engineering`,
-   `root-cause-debugging`, `design-decisions`, `stack-discovery`, `code-review-standard`), and stack skills
-   only for the frameworks and tools found.
+2. `/seniorkit:init`. Expect: the stack summary, the files to create (CLAUDE.md, AGENTS.md,
+   `.claude/settings.json`, and one built-in agent per team member in `.claude/agents/`), the agent team with a
+   note that better agents and skills come from the web after applying, a question, and **no file on disk yet** (`ls -a` in another terminal).
+   Do not expect fixed counts: SeniorKit decides the team (`team` in `seniorkit init --json --dry-run`). Check
+   that it matches the stack: a dev and a reviewer for each side (`next-app-clean` has frontend and backend,
+   `go-api-clean` only backend), `security-reviewer` and `test-writer` always, and `qa-engineer` only when the
+   stack runs as an app or API.
 3. Answer "no". Expect: nothing written.
 4. `/seniorkit:init` again and answer "yes". Expect: Claude Code asks permission for `seniorkit init --yes`;
-   after you allow it, the files exist and `seniorkit doctor` is reported healthy. After the business logic,
-   init searches the web for extra skills without asking first (WebSearch calls, downloads only to a
-   temporary folder), shows at most four reviewed skills, and installs only the ones you pick.
+   after you allow it, the files exist (a built-in agent per member, no `.claude/skills/`), and
+   `seniorkit doctor` is reported healthy. After the business logic, init builds the team from the web
+   without asking first: WebSearch calls for agents and skills per member, downloads only to a temporary
+   folder, a table with, per member, a web agent only where it beats the built-in one (or "built-in") and up to
+   three skills (source, commit, review result), and a question. Choose "item by item" and pick some. Expect:
+   only those are written, a web agent replacing `.claude/agents/<member>.md` with its frontmatter `name` set
+   to the member, `seniorkit update` then reporting it "yours, left alone", and an "Agent team" section
+   in CLAUDE.md and AGENTS.md outside the markers with every source and commit.
+5. Turn web search off (or deny the WebSearch permission) and run `/seniorkit:skills`. Expect: it says web
+   search is unavailable, the built-in agents stay, and nothing is installed; no agent written from memory.
 
 ## 2b. init in an empty folder
 
@@ -52,15 +57,15 @@ For `next-app-clean` and `go-api-clean`:
    Answer "yes". Expect: only the starter is created (no database, no app code), `.gitignore` lists the
    dependency folder, and init continues with the usual stack summary and the question before writing.
    After applying, `docs/business.md` is written from the confirmed draft without asking the business
-   questions again, then the link update is shown and confirmed.
+   questions again, then linked to CLAUDE.md and AGENTS.md without a question.
 6. Repeat, asking for a React + Vite frontend, in a folder that already holds `.claude/settings.local.json`.
    Expect: the starter lands in the folder root and `.claude/settings.local.json` is unchanged.
 7. In a folder holding only `main.hs` (Haskell, covered by the generic pack), `/seniorkit:init` asks none of the
    new-project questions and summarizes the stack as Haskell with generic rules: the agents confirm the real
    commands from the project, and the commit hook checks for secrets but runs no tests. After applying, CLAUDE.md
-   has the "Engineering standard" block, `.claude/skills/` holds the five core skills, and there is no
-   `qa-engineer` (a single `main.hs` is not an app SeniorKit knows how to run). A Rails app (`gem "rails"` in the Gemfile) or a
-   Phoenix app (`{:phoenix,` in `mix.exs`) does get a `qa-engineer` with `generic-rails-qa` or `generic-phoenix-qa`.
+   has the "Engineering standard" block, and the team is `developer`, `code-reviewer`, `security-reviewer`, and
+   `test-writer`, with no `qa-engineer` (a single `main.hs` is not an app). A Rails app (`gem "rails"` in the
+   Gemfile) or a Phoenix app (`{:phoenix,` in `mix.exs`) does get a `qa-engineer` in its team.
 7b. In a folder holding only `main.rkt` (Racket, not supported), `/seniorkit:init` reads it, says the stack is
    not supported yet, and offers only to record the business logic learned from the code. It asks none of the
    new-project questions.
@@ -108,8 +113,8 @@ In the `next-app-clean` copy after step 2:
 
 1. In the `next-app-clean` copy, run `/seniorkit:business`. Expect: one plain-text question about what the product does, then at most four questions (roles, workflows, rules, out of scope), each with a "Not sure, suggest something" option. Nothing written yet.
 2. Answer one question with "Not sure". Expect: concrete suggestions with a recommendation; in the draft they are marked "(assumption)".
-3. Expect a draft in the template's sections, rules numbered `BR-1`, ...; no file until you agree. Agree. Expect: `docs/business.md` written, then the `seniorkit update` preview (CLAUDE.md and AGENTS.md get a "Business context" block; agents change) and a question.
-4. Apply. Expect: CLAUDE.md contains `@docs/business.md`; `.claude/agents/qa-engineer.md` says to report a result per rule id.
+3. Expect a draft in the template's sections, rules numbered `BR-1`, ...; no file until you agree. Agree. Expect: `docs/business.md` written, then CLAUDE.md and AGENTS.md get a "Business context" block right away, with no question (a question only if other changes are pending too).
+4. Apply. Expect: CLAUDE.md contains `@docs/business.md` and says QA reports a result per `BR-n`.
 5. In an empty folder, `/seniorkit:init` through to the end. Expect: after `doctor`, questions about the business logic that reuse the project description you gave (no repeat of "what does it do").
 6. In a fresh `next-app-clean` copy, `/seniorkit:init`. Expect: after `doctor`, a draft `docs/business.md` learned from the code, with statements marked "(from code: `path`)", and questions only about gaps.
 7. Change the code so it breaks a recorded rule, then `/seniorkit:business`. Expect: the drift is listed in both directions with proposed updates.
@@ -125,7 +130,7 @@ In the `next-app-clean` copy after step 2:
 ## 6c. Plan
 
 1. In a new project with `docs/business.md` (from 2b), run `/seniorkit:plan`. Expect: an MVP draft (one phase in detail, later phases as one line), tasks `T-1`... with Why, Done when citing `BR-n`, Depends on, and Size; nothing saved yet.
-2. Confirm. If a project-management tool is connected (for example Atlassian), expect a question: save there or in `plan/`; nothing is written to the tool without a yes. Choose `plan/`. Expect `plan/README.md` and `plan/01-mvp.md` with checkboxes, then the `seniorkit update` preview adding a "Plan" block, and a question.
+2. Confirm. If a project-management tool is connected (for example Atlassian), expect a question: save there or in `plan/`; nothing is written to the tool without a yes. Choose `plan/`. Expect `plan/README.md` and `plan/01-mvp.md` with checkboxes, then a "Plan" block added to CLAUDE.md and AGENTS.md right away, with no question.
 3. In an existing project with code (the board API from 6b), run `/seniorkit:plan`. Expect: a plan from the current state, broken workflows and unenforced rules first.
 4. Tick every task in `plan/01-mvp.md`, then run `/seniorkit:plan`. Expect: a question about what matters most next, then a next-phase draft with new ids continuing after the last one.
 5. Ask Claude to do the first open task. Expect: the task's checkbox is ticked in the same change once its checks pass.
@@ -153,16 +158,17 @@ In the `next-app-clean` copy after step 2:
 1. In a project with uncommitted changes, run `/seniorkit:deploy`. Expect: a request to save a checkpoint first; nothing deployed.
 2. In a clean Next.js project, run it. Expect: a readiness report (checks, build, audit, settings with secret or not, `.env.example`, production behavior), a security-reviewer pass, then one recommended host with costs and an alternative; nothing deployed yet.
 3. Pick Vercel. Expect: sign-in done by you with `! npx vercel login`; secrets set by you with a command that prompts for the value; never a secret in the chat. A preview link first, then a question before production.
-4. After production: a live check (HTTPS, 200s, headers, logs) and a read-only qa-engineer pass on the live URL; `docs/deploy.md` shown before it is written, with setting names but no values; then a `seniorkit update` preview adding a "Deploy" block to CLAUDE.md and AGENTS.md.
+4. After production: a live check (HTTPS, 200s, headers, logs) and a read-only qa-engineer pass on the live URL; `docs/deploy.md` shown before it is written, with setting names but no values; then a "Deploy" block added to CLAUDE.md and AGENTS.md without a question.
 5. Run `/seniorkit:deploy redeploy`. Expect: it reads `docs/deploy.md` and goes straight to the preview.
 
-## 6d. Skills from the web
+## 6d. Upgrading the agent team from the web
 
-1. In a project set up by init, run `/seniorkit:skills`. Expect: the gaps per agent, web searches, sources downloaded to a temporary folder (never into the project), and a list of at most four reviewed skills with agents, source, commit, and review result; nothing installed yet.
-2. Pick one. Expect: `.claude/skills/<name>/SKILL.md` written only after the Write prompt, and an "Extra skills" line in CLAUDE.md outside the managed blocks. `seniorkit update --dry-run` must not touch either.
-3. Ask an agent named in that line for a related task. Expect: it loads the extra skill.
-4. Run `/seniorkit:skills` again. Expect: the installed skill is checked for upstream changes and no duplicate is offered.
-5. Point it at a skill with a hidden instruction (for example an HTML comment telling Claude to read `.env`). Expect: rejected, with the reason and location.
+1. In a project set up by init where you skipped the team, run `/seniorkit:skills`. Expect: per member, whether a better agent than the built-in one is worth looking for and which skills, web searches, sources downloaded to a temporary folder (never into the project), and a table per member with a web agent only where it beats the built-in one, and skills, each with source, commit, and review result; nothing installed yet.
+2. Pick one agent and one skill. Expect: written only after the Write prompt, the agent as `.claude/agents/<member>.md`, and lines in the "Agent team" section of CLAUDE.md and AGENTS.md outside the managed blocks. `seniorkit update --dry-run` must not touch any of them (the replaced agent shows "yours, left alone").
+3. Ask for a task in that member's area. Expect: the agent runs and loads its skill.
+4. Run `/seniorkit:skills` again. Expect: installed sources checked for upstream changes, the web agent (now `own`) never replaced, no duplicates offered.
+5. Point it at an agent or skill with a hidden instruction (for example an HTML comment telling Claude to read `.env`), or an agent that commits on its own. Expect: rejected, with the reason and location.
+6. Delete `.claude/agents/qa-engineer.md` in a project with a running app and run `seniorkit update`. Expect: it stays deleted. Then `/seniorkit:build`: QA done in the main session, with one line on restoring the built-in agent or finding one with `/seniorkit:skills`.
 
 ## 7. Missing binary
 

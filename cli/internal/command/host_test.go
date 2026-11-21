@@ -74,7 +74,7 @@ func TestInitInCodex(t *testing.T) {
 	if !strings.Contains(out, "Setting up for Codex (started by Codex)") {
 		t.Errorf("output:\n%s", out)
 	}
-	for _, f := range []string{"AGENTS.md", ".codex/hooks.json", ".codex/agents/developer.toml", ".codex/agents/security-reviewer.toml"} {
+	for _, f := range []string{"AGENTS.md", ".codex/hooks.json"} {
 		if !exists(dir, f) {
 			t.Errorf("%s missing", f)
 		}
@@ -84,12 +84,14 @@ func TestInitInCodex(t *testing.T) {
 			t.Errorf("%s written for a Codex project", f)
 		}
 	}
-	if skills, _ := filepath.Glob(filepath.Join(dir, ".agents/skills/*/SKILL.md")); len(skills) == 0 {
-		t.Error("no skills in .agents/skills")
+	// The built-in agents become Codex agents; skills come only from the web.
+	for _, f := range []string{".codex/agents/developer.toml", ".codex/agents/test-writer.toml"} {
+		if !exists(dir, f) {
+			t.Errorf("%s missing", f)
+		}
 	}
-	agent, _ := os.ReadFile(filepath.Join(dir, ".codex/agents/developer.toml"))
-	if !strings.Contains(string(agent), "AGENTS.md is already in your context") || strings.Contains(string(agent), "CLAUDE.md") {
-		t.Errorf("agent wording:\n%s", agent)
+	if exists(dir, ".agents/skills") {
+		t.Error(".agents/skills written by init")
 	}
 	if got := hostsInState(t, dir); len(got) != 1 || got[0] != host.Codex {
 		t.Errorf("state hosts %v", got)
@@ -102,12 +104,12 @@ func TestInitAddsCodexToClaudeProject(t *testing.T) {
 	dir := goProject(t)
 	withHost(t, host.Claude)
 	runInit(t, dir)
-	if !exists(dir, ".claude/agents/developer.md") || exists(dir, ".codex") {
+	if !exists(dir, ".claude/settings.json") || exists(dir, ".codex") {
 		t.Fatal("Claude Code setup")
 	}
 	withHost(t, host.Codex)
 	out := runInit(t, dir)
-	if !strings.Contains(out, "Claude Code and Codex") || !exists(dir, ".codex/agents/developer.toml") || !exists(dir, ".claude/agents/developer.md") {
+	if !strings.Contains(out, "Claude Code and Codex") || !exists(dir, ".codex/hooks.json") || !exists(dir, ".claude/settings.json") {
 		t.Fatalf("both:\n%s", out)
 	}
 	withHost(t, "")
@@ -115,10 +117,14 @@ func TestInitAddsCodexToClaudeProject(t *testing.T) {
 	if !strings.Contains(out, "the project is set up for Claude Code and Codex") {
 		t.Errorf("terminal:\n%s", out)
 	}
-	// --agent replaces the choice: the Codex files go, the Claude ones stay.
+	// --agent replaces the choice: the project is set up for Claude Code only.
 	runInit(t, dir, "--agent", "claude")
-	if exists(dir, ".codex/agents/developer.toml") || !exists(dir, ".claude/agents/developer.md") {
-		t.Error("--agent claude must remove the Codex agents")
+	if got := hostsInState(t, dir); len(got) != 1 || got[0] != host.Claude || !exists(dir, ".claude/settings.json") {
+		t.Errorf("--agent claude: hosts %v", got)
+	}
+	// The Codex hooks file held only SeniorKit's hooks, so it is gone.
+	if exists(dir, ".codex/hooks.json") {
+		t.Error("--agent claude must remove the Codex hooks")
 	}
 }
 

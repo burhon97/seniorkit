@@ -111,27 +111,6 @@ verify:
     when: 'lint == "solhint"'
 roles:
   smart-contract: ""
-skills:
-  - id: solidity-contracts
-    template: templates/skills/solidity-contracts.md
-    role: smart-contract
-  - id: solidity-security
-    template: templates/skills/solidity-security.md
-    role: smart-contract
-    agents: [dev, reviewer, security]
-  - id: solidity-testing
-    template: templates/skills/solidity-testing.md
-    role: smart-contract
-    agents: [dev, reviewer, test]
-  - id: solidity-upgrades
-    template: templates/skills/solidity-upgrades.md
-    when: 'upgrades == "proxy"'
-    role: smart-contract
-    agents: [dev, reviewer, security]
-  - id: solidity-deploy
-    template: templates/skills/solidity-deploy.md
-    role: smart-contract
-    agents: [dev, security]
 # Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
 # Contract checks skip mocks, deploy scripts (*.s.sol), and dependency folders.
 checks:

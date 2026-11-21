@@ -137,14 +137,6 @@ verify:
     run: "sqlfluff lint --disable-progress-bar"
     args: ["**/*.sql"]
     when: 'lint == "sqlfluff" && framework != "dbt"'
-skills:
-  - id: sql-database
-    template: templates/skills/sql-database.md
-    agents: [dev, reviewer, security]
-  - id: sql-routines
-    template: templates/skills/sql-routines.md
-    when: 'sql_code == "routines"'
-    agents: [dev, reviewer, security]
 # Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
 checks:
   - id: sql.dynamic-sql-concat

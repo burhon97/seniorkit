@@ -234,30 +234,9 @@ verify:
 # No dep_audit: Conan and vcpkg have no offline advisory database a hook can query.
 roles:
   backend: ""
-skills:
-  - id: cpp-memory-safety
-    template: templates/skills/cpp-memory-safety.md
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: cpp-errors-resources
-    template: templates/skills/cpp-errors-resources.md
-    role: backend
-  - id: cpp-concurrency
-    template: templates/skills/cpp-concurrency.md
-    when: "threads"
-    role: backend
-  - id: cpp-testing
-    template: templates/skills/cpp-testing.md
-    role: backend
-    agents: [dev, reviewer, test]
-  - id: cpp-security
-    template: templates/skills/cpp-security.md
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: cpp-qa
-    template: templates/skills/cpp-qa.md
-    role: backend
-    agents: [qa]
+# The QA engineer is part of the team only when the project runs as an app or
+# API (empty = always): `runs` is the facet condition for that.
+runs: ''
 # Audit checks. Source checks read C++ files and C++ headers (.hpp, .hh, .hxx); plain .h
 # headers belong to the C pack's checks, so a mixed project is not reported twice.
 # Docs, examples, benchmarks, and vendored code are not the project's code and are skipped.

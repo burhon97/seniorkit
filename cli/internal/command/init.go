@@ -47,14 +47,21 @@ func newInitCmd() *cobra.Command {
 		Use:   "init",
 		Short: "Detect the stack and set the project up for Claude Code or Codex",
 		Long: `Scans the project, detects its stack, and generates a lean AGENTS.md (and CLAUDE.md for
-Claude Code), plus senior subagents, skills, and hooks that block secrets, failing checks,
-and vulnerable dependencies before a commit: in .claude/ for Claude Code, in .codex/ and
-.agents/skills/ for Codex.
+Claude Code) and hooks that block secrets, failing checks, and vulnerable dependencies
+before a commit: in .claude/ for Claude Code, in .codex/ for Codex.
+
+It also works out the agent team the project needs (a developer and a reviewer per side,
+a security reviewer, a test writer, and a QA engineer when the project runs as an app) and
+writes a built-in agent for each (.claude/agents/, .codex/agents/), so the team works
+offline. /seniorkit:init then searches the web for better agents and for skills, reviews
+them, and installs only the ones you approve. An agent you edit or replace is yours:
+SeniorKit leaves it alone.
 
 SeniorKit sets the project up for the AI tool it runs in: started from Claude Code it
 writes the Claude Code files, from Codex the Codex files. A project already set up for one
 tool keeps it when the other runs init. From a plain terminal it uses the tools the project
-already has, else the ones installed. --agent claude|codex|both chooses explicitly.
+already has, else the ones installed. --agent claude|codex|both chooses explicitly; a tool
+left out loses SeniorKit's hooks (its other settings stay).
 
 Nothing is written without consent: every change is shown as a diff first. In a terminal
 you confirm each file; elsewhere pass --yes. Content outside the seniorkit markers is
@@ -76,7 +83,7 @@ func addPlanFlags(cmd *cobra.Command, f *planFlags) {
 	cmd.Flags().BoolVarP(&f.yes, "yes", "y", false, "apply all changes without prompting")
 	cmd.Flags().BoolVar(&f.asJSON, "json", false, "print the plan as JSON (schemas/cli-output.v1.json)")
 	cmd.Flags().StringArrayVar(&f.resets, "reset-block", nil,
-		"overwrite hand edits: FILE:BLOCK for CLAUDE.md/AGENTS.md, or a generated FILE such as .claude/agents/backend-reviewer.md or .codex/agents/backend-reviewer.toml (repeatable)")
+		"overwrite hand edits: FILE:BLOCK for CLAUDE.md/AGENTS.md, or a generated FILE such as .claude/settings.json (repeatable)")
 	cmd.Flags().BoolVar(&f.gitHooks, "git-hooks", false,
 		"also install .git/hooks/pre-commit so commits from any tool (Codex, a terminal) run the checks")
 	cmd.Flags().StringVar(&f.agent, "agent", "",
@@ -140,6 +147,7 @@ func runPlan(cmd *cobra.Command, name string, f planFlags) error {
 			printDetection(out, plan.Detection)
 		}
 		if len(plan.Detection.Packs) > 0 {
+			printTeam(out, plan.Team)
 			fmt.Fprintf(out, "Setting up for %s (%s).\n\n", hostNames(plan.Hosts), plan.HostsWhy)
 		}
 		if len(plan.Detection.Packs) == 0 {
@@ -241,6 +249,23 @@ func parseResets(specs []string) (map[string][]string, error) {
 	return out, nil
 }
 
+// printTeam lists the agents the project needs and whose each one is.
+func printTeam(w io.Writer, team []render.Member) {
+	names := make([]string, len(team))
+	for i, m := range team {
+		names[i] = m.Name
+		switch m.Agent {
+		case render.AgentOwn:
+			names[i] += " (yours)"
+		case render.AgentNone:
+			names[i] += " (deleted, kept deleted)"
+		}
+	}
+	fmt.Fprintf(w, "Agent team: %s.\n", strings.Join(names, ", "))
+	fmt.Fprintln(w, "SeniorKit writes a built-in agent for each one that is not yours; /seniorkit:skills finds better agents and skills on the web and installs the ones you approve.")
+	fmt.Fprintln(w)
+}
+
 func printDetection(w io.Writer, det *detect.Result) {
 	if len(det.Packs) == 0 {
 		return
@@ -293,7 +318,11 @@ func describeFile(fp generate.FilePlan, color bool) string {
 		fmt.Fprintf(&b, "%s: skipped (%s)\n", fp.Path, fp.Reason)
 	case generate.StatusUnchanged:
 		if len(fp.Changes) == 1 && fp.Changes[0].Action == merge.KeptDeleted {
-			fmt.Fprintf(&b, "%s: deleted by you, not re-created (run `seniorkit init` to restore it)\n", fp.Path)
+			fmt.Fprintf(&b, "%s: deleted by you, not re-created (to restore it, run: seniorkit init --reset-block %s)\n", fp.Path, fp.Path)
+			break
+		}
+		if fp.Reason != "" {
+			fmt.Fprintf(&b, "%s: %s\n", fp.Path, fp.Reason)
 			break
 		}
 		fmt.Fprintf(&b, "%s: up to date\n", fp.Path)
@@ -383,6 +412,7 @@ type jsonOutput struct {
 	Facets        detect.Facets       `json:"facets"`
 	Evidence      map[string][]string `json:"evidence"`
 	Workspaces    []detect.Workspace  `json:"workspaces,omitempty"`
+	Team          []render.Member     `json:"team"`
 	Hosts         []string            `json:"hosts"`
 	HostsWhy      string              `json:"hostsWhy"`
 	Files         []jsonFile          `json:"files"`
@@ -409,6 +439,7 @@ func writeJSON(w io.Writer, name string, p *generate.Plan, applied []string, pen
 		Facets:        p.Detection.Facets,
 		Evidence:      p.Detection.Evidence,
 		Workspaces:    p.Detection.Workspaces,
+		Team:          nonNil(p.Team),
 		Hosts:         nonNil(p.Hosts),
 		HostsWhy:      p.HostsWhy,
 		Files:         []jsonFile{},
@@ -432,9 +463,9 @@ func writeJSON(w io.Writer, name string, p *generate.Plan, applied []string, pen
 	return enc.Encode(o)
 }
 
-func nonNil(s []string) []string {
+func nonNil[T any](s []T) []T {
 	if s == nil {
-		return []string{}
+		return []T{}
 	}
 	return s
 }

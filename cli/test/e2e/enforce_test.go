@@ -107,51 +107,49 @@ func TestUpdateNeedsInit(t *testing.T) {
 	}
 }
 
-// A facet that goes away removes its skill, unless the user edited it.
-func TestUnselectedSkillIsRemoved(t *testing.T) {
-	dir := copyFixture(t, "react-vite-node-clean")
-	mustInit(t, dir)
-	skill := ".claude/skills/typescript-db-migration/SKILL.md"
-	if !exists(dir, skill) {
-		t.Fatal("skill not generated")
-	}
-	write(t, dir, "package.json", strings.Replace(read(t, dir, "package.json"), `"drizzle-orm"`, `"left-pad"`, 1))
-
-	r := run(t, dir, "update", "--yes")
-	if r.code != 0 || !strings.Contains(r.stdout, skill+": delete") || exists(dir, skill) {
-		t.Fatalf("exit %d, exists=%v\n%s", r.code, exists(dir, skill), r.stdout)
-	}
-	if strings.Contains(read(t, dir, ".seniorkit/state.json"), skill) {
-		t.Fatal("state still lists the removed skill")
-	}
-}
-
-func TestGeneratedFileEditsAndDeletionsAreKept(t *testing.T) {
+// A built-in agent the user edits or replaces (for example with one from the
+// web) becomes theirs: update keeps it, stops tracking it, and stays quiet
+// about it. Skills an earlier version generated are released the same way.
+func TestReplacedAgentBecomesTheUsers(t *testing.T) {
 	dir := copyFixture(t, "go-api-clean")
 	mustInit(t, dir)
-
 	agent := ".claude/agents/backend-reviewer.md"
-	edited := read(t, dir, agent) + "\n- Also check our logging conventions in docs/logging.md.\n"
-	write(t, dir, agent, edited)
-	skill := ".claude/skills/go-db-migration/SKILL.md"
-	if err := os.Remove(filepath.Join(dir, skill)); err != nil {
+	if !strings.Contains(read(t, dir, agent), "name: backend-reviewer") {
+		t.Fatal("no built-in agent after init")
+	}
+	web := "---\nname: backend-reviewer\ndescription: from the web\n---\nweb body\n"
+	write(t, dir, agent, web)
+	skill := ".claude/skills/go-testing/SKILL.md"
+	write(t, dir, skill, "---\nname: go-testing\n---\nold\n")
+	st := read(t, dir, ".seniorkit/state.json")
+	write(t, dir, ".seniorkit/state.json", strings.Replace(st, `"files": {`, `"files": {
+    "`+skill+`": { "hash": "0000" },`, 1))
+
+	for range 2 {
+		r := run(t, dir, "update", "--yes")
+		if r.code != 0 || !strings.Contains(r.stdout, agent+": yours, left alone") || strings.Contains(r.stdout, "kept your edits") {
+			t.Fatalf("exit %d\n%s%s", r.code, r.stdout, r.stderr)
+		}
+	}
+	if read(t, dir, agent) != web || !exists(dir, skill) {
+		t.Fatal("the user's files were changed")
+	}
+	state := read(t, dir, ".seniorkit/state.json")
+	if strings.Contains(state, agent) || strings.Contains(state, skill) {
+		t.Fatalf("state still tracks them:\n%s", state)
+	}
+	r := run(t, dir, "update", "--json", "--dry-run")
+	if !strings.Contains(r.stdout, `"name": "backend-reviewer",`) || !strings.Contains(r.stdout, `"agent": "own"`) || !strings.Contains(r.stdout, `"agent": "builtin"`) {
+		t.Fatalf("team ownership not reported:\n%s", r.stdout)
+	}
+
+	// A built-in agent the user deletes stays deleted.
+	dev := ".claude/agents/backend-dev.md"
+	if err := os.Remove(filepath.Join(dir, dev)); err != nil {
 		t.Fatal(err)
 	}
-
-	r := run(t, dir, "update", "--yes")
-	if r.code != 0 || !strings.Contains(r.stderr, agent+" differs") || !strings.Contains(r.stderr, "--reset-block "+agent) {
-		t.Fatalf("exit %d\n%s%s", r.code, r.stdout, r.stderr)
-	}
-	if read(t, dir, agent) != edited {
-		t.Fatal("hand-edited agent was overwritten")
-	}
-	if exists(dir, skill) || !strings.Contains(r.stdout, skill+": deleted by you, not re-created") {
-		t.Fatalf("deleted skill was re-created\n%s", r.stdout)
-	}
-
-	r = run(t, dir, "update", "--yes", "--reset-block", agent)
-	if r.code != 0 || read(t, dir, agent) == edited {
-		t.Fatalf("reset did not restore the agent: exit %d\n%s", r.code, r.stderr)
+	if r := run(t, dir, "update", "--yes"); r.code != 0 || exists(dir, dev) {
+		t.Fatalf("deleted agent came back: exit %d\n%s", r.code, r.stdout)
 	}
 }
 

@@ -78,7 +78,14 @@ type Plan struct {
 	// and HostsWhy says how they were chosen.
 	Hosts    []string
 	HostsWhy string
-	state    *state.State
+	// Team is the agents the project needs. SeniorKit writes none of them:
+	// /seniorkit:init finds each one and its skills on the web.
+	Team  []render.Member
+	state *state.State
+	// released reports that the state changed without any file changing
+	// (agents and skills an earlier version generated were dropped, or the
+	// hosts changed), so the state must be saved.
+	released bool
 }
 
 // Snapshot is a past detection result from the state file.
@@ -162,14 +169,6 @@ func names(hs []string) string {
 func isDir(root, rel string) bool {
 	info, err := os.Stat(filepath.Join(root, rel))
 	return err == nil && info.IsDir()
-}
-
-// hostOf maps a host to what its agents and skills render for.
-func hostOf(h string) render.Host {
-	if h == host.Codex {
-		return render.Codex
-	}
-	return render.Claude
 }
 
 // Pending reports whether any file would be written.
@@ -268,6 +267,17 @@ func Build(root string, opts Options) (*Plan, error) {
 		groups     []settings.Group
 	}{{host.Claude, settings.Path, settings.Desired()}, {host.Codex, settings.CodexPath, settings.DesiredCodex()}} {
 		if !hasHost(h.host) {
+			// A tool the project was set up for and no longer is (--agent):
+			// take SeniorKit's hooks out of its settings, keep the rest.
+			if slices.Contains(st.Hosts, h.host) {
+				fp, err := planSettingsRemoval(abs, h.path)
+				if err != nil {
+					return nil, err
+				}
+				if fp.Status != StatusUnchanged {
+					plan.Files = append(plan.Files, fp)
+				}
+			}
 			continue
 		}
 		fp, err := planSettings(abs, h.path, h.groups, st)
@@ -277,42 +287,48 @@ func Build(root string, opts Options) (*Plan, error) {
 		plan.Files = append(plan.Files, fp)
 	}
 
-	packSkills, err := assets.Skills(applied, data)
-	if err != nil {
-		return nil, err
-	}
-	// The universal skills come first: the stack skills build on them.
-	skills := append(render.CoreSkills(), packSkills...)
-	set := agentSet(assets, packs, det, skills)
-	set.Business = docs.business
-	var whole []render.File
+	whole, sides := projectSides(assets, packs, det)
+	plan.Team = render.Team(whole, sides, assets.Runs(applied, det.Facets))
+	// SeniorKit's built-in agents are the team's fallback; /seniorkit:skills
+	// may replace them with better ones from the web.
+	wanted := map[string]bool{}
 	for _, h := range plan.Hosts {
-		agents, err := render.Agents(set, hostOf(h))
+		rh := render.Claude
+		if h == host.Codex {
+			rh = render.Codex
+		}
+		agents, err := render.Agents(plan.Team, rh, docs.business)
 		if err != nil {
 			return nil, err
 		}
-		whole = append(whole, agents...)
-		whole = append(whole, render.Skills(skills, hostOf(h))...)
-	}
-	wanted := map[string]bool{}
-	for _, f := range whole {
-		wanted[f.Path] = true
-		fp, err := planWhole(abs, f.Path, f.Content, st, opts)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", f.Path, err)
+		for i, f := range agents {
+			wanted[f.Path] = true
+			fp, owner, err := plan.planAgent(abs, f.Path, f.Content, st, opts)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", f.Path, err)
+			}
+			plan.Files = append(plan.Files, fp)
+			if plan.Team[i].Agent == "" {
+				plan.Team[i].Agent = owner
+			}
 		}
-		plan.Files = append(plan.Files, fp)
 	}
-	// Generated files no longer selected (e.g. a facet went away).
 	for _, p := range slices.Sorted(maps.Keys(st.Files)) {
-		if st.Files[p].Hash == "" || wanted[p] {
-			continue
+		switch {
+		case strings.HasPrefix(p, ".claude/skills/") || strings.HasPrefix(p, ".agents/skills/"):
+			// Earlier versions generated skills. Skills now come from the
+			// web: the old ones are the user's, never deleted.
+			delete(st.Files, p)
+			plan.released = true
+		case (strings.HasPrefix(p, ".claude/agents/") || strings.HasPrefix(p, ".codex/agents/")) && !wanted[p]:
+			// A built-in agent the team no longer needs (a side went away,
+			// or a tool was dropped): removed unless the user changed it.
+			fp, _, err := plan.planAgent(abs, p, nil, st, opts)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", p, err)
+			}
+			plan.Files = append(plan.Files, fp)
 		}
-		fp, err := planWhole(abs, p, nil, st, opts)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", p, err)
-		}
-		plan.Files = append(plan.Files, fp)
 	}
 
 	if fp, ok := planGitHook(abs, opts.GitHooks); ok {
@@ -323,6 +339,9 @@ func Build(root string, opts Options) (*Plan, error) {
 	st.Packs = det.Packs
 	st.Facets = det.Facets
 	st.Workspaces = det.Workspaces
+	if !slices.Equal(st.Hosts, plan.Hosts) {
+		plan.released = true // a new host choice is saved even when no file changes
+	}
 	st.Hosts = plan.Hosts
 	return plan, nil
 }
@@ -333,10 +352,9 @@ func regularFile(root, rel string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
-// agentSet splits the project into its sides. In a monorepo a side covers
-// the packages that provide it: its agents name that stack and those folders.
-// Rules and commands stay in CLAUDE.md, which subagents already load.
-func agentSet(assets *model.Assets, packs []*pack.Pack, det *detect.Result, skills []model.Skill) render.AgentSet {
+// projectSides splits the project into its sides. In a monorepo a side covers
+// the packages that provide it: its agents work in that stack and those folders.
+func projectSides(assets *model.Assets, packs []*pack.Pack, det *detect.Result) (render.Side, []render.Side) {
 	applied := make([]string, len(det.Packs))
 	for i, p := range det.Packs {
 		applied[i] = p.ID
@@ -348,10 +366,8 @@ func agentSet(assets *model.Assets, packs []*pack.Pack, det *detect.Result, skil
 		}
 		return strings.Join(names, " and ")
 	}
-	set := render.AgentSet{
-		Whole:  render.Side{Stack: stack(applied, det.Facets)},
-		Skills: skills,
-	}
+	whole := render.Side{Stack: stack(applied, det.Facets)}
+	var sides []render.Side
 	for _, role := range assets.Roles(applied, det.Facets) {
 		side := render.Side{Role: role}
 		var ids []string
@@ -386,9 +402,9 @@ func agentSet(assets *model.Assets, packs []*pack.Pack, det *detect.Result, skil
 			facets = det.Facets
 		}
 		side.Stack = stack(ids, facets)
-		set.Sides = append(set.Sides, side)
+		sides = append(sides, side)
 	}
-	return set
+	return whole, sides
 }
 
 // toolDirs hold the files SeniorKit generates for each AI tool.
@@ -650,6 +666,33 @@ func planSettings(root, path string, groups []settings.Group, st *state.State) (
 	return fp, nil
 }
 
+// planSettingsRemoval plans taking SeniorKit's hooks out of a settings file
+// for a tool the project no longer uses: the file is deleted only when
+// nothing else is left in it, and its state entry is dropped.
+func planSettingsRemoval(root, path string) (FilePlan, error) {
+	fp := newPlan(root, path)
+	existing, skip, err := readTarget(fp.abs)
+	if err != nil || skip != "" {
+		fp.Status, fp.Reason, fp.keep = StatusSkipped, skip, true
+		return fp, err
+	}
+	if existing == nil {
+		fp.Status = StatusUnchanged
+		return fp, nil
+	}
+	after, unchanged, err := settings.Remove(existing, path)
+	if err != nil {
+		return fp, err
+	}
+	if unchanged {
+		fp.Status, fp.keep = StatusUnchanged, true
+		return fp, nil
+	}
+	fp.setStatus(existing, after)
+	fp.Changes = []merge.Change{{ID: settings.BlockID, Action: merge.Remove}}
+	return fp, nil
+}
+
 // planWhole plans a file SeniorKit generates whole. want is nil when the
 // file is no longer selected. A file the user edited is never overwritten
 // or deleted without --reset-block FILE (or FILE:file).
@@ -696,6 +739,31 @@ func planWhole(root, rel string, want []byte, st *state.State, opts Options) (Fi
 		fp.next = &state.FileInfo{Hash: render.Hash(string(want))}
 	}
 	return fp, nil
+}
+
+// planAgent plans a built-in agent file (want nil: no longer needed). An
+// agent the user edited, replaced (for example with one from the web), or
+// wrote themselves is theirs: it is kept, released from the state so later
+// runs leave it alone silently, and reported as render.AgentOwn. One the
+// user deleted stays deleted (render.AgentNone).
+func (plan *Plan) planAgent(root, rel string, want []byte, st *state.State, opts Options) (FilePlan, string, error) {
+	fp, err := planWhole(root, rel, want, st, opts)
+	if err != nil || len(fp.Changes) == 0 {
+		return fp, render.AgentOwn, err
+	}
+	switch fp.Changes[0].Action {
+	case merge.Conflict:
+		fp.Changes[0].Action = merge.Unchanged
+		fp.Reason = "yours, left alone"
+		if _, tracked := st.Files[rel]; tracked {
+			fp.keep, fp.next = false, nil
+			plan.released = true
+		}
+		return fp, render.AgentOwn, nil
+	case merge.KeptDeleted:
+		return fp, render.AgentNone, nil
+	}
+	return fp, render.AgentBuiltin, nil
 }
 
 // planGitHook plans .git/hooks/pre-commit. ok is false when there is
@@ -811,7 +879,7 @@ func (p *Plan) StackChanged() bool {
 // SaveStack records the detected packs and facets when they are all that
 // changed, so the audit stops reporting the config as stale.
 func (p *Plan) SaveStack() error {
-	if p.Pending() || !p.StackChanged() {
+	if p.Pending() || (!p.StackChanged() && !p.released) {
 		return nil
 	}
 	for _, f := range p.Files {

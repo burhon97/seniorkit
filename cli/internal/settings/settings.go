@@ -117,6 +117,35 @@ func Merge(existing []byte, groups []Group, opts Options) ([]byte, merge.Action,
 	return after, merge.Update, nil
 }
 
+// Remove strips SeniorKit's hooks from existing, for a tool the project is
+// no longer set up for. It keeps everything else: after is nil only when the
+// file held nothing but SeniorKit's hooks, so it can be deleted. Unchanged
+// reports that there was nothing of SeniorKit's to remove.
+func Remove(existing []byte, file string) (after []byte, unchanged bool, err error) {
+	v, err := decode(existing)
+	if err != nil {
+		return nil, false, fmt.Errorf("%s is not valid JSON (%w); fix it and re-run, nothing was written", file, err)
+	}
+	root, ok := v.(*object)
+	if !ok {
+		return nil, false, fmt.Errorf("%s: the top level must be a JSON object; nothing was written", file)
+	}
+	if err := checkShape(root); err != nil {
+		return nil, false, fmt.Errorf("%s: %w; nothing was written", file, err)
+	}
+	if !hasOurs(root) {
+		return existing, true, nil
+	}
+	apply(root, nil)
+	if h, ok := root.get("hooks"); ok && len(h.(*object).keys) == 0 {
+		root.del("hooks")
+	}
+	if len(root.keys) == 0 {
+		return nil, false, nil
+	}
+	return encode(root), false, nil
+}
+
 // checkShape rejects hooks layouts that apply cannot edit safely.
 func checkShape(root *object) error {
 	h, ok := root.get("hooks")
