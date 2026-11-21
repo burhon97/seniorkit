@@ -49,6 +49,9 @@ type FilePlan struct {
 	Before  []byte // nil when the file does not exist
 	After   []byte // nil when the file is deleted
 	Changes []merge.Change
+	// Skill names the fallback skill this file belongs to, if any: a skill
+	// is many files, shown and approved as one.
+	Skill string
 
 	root string
 	mode fs.FileMode
@@ -80,8 +83,13 @@ type Plan struct {
 	HostsWhy string
 	// Team is the agents the project needs. SeniorKit writes none of them:
 	// /seniorkit:init finds each one and its skills on the web.
-	Team  []render.Member
-	state *state.State
+	Team []render.Member
+	// Bundled lists SeniorKit's fallback skills that fit this project, and
+	// which of them the user chose to install.
+	Bundled []BundledSkill
+	// Skills are each team member's installed skills, as its agent lists them.
+	Skills map[string]render.AgentSkills
+	state  *state.State
 	// released reports that the state changed without any file changing
 	// (agents and skills an earlier version generated were dropped, or the
 	// hosts changed), so the state must be saved.
@@ -99,6 +107,10 @@ type Options struct {
 	// Reset maps a file path to block ids whose hand edits may be
 	// overwritten. For whole files, the id is WholeFileID.
 	Reset map[string][]string
+	// Bundled is --bundled-skills: which of SeniorKit's fallback skills to
+	// install ("all", "none", or names separated by commas); empty keeps the
+	// project's saved choice.
+	Bundled string
 	// ToolVersion is recorded in the state file.
 	ToolVersion string
 	// GitHooks installs the git pre-commit hook. An installed SeniorKit hook
@@ -280,7 +292,7 @@ func Build(root string, opts Options) (*Plan, error) {
 			}
 			continue
 		}
-		fp, err := planSettings(abs, h.path, h.groups, st)
+		fp, err := planSettings(abs, h.path, h.groups, st, opts)
 		if err != nil {
 			return nil, err
 		}
@@ -291,13 +303,32 @@ func Build(root string, opts Options) (*Plan, error) {
 	plan.Team = render.Team(whole, sides, assets.Runs(applied, det.Facets))
 	// SeniorKit's built-in agents are the team's fallback; /seniorkit:skills
 	// may replace them with better ones from the web.
+	fits := assets.Skills(applied, det.Facets)
+	selection, err := selectBundled(st.BundledSkills, opts.Bundled, fits)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Equal(selection, st.BundledSkills) {
+		plan.released = true // the choice is saved even when no file changes
+	}
+	st.BundledSkills = selection
+	plan.Bundled = bundledFor(plan.Team, fits, selection)
 	wanted := map[string]bool{}
 	for _, h := range plan.Hosts {
 		rh := render.Claude
 		if h == host.Codex {
 			rh = render.Codex
 		}
-		agents, err := render.Agents(plan.Team, rh, docs.business)
+		own, err := teamSkills(abs, rh)
+		if err != nil {
+			return nil, err
+		}
+		installed, err := plan.planSkills(abs, rh, wanted, st, opts)
+		if err != nil {
+			return nil, err
+		}
+		plan.Skills = memberSkills(plan.Team, plan.Bundled, installed, own)
+		agents, err := render.Agents(plan.Team, rh, docs.business, plan.Skills)
 		if err != nil {
 			return nil, err
 		}
@@ -315,17 +346,20 @@ func Build(root string, opts Options) (*Plan, error) {
 	}
 	for _, p := range slices.Sorted(maps.Keys(st.Files)) {
 		switch {
-		case strings.HasPrefix(p, ".claude/skills/") || strings.HasPrefix(p, ".agents/skills/"):
-			// Earlier versions generated skills. Skills now come from the
-			// web: the old ones are the user's, never deleted.
-			delete(st.Files, p)
-			plan.released = true
-		case (strings.HasPrefix(p, ".claude/agents/") || strings.HasPrefix(p, ".codex/agents/")) && !wanted[p]:
+		case (strings.HasPrefix(p, ".claude/agents/") || strings.HasPrefix(p, ".codex/agents/") ||
+			strings.HasPrefix(p, ".claude/skills/") || strings.HasPrefix(p, ".agents/skills/")) && !wanted[p]:
 			// A built-in agent the team no longer needs (a side went away,
-			// or a tool was dropped): removed unless the user changed it.
+			// or a tool was dropped), or a fallback skill no longer chosen
+			// (a better one came from the web): removed unless the user
+			// changed it.
 			fp, _, err := plan.planAgent(abs, p, nil, st, opts)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", p, err)
+			}
+			for _, dir := range []string{render.Claude.SkillDir + "/", render.Codex.SkillDir + "/"} {
+				if rest, ok := strings.CutPrefix(p, dir); ok {
+					fp.Skill, _, _ = strings.Cut(rest, "/") // shown as one skill, not file by file
+				}
 			}
 			plan.Files = append(plan.Files, fp)
 		}
@@ -343,7 +377,42 @@ func Build(root string, opts Options) (*Plan, error) {
 		plan.released = true // a new host choice is saved even when no file changes
 	}
 	st.Hosts = plan.Hosts
+	if err := plan.checkResets(opts.Reset); err != nil {
+		return nil, err
+	}
 	return plan, nil
+}
+
+// checkResets rejects a --reset-block that names nothing SeniorKit manages
+// here, so a typo is not answered with "Up to date".
+func (p *Plan) checkResets(resets map[string][]string) error {
+	for _, file := range slices.Sorted(maps.Keys(resets)) {
+		i := slices.IndexFunc(p.Files, func(f FilePlan) bool { return f.Path == file })
+		if i < 0 {
+			var managed []string
+			for _, f := range p.Files {
+				managed = append(managed, f.Path)
+			}
+			return fmt.Errorf("--reset-block %s: SeniorKit does not manage that file here; it manages %s", file, strings.Join(managed, ", "))
+		}
+		whole := !slices.ContainsFunc(render.Targets, func(t render.Target) bool { return t.File == file })
+		for _, block := range resets[file] {
+			if whole && block == WholeFileID {
+				continue
+			}
+			if whole {
+				return fmt.Errorf("--reset-block %s:%s: %s is generated whole; use --reset-block %s", file, block, file, file)
+			}
+			if !slices.ContainsFunc(p.Files[i].Changes, func(c merge.Change) bool { return c.ID == block }) {
+				var ids []string
+				for _, c := range p.Files[i].Changes {
+					ids = append(ids, c.ID)
+				}
+				return fmt.Errorf("--reset-block %s:%s: %s has no block %q; its blocks are %s", file, block, file, block, strings.Join(ids, ", "))
+			}
+		}
+	}
+	return nil
 }
 
 // regularFile reports whether rel names a regular file under root.
@@ -646,15 +715,26 @@ func planMarkdown(root string, t render.Target, rules []*model.Rule, data model.
 	return fp, nil
 }
 
-func planSettings(root, path string, groups []settings.Group, st *state.State) (FilePlan, error) {
+func planSettings(root, path string, groups []settings.Group, st *state.State, opts Options) (FilePlan, error) {
 	fp := newPlan(root, path)
 	existing, skip, err := readTarget(fp.root, fp.Path)
 	if err != nil || skip != "" {
 		fp.Status, fp.Reason = StatusSkipped, skip
 		return fp, err
 	}
+	// The state lists the hooks written before as "hook:<command>", next to
+	// the BlockID that says the file was written at all.
+	var previous []string
+	for _, b := range st.Files[path].Blocks {
+		if cmd, ok := strings.CutPrefix(b, hookPrefix); ok {
+			previous = append(previous, cmd)
+		}
+	}
 	written := slices.Contains(st.Files[path].Blocks, settings.BlockID)
-	after, action, err := settings.Merge(existing, groups, settings.Options{Written: written, File: path})
+	if slices.Contains(opts.Reset[path], WholeFileID) {
+		written, previous = false, nil // --reset-block FILE: put every hook back
+	}
+	after, action, err := settings.Merge(existing, groups, settings.Options{Written: written, Previous: previous, File: path})
 	if err != nil {
 		return fp, err
 	}
@@ -663,10 +743,17 @@ func planSettings(root, path string, groups []settings.Group, st *state.State) (
 	if action == merge.KeptDeleted {
 		fp.keep = true
 	} else {
-		fp.next = &state.FileInfo{Blocks: []string{settings.BlockID}}
+		blocks := []string{settings.BlockID}
+		for _, cmd := range settings.Commands(groups) {
+			blocks = append(blocks, hookPrefix+cmd)
+		}
+		fp.next = &state.FileInfo{Blocks: blocks}
 	}
 	return fp, nil
 }
+
+// hookPrefix marks a hook command in a settings file's state entry.
+const hookPrefix = "hook:"
 
 // planSettingsRemoval plans taking SeniorKit's hooks out of a settings file
 // for a tool the project no longer uses: the file is deleted only when
@@ -908,7 +995,11 @@ func (p *Plan) record(f FilePlan) {
 // it, through ".." or a symlinked folder, is an error.
 func (f FilePlan) write() error {
 	if f.Status == StatusDelete {
-		return fsx.RemoveIn(f.root, f.Path)
+		if err := fsx.RemoveIn(f.root, f.Path); err != nil {
+			return err
+		}
+		fsx.RemoveEmptyParentsIn(f.root, f.Path)
+		return nil
 	}
 	return fsx.WriteFileAtomicIn(f.root, f.Path, f.After, f.mode)
 }

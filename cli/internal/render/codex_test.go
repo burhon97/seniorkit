@@ -7,7 +7,7 @@ import (
 
 func TestAgents(t *testing.T) {
 	team := Team(Side{Stack: "Go (chi)"}, []Side{{Role: "backend", Stack: "Go (chi)", Dirs: []string{"api"}}}, true)
-	files, err := Agents(team, Claude, true)
+	files, err := Agents(team, Claude, true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestAgents(t *testing.T) {
 		}
 	}
 
-	general, err := Agents(Team(Side{Stack: "Bash"}, nil, false), Claude, false)
+	general, err := Agents(Team(Side{Stack: "Bash"}, nil, false), Claude, false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestAgents(t *testing.T) {
 
 func TestCodexAgents(t *testing.T) {
 	team := Team(Side{Stack: "Go"}, []Side{{Role: "backend", Stack: "Go"}}, true)
-	files, err := Agents(team, Codex, false)
+	files, err := Agents(team, Codex, false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

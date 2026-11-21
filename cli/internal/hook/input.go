@@ -148,7 +148,8 @@ func (c Commit) adds() bool { return c.AddAll || len(c.AddPaths) > 0 }
 // a conservative tokenizer, not a shell parser: it errs toward seeing a
 // commit, which only costs running the checks. It sees through quoting
 // ("git" commit), wrappers (sudo, time, env), shell keywords (then, do, {),
-// and scripts passed to a shell (sh -c '...', eval).
+// scripts passed to a shell (sh -c '...', eval), and command substitutions
+// ($(...) and backticks, also inside quotes).
 func ParseCommit(cmd string) (Commit, bool) {
 	return parseCommit(cmd, 0)
 }
@@ -322,6 +323,12 @@ func shellCommands(cmd string) [][]word {
 func scripts(words []word) []string {
 	var out []string
 	for i, w := range words {
+		// A command substitution runs even inside double quotes:
+		// echo "$(git add . && git commit -m x)". The word is read again as
+		// a script, where ( ) and backticks split commands.
+		if strings.Contains(w.text, "$(") || strings.Contains(w.text, "`") {
+			out = append(out, w.text)
+		}
 		if i > 0 && words[i-1].text == "eval" {
 			out = append(out, w.text)
 			continue

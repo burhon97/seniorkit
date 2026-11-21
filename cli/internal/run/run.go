@@ -1,6 +1,7 @@
 package run
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -468,13 +469,17 @@ func codexWritable(ctx context.Context, rp repo, home string) []string {
 // probe reads the usage left. For Codex it first asks the app server,
 // which also lists the models the account offers and its plan; older Codex
 // versions fall back to a tiny session.
-func (r *runner) probe(ctx context.Context) {
+func (r *runner) probe(ctx context.Context) error {
 	c, ok := r.opts.Agent.(Codex)
 	if !ok {
-		if u, err := r.opts.Agent.Probe(ctx); err == nil {
+		u, err := r.opts.Agent.Probe(ctx)
+		if errors.Is(err, errNoPlugin) {
+			return err // nothing can be built: say so before any task starts
+		}
+		if err == nil {
 			r.usage = u
 		}
-		return
+		return nil
 	}
 	info, err := c.Discover(ctx)
 	if err == nil {
@@ -486,12 +491,13 @@ func (r *runner) probe(ctx context.Context) {
 		}
 		if info.UsageOK {
 			r.usage = info.Usage
-			return
+			return nil
 		}
 	}
 	if u, err := c.probeSession(ctx); err == nil {
 		r.usage = u
 	}
+	return nil
 }
 
 // choice is the concrete model (and, for Codex, reasoning effort) a tier
@@ -635,7 +641,9 @@ func Preview(ctx context.Context, opts Options) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	r.probe(ctx)
+	if err := r.probe(ctx); err != nil {
+		return nil, err
+	}
 	r.report.Usage = r.usage
 	cands := r.candidates(tasks)
 	if cands == nil {
@@ -706,7 +714,9 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 		r.report.Active = false
 		r.save()
 	}()
-	r.probe(ctx)
+	if err := r.probe(ctx); err != nil {
+		return nil, err
+	}
 	return r.report, r.loop(ctx)
 }
 
@@ -887,7 +897,10 @@ func (r *runner) start(ctx context.Context, t Task, events chan<- workerEvent) e
 		run.ModelWhy = rt.Why
 	}
 	if run.Budget == 0 {
-		run.Budget = rt.Tokens
+		// The safety stop is for runaway sessions. A few cheap tasks measured
+		// before must not turn an ordinary task into one: the allowance is
+		// never below the first guess for the task's size.
+		run.Budget = max(rt.Tokens, tokenGuess[cmp.Or(t.Size, "M")])
 	}
 	// A paused or waiting task continues its own session, so the agents keep
 	// what they already know.
@@ -1143,11 +1156,24 @@ func (r *runner) merge(ctx context.Context, w *worker) {
 		return
 	}
 	// Scan before the user's branch moves, so a secret never lands on it.
-	if res := hook.ScanRange(ctx, r.repo.Root, before, run.Branch); res.Blocked {
-		r.finish(run.ID, StatusChecks, "it was not merged because it adds what looks like a secret; its work is on branch "+run.Branch+": "+short(res.Reason))
+	// The branch is resolved to a commit once, and that commit is both
+	// scanned and merged: the name could point elsewhere a moment later, or
+	// be read by git as something other than a branch.
+	tip, err := r.repo.commitOf(ctx, run.Branch)
+	if err != nil {
+		r.finish(run.ID, StatusFailed, err.Error())
 		return
 	}
-	if err := r.repo.fastForward(ctx, run.Branch); err != nil {
+	switch res := hook.ScanRange(ctx, r.repo.Root, before, tip); {
+	case res.Blocked:
+		r.finish(run.ID, StatusChecks, "it was not merged because it adds what looks like a secret; its work is on branch "+run.Branch+": "+short(res.Reason))
+		return
+	case len(res.Warnings) > 0:
+		// Unchecked work is not merged: here nobody is watching.
+		r.finish(run.ID, StatusChecks, "it was not merged because the secret scan could not run ("+short(strings.Join(res.Warnings, "; "))+"); its work is on branch "+run.Branch)
+		return
+	}
+	if err := r.repo.fastForward(ctx, tip); err != nil {
 		r.finish(run.ID, StatusFailed, err.Error()+"; its work is on branch "+run.Branch)
 		return
 	}
@@ -1508,6 +1534,9 @@ func buildPrompt(a Agent, t Task, decision string, port int, m promptModel) stri
 			"For more, run `seniorkit context \"<what you look for>\"` (it answers from the same map) before searching the code yourself.\n")
 		b.WriteString(m.Context)
 	}
+	b.WriteString("Follow every step of the build, with the agent team: the dev agent builds, test-writer writes the tests, the reviewer reviews, and security-reviewer and qa-engineer run whenever the build's steps call for them. " +
+		"Running unattended, a small task, or keeping files consistent is not a reason to do an agent's work yourself or to skip the review: nobody looks at this change before it is merged onto the user's branch. " +
+		"In your report, name each agent that ran, and for any step you could not do, say which and why.\n")
 	b.WriteString("Save tokens: read docs/business.md and the project rules once and brief each agent with only the parts it needs, do not read the same file twice, and keep agent messages short.\n")
 	if m.Name != "" {
 		fmt.Fprintf(&b, "You and every agent you start run on %s", m.Name)
@@ -1668,7 +1697,9 @@ func allowedTools(scopes []detect.Workspace) []string {
 				}
 			}
 		case f.Has("language", "go"):
-			add("Bash(go:*)", "Bash(gofmt:*)")
+			// govulncheck is the Go pack's dependency audit, which the plan's
+			// checks and the commit hook rely on.
+			add("Bash(go:*)", "Bash(gofmt:*)", "Bash(govulncheck:*)")
 			if f.Has("lint", "golangci-lint") {
 				add("Bash(golangci-lint:*)")
 			}

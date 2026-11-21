@@ -283,3 +283,28 @@ func TestIsLocalEnvFileFollowsTheProjectConvention(t *testing.T) {
 		}
 	}
 }
+
+// Skill docs show insecure code on purpose: variable-name heuristics do not
+// apply there, but a real provider key is still reported.
+func TestSkillDocsUseProviderRulesOnly(t *testing.T) {
+	sc, err := Load(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := []byte("Bad:\n\n```go\npassword := \"hunter2-very-secret-value\"\napiKey := \"abcd1234efgh5678ijkl\"\n```\n")
+	for _, p := range []string{".claude/skills/golang-security/references/secrets.md", "apps/api/.agents/skills/x/SKILL.md"} {
+		if got := sc.ScanFile(p, doc); len(got) != 0 {
+			t.Errorf("%s: %v", p, got)
+		}
+	}
+	if got := sc.ScanFile("docs/secrets.md", doc); len(got) == 0 {
+		t.Error("the same text outside a skill folder is still reported")
+	}
+	key := []byte("token: " + "sk_live_" + "51Mabcdefghijklmnopqrstuvwxyz0123456789ABCD\n")
+	if got := sc.ScanFile(".claude/skills/pay/SKILL.md", key); len(got) == 0 {
+		t.Error("a provider key in a skill doc must be reported")
+	}
+	if got := sc.ScanFile(".claude/skills/pay/run.sh", doc); len(got) == 0 {
+		t.Error("only Markdown is documentation")
+	}
+}

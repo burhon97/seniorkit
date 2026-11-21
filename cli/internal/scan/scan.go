@@ -71,8 +71,11 @@ func Scan(root string) (*FileIndex, error) {
 		return nil, fmt.Errorf("resolve root: %w", err)
 	}
 	info, err := os.Stat(abs)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("%s does not exist", abs)
+	}
 	if err != nil {
-		return nil, fmt.Errorf("stat root: %w", err)
+		return nil, fmt.Errorf("read the project folder: %w", err)
 	}
 	if !info.IsDir() {
 		return nil, fmt.Errorf("%s is not a directory", abs)

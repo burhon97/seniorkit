@@ -29,7 +29,9 @@ prompt="$2"
 st="$FAKE_STATE"
 util=$(cat "$st/util" 2>/dev/null || echo 0.10)
 emit() { printf '{"type":"rate_limit_event","rate_limit_info":{"status":"%s","unifiedWindows":{"five_hour":{"utilization":%s,"resetsAt":4102444800,"status":"%s"},"seven_day":{"utilization":0.10,"resetsAt":4102444800,"status":"allowed"}}}}\n' "$1" "$2" "$1"; }
-if [ "$prompt" = "Reply with OK." ]; then [ -z "$FAKE_NO_USAGE" ] && emit allowed "$util"; echo '{"type":"result","is_error":false,"result":"OK"}'; exit 0; fi
+if [ "$prompt" = "Reply with OK." ]; then
+  [ -n "$FAKE_COMMANDS" ] && echo "{\"type\":\"system\",\"subtype\":\"init\",\"slash_commands\":[$FAKE_COMMANDS]}"
+  [ -z "$FAKE_NO_USAGE" ] && emit allowed "$util"; echo '{"type":"result","is_error":false,"result":"OK"}'; exit 0; fi
 # Never touch anything outside the test's own folder.
 root=$(cd "$(dirname "$st")" && pwd -P)
 case "$(pwd -P)" in "$root"/*) ;; *) echo "fake claude: refusing to run in $(pwd -P)" >&2; exit 3 ;; esac
@@ -635,5 +637,47 @@ func TestInterruptDuringChecksUndoesMerge(t *testing.T) {
 	f.opts.Verify = func(context.Context, string) hook.Result { return hook.Result{} }
 	if s := statuses(f.run(t)); s["T-1"] != StatusMerged {
 		t.Fatalf("next run: %v\n%s", s, f.progress.String())
+	}
+}
+
+// Without SeniorKit's plugin a session would read "/seniorkit:build T-1" as
+// plain text: the run says so before it starts anything.
+func TestRunNeedsThePlugin(t *testing.T) {
+	f := newFixture(t, oneTask)
+	t.Setenv("FAKE_COMMANDS", `"help","code-review:code-review"`)
+	if _, err := Run(t.Context(), f.opts); err == nil || !strings.Contains(err.Error(), "/plugin install seniorkit") {
+		t.Fatalf("run without the plugin: %v", err)
+	}
+	if _, err := Preview(t.Context(), f.opts); err == nil || !strings.Contains(err.Error(), "/seniorkit:build") {
+		t.Fatalf("preview without the plugin: %v", err)
+	}
+	if calls, _ := os.ReadFile(filepath.Join(f.state, "calls")); len(calls) > 0 {
+		t.Fatalf("a task was started:\n%s", calls)
+	}
+	t.Setenv("FAKE_COMMANDS", `"help","seniorkit:build","seniorkit:run"`)
+	if s := statuses(f.run(t)); s["T-1"] != StatusMerged {
+		t.Fatalf("with the plugin: %v\n%s", s, f.progress.String())
+	}
+}
+
+// When the secret scan cannot run, the task is not merged: unattended work
+// is never put on the user's branch unchecked.
+func TestUnscannedTaskIsNotMerged(t *testing.T) {
+	f := newFixture(t, oneTask)
+	// An allowlist that cannot be read makes the scan fail.
+	if err := os.MkdirAll(filepath.Join(f.dir, ".seniorkit", "secrets-allow.yaml", "x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(f.dir, ".seniorkit", "secrets-allow.yaml", "x", "keep"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f.git(t, "add", "-A")
+	f.git(t, "commit", "-qm", "broken allowlist")
+	rep := f.run(t)
+	if s := statuses(rep); s["T-1"] != StatusChecks || !strings.Contains(rep.Tasks[0].Message, "secret scan could not run") {
+		t.Fatalf("statuses %v: %s\n%s", s, rep.Tasks[0].Message, f.progress.String())
+	}
+	if got := f.git(t, "log", "--format=%s"); strings.Contains(got, "T-1") {
+		t.Errorf("an unscanned task landed:\n%s", got)
 	}
 }

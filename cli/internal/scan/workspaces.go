@@ -70,7 +70,10 @@ func discoverWorkspaces(idx *FileIndex) ([]string, error) {
 		for _, f := range idx.files {
 			dir, name := path.Split(f.Path)
 			dir = strings.TrimSuffix(dir, "/")
-			if name == "package.json" && dir != "" && MatchGlob(p, dir) && !slices.ContainsFunc(exclude, func(e string) bool { return MatchGlob(e, dir) }) {
+			// The glob names folders; a folder is a package when it has any
+			// manifest, so a Go or Python service next to the JS packages
+			// (apps/api beside apps/web) is not left out.
+			if slices.Contains(packageManifests, name) && dir != "" && MatchGlob(p, dir) && !slices.ContainsFunc(exclude, func(e string) bool { return MatchGlob(e, dir) }) {
 				add(dir)
 			}
 		}

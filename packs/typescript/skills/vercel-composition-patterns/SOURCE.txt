@@ -1,0 +1,7 @@
+Source: https://github.com/vercel-labs/agent-skills
+Commit: 063bee94c3f4
+License: MIT. Upstream states it in its README ("## License" / "MIT") and in
+this skill's SKILL.md frontmatter (license: MIT, author: vercel). Upstream
+publishes no LICENSE file and no copyright line, so none is reproduced here;
+the copyright belongs to the skill's authors at Vercel.
+Bundled unchanged by SeniorKit.

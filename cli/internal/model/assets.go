@@ -50,6 +50,7 @@ type conditional struct {
 
 // Assets holds the compiled verify commands, audits, sides, and run conditions of every pack.
 type Assets struct {
+	skills []skillEntry
 	verify []verifyEntry
 	audits []auditEntry
 	roles  []roleEntry
@@ -121,6 +122,14 @@ func NewAssets(packs []*pack.Pack) (*Assets, error) {
 			} else {
 				a.runs = append(a.runs, roleEntry{pack: p.ID, when: c.when})
 			}
+		}
+		for _, sk := range p.Skills {
+			c, err := compile(p.ID, p.ID+" skill "+sk.Name, sk.When, "")
+			if err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			a.skills = append(a.skills, skillEntry{Skill: Skill{Pack: p.ID, Name: sk.Name, Core: sk.Core, OnDemand: sk.OnDemand, Side: sk.Side}, when: c.when})
 		}
 		for _, role := range pack.Roles {
 			when, ok := p.Roles[role]
@@ -197,6 +206,32 @@ func (a *Assets) Audits(applied []string, d Data) ([]Audit, error) {
 		out = append(out, Audit{Pack: v.pack, Argv: strings.Fields(s), Format: v.format, Files: v.files})
 	}
 	return out, nil
+}
+
+// Skill is a bundled fallback skill that applies to a project.
+type Skill struct {
+	Pack     string
+	Name     string
+	Core     []string // agent kinds that preload it
+	OnDemand []string // agent kinds that load it when needed
+	Side     string   // empty: every side
+}
+
+type skillEntry struct {
+	Skill
+	when Expr
+}
+
+// Skills returns the bundled skills of the applied packs whose condition
+// holds for these facets, in pack order.
+func (a *Assets) Skills(applied []string, facets map[string][]string) []Skill {
+	var out []Skill
+	for _, s := range a.skills {
+		if slices.Contains(applied, s.Pack) && s.when.Eval(facets) {
+			out = append(out, s.Skill)
+		}
+	}
+	return out
 }
 
 // Runs reports whether an applied pack says the project runs as an app or

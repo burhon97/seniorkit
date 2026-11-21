@@ -95,12 +95,36 @@
         "smart-contract": { "type": "string" }
       }
     },
+    "skills": {
+      "description": "Fallback agent skills this pack bundles, each a folder skills/<name>/ with a SKILL.md. SeniorKit installs one only when asked (the web search found nothing better, or is not available) and lists it in the agents that load it: core skills are preloaded by the agent, on_demand ones are loaded when a task touches their topic.",
+      "type": "array",
+      "maxItems": 24,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "anyOf": [{ "required": ["core"] }, { "required": ["on_demand"] }],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" },
+          "core": { "$ref": "#/$defs/agentKinds" },
+          "on_demand": { "$ref": "#/$defs/agentKinds" },
+          "side": { "description": "Only for this side's dev and reviewer, and for the whole-project agents when the project has the side. Omitted: every side.", "enum": ["frontend", "backend", "mobile", "smart-contract"] },
+          "when": { "type": "string" }
+        }
+      }
+    },
     "runs": {
       "description": "Facet condition under which projects of this pack run as an app or API that a QA engineer can start and test (empty = always). Omitted: never, as for scripts, schemas, and libraries.",
       "type": "string"
     }
   },
   "$defs": {
+    "agentKinds": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["dev", "reviewer", "security", "test", "qa"] }
+    },
     "slug": { "type": "string", "pattern": "^[a-z][a-z0-9_-]*$" },
     "nonEmpty": { "type": "string", "minLength": 1 },
     "condition": {

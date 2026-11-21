@@ -202,7 +202,7 @@ func ScanRange(ctx context.Context, root, from, to string) Result {
 		res.warn("secret scan skipped: %v", err)
 		return res
 	}
-	names, err := git(ctx, root, "-c", "core.quotePath=false", "diff", "--name-only", "--diff-filter=AM", "-z", from, to)
+	names, err := git(ctx, root, "-c", "core.quotePath=false", "diff", "--name-only", "--diff-filter=AM", "-z", "--end-of-options", from, to, "--")
 	if err != nil {
 		res.warn("could not list the changed files, secret scan skipped: %v", err)
 		return res
@@ -216,7 +216,7 @@ func ScanRange(ctx context.Context, root, from, to string) Result {
 	if len(env) > 0 {
 		res.block(fmt.Sprintf("SeniorKit blocked this change: it includes local env file(s) %s, which hold secrets.", strings.Join(env, ", ")))
 	}
-	diff, err := git(ctx, root, "-c", "core.quotePath=false", "diff", "-U0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", from, to)
+	diff, err := git(ctx, root, "-c", "core.quotePath=false", "diff", "-U0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", "--end-of-options", from, to, "--")
 	if err != nil {
 		res.warn("could not read the diff, secret scan skipped: %v", err)
 		return res

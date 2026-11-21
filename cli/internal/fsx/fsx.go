@@ -128,6 +128,9 @@ func WriteFileAtomicIn(root, rel string, data []byte, perm fs.FileMode) (err err
 	}
 	tmpName := filepath.Join(filepath.Dir(name), "."+filepath.Base(name)+".seniorkit-"+rand.Text())
 	tmp, err := r.OpenFile(tmpName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, fs.ErrPermission) {
+		return fmt.Errorf("cannot write %s: no permission to write in its folder: %w", rel, fs.ErrPermission)
+	}
 	if err != nil {
 		return fmt.Errorf("create temp file: %w", err)
 	}
@@ -153,6 +156,21 @@ func WriteFileAtomicIn(root, rel string, data []byte, perm fs.FileMode) (err err
 		return fmt.Errorf("rename into %s: %w", rel, err)
 	}
 	return nil
+}
+
+// RemoveEmptyParentsIn removes the folders above root/rel that are now
+// empty, up to but not including root. A folder with anything in it stays.
+func RemoveEmptyParentsIn(root, rel string) {
+	r, err := os.OpenRoot(root)
+	if err != nil {
+		return
+	}
+	defer func() { _ = r.Close() }()
+	for dir := filepath.Dir(filepath.FromSlash(rel)); dir != "." && dir != string(filepath.Separator); dir = filepath.Dir(dir) {
+		if r.Remove(dir) != nil { // not empty, or not ours to remove
+			return
+		}
+	}
 }
 
 // SymlinkedParent returns the first directory on the way to root/rel that

@@ -2,6 +2,7 @@ package pack
 
 import (
 	"io/fs"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -122,5 +123,68 @@ func TestLoadInvalid(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Every bundled fallback skill is declared by its pack, has a SKILL.md whose
+// name is its folder, and says where it came from; a third-party one carries
+// its license.
+func TestBundledSkills(t *testing.T) {
+	packs, err := LoadAll(Embedded())
+	if err != nil {
+		t.Fatal(err)
+	}
+	total := 0
+	for _, p := range packs {
+		declared := map[string]bool{}
+		for _, s := range p.Skills {
+			declared[s.Name] = true
+			total++
+			files, err := SkillFiles(Embedded(), p.ID, s.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			has := map[string]string{}
+			for _, f := range files {
+				has[f.Path] = string(f.Content)
+			}
+			md := has["SKILL.md"]
+			if !strings.Contains(md, "\nname: "+s.Name+"\n") || !strings.Contains(md, "\ndescription:") {
+				t.Errorf("%s/%s: SKILL.md needs name: %s and a description", p.ID, s.Name, s.Name)
+			}
+			if strings.Contains(md, "allowed-tools:") {
+				t.Errorf("%s/%s: a bundled skill must not pre-approve tools", p.ID, s.Name)
+			}
+			if src, ok := has["SOURCE.txt"]; ok && strings.Contains(src, "(MIT)") && has["LICENSE"] == "" {
+				t.Errorf("%s/%s: a third-party skill needs its LICENSE", p.ID, s.Name)
+			}
+			if _, ok := has["SOURCE.txt"]; !ok && !strings.Contains(md, "author: local") {
+				t.Errorf("%s/%s: SOURCE.txt is missing", p.ID, s.Name)
+			}
+		}
+		// An agent reads every core SKILL.md each time it starts: keep that
+		// under about 25k tokens per agent kind.
+		const maxCoreBytes = 100 << 10
+		for _, kind := range []string{AgentDev, AgentReviewer, AgentSecurity, AgentTest, AgentQA} {
+			size := 0
+			for _, s := range p.Skills {
+				if slices.Contains(s.Core, kind) {
+					data, _ := fs.ReadFile(Embedded(), p.ID+"/"+SkillsDir+"/"+s.Name+"/SKILL.md")
+					size += len(data)
+				}
+			}
+			if size > maxCoreBytes {
+				t.Errorf("%s: the %s agent preloads %d KB of skills, budget %d KB", p.ID, kind, size>>10, maxCoreBytes>>10)
+			}
+		}
+		entries, _ := fs.ReadDir(Embedded(), p.ID+"/"+SkillsDir)
+		for _, e := range entries {
+			if !declared[e.Name()] {
+				t.Errorf("%s/skills/%s is not declared in pack.yaml", p.ID, e.Name())
+			}
+		}
+	}
+	if total == 0 {
+		t.Fatal("no bundled skills found")
 	}
 }

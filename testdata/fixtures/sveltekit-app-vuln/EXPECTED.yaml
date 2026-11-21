@@ -12,6 +12,7 @@ findings:
   - { check: ai.no-hooks, file: "", line: 0 }
   - { check: quality.no-ci, file: "", line: 0 }
   - { check: quality.no-tests, file: "", line: 0 }
+  - { check: security.missing-env-example, file: "", line: 0 }
   - { check: security.missing-lockfile, file: "", line: 0 }
   - { check: typescript.no-linter, file: "", line: 0 }
   - { check: typescript.no-security-headers, file: "", line: 0 }
@@ -19,3 +20,4 @@ findings:
   - { check: typescript.svelte-html, file: "src/routes/post/+page.svelte", line: 5 }
   - { check: typescript.sveltekit-public-secret, file: "src/lib/config.ts", line: 1 }
   - { check: typescript.sveltekit-public-secret, file: "src/lib/config.ts", line: 3 }
+  - { check: typescript.vite-public-secret, file: "src/lib/payments.ts", line: 2 }

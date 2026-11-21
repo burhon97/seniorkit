@@ -614,6 +614,51 @@ checks:
     regex:
       files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx"]
       pattern: '(?i)\b(?:const|let|var)\s+\w*(?:token|secret|nonce|salt|otp|password|verifier)\w*\s*=[^;\n]*\bMath\.random\('
+  - id: typescript.token-in-web-storage
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: Token or password stored in localStorage or sessionStorage
+    when: 'framework in ["react", "next", "vue", "nuxt", "angular", "svelte", "sveltekit", "vite"] && framework != "react-native"'
+    fix: "Keep the session in an httpOnly, Secure, SameSite cookie set by the server, or keep the token in memory; any script on the page (one XSS, one compromised dependency) can read web storage."
+    regex:
+      files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.vue", "**/*.svelte"]
+      # The key as a string or a constant: setItem('auth_token', ...), setItem(TOKEN_KEY, ...).
+      pattern: '(?i)\b(?:localStorage|sessionStorage)\.setItem\(\s*(?:[''"`][^''"`\n]*|[\w.]*)(?:token|password|passwd|secret|api_?key|credential|jwt)'
+      # Anti-forgery and push tokens are not credentials.
+      unless: '(?i)csrf|xsrf|push_?(?:notification)?_?token|fcm_?token'
+  - id: typescript.cleartext-url
+    category: security
+    severity: medium
+    confidence: 0.6
+    title: HTTP (not HTTPS) URL used for API requests
+    when: 'framework in ["react", "next", "vue", "nuxt", "angular", "svelte", "sveltekit", "vite"] && framework != "react-native"'
+    fix: "Use https://; plain HTTP exposes tokens and data on the network, and browsers block it from an HTTPS page."
+    regex:
+      files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.vue", "**/*.svelte"]
+      # A named host (a letter in its first label), so localhost, 127.0.0.1, and LAN IPs are not reported.
+      pattern: '(?:\bfetch\(|\baxios\.(?:get|post|put|delete|patch|request|create)\(\s*\{?[^\n]*?|\bbaseURL\s*:|\bbaseUrl\s*:|\b(?:API|BASE|SERVER)_URL\s*=)\s*[''"`]http://[a-z0-9-]*[a-z][a-z0-9-]*\.[a-z]'
+      unless: 'http://localhost\b|\.(?:test|local|localhost|internal)\b'
+  - id: typescript.insecure-random
+    category: security
+    severity: medium
+    confidence: 0.7
+    title: Token or secret from Math.random()
+    when: 'framework != "react-native"'
+    fix: "Use `crypto.randomUUID()` or `crypto.getRandomValues()` (in Node also `crypto.randomBytes`); Math.random() is predictable."
+    regex:
+      files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.vue", "**/*.svelte"]
+      pattern: '(?i)\b(?:const|let|var)\s+\w*(?:token|secret|nonce|salt|otp|password|verifier)\w*\s*=[^;\n]*\bMath\.random\('
+  - id: typescript.vite-public-secret
+    category: security
+    severity: high
+    confidence: 0.8
+    title: Secret exposed to the browser through a VITE_ variable
+    when: 'framework == "vite" && framework != "react-native"'
+    fix: "Keep the secret on a server and call it from the app; every VITE_ value is compiled into the JavaScript bundle that browsers download."
+    regex:
+      files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.vue", "**/*.svelte", ".env.example", ".env.production", ".env.development"]
+      pattern: 'VITE_[A-Z0-9_]*(?:SECRET|PRIVATE|PASSWORD|SERVICE_ROLE)'
   - id: typescript.nest-no-validation-pipe
     category: security
     severity: medium
@@ -1026,3 +1071,14 @@ rules:
     level: must
     when: "(language == \"typescript\" || framework in [\"react\", \"next\", \"vue\", \"nuxt\", \"angular\", \"svelte\", \"sveltekit\", \"express\", \"fastify\", \"nestjs\"] || !(framework in [\"laravel\", \"symfony\", \"wordpress\", \"django\", \"flask\"]))"
     text: "Test the rejection path of every validated input and every authorization check, not only the happy path."
+# Fallback agent skills (skills/<name>/) for the frontend side, used when the
+# web search finds nothing better or is not available: `core` agents preload
+# the skill, `on_demand` agents load it when a task touches its topic. From
+# vercel-labs/agent-skills and schalkneethling/webdev-agent-skills (MIT); see
+# each SOURCE.txt.
+skills:
+  - { name: vercel-react-best-practices, side: frontend, core: [dev, reviewer], when: 'framework in ["react", "next"]' }
+  - { name: vercel-composition-patterns, side: frontend, core: [dev], on_demand: [reviewer], when: 'framework in ["react", "next"]' }
+  - { name: frontend-security, side: frontend, core: [reviewer, security], on_demand: [dev] }
+  - { name: frontend-testing, side: frontend, core: [test], on_demand: [dev, qa] }
+  - { name: semantic-html, side: frontend, on_demand: [dev, reviewer] }

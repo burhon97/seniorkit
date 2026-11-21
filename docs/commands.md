@@ -4,6 +4,44 @@
 
 Global exit codes: 0 success, 1 error. Commands list their own codes below.
 
+## `seniorkit agent`
+
+Install an agent that was reviewed outside the project
+
+### `seniorkit agent add`
+
+Install a reviewed agent FILE as one of the project's team members
+
+Installs the agent in FILE (a Markdown agent with frontmatter, usually a temporary download
+that /seniorkit:skills reviewed and found clearly better than the built-in one) as the team
+member named by --as: .claude/agents/<member>.md for Claude Code, .codex/agents/<member>.toml
+for Codex, whichever the project is set up for.
+
+It keeps the agent's prompt and its description, tools, and color, names it after the member so
+the SeniorKit commands find it by role, sets model: inherit so it runs on the session's or the
+task's model, and lists the member's installed core skills so it starts with them loaded.
+Hooks, permission modes, MCP servers, and every other key are dropped. It refuses a file that
+holds a real provider key, and an agent you already made your own unless --replace is given.
+
+From then on the agent is yours: seniorkit update leaves it alone. To go back to the built-in
+one: seniorkit init --reset-block .claude/agents/<member>.md
+
+Exit codes: 0 installed, 1 error (nothing is written).
+
+```text
+seniorkit agent add FILE [flags]
+```
+
+Flags:
+
+```text
+      --as string       the team member it becomes, e.g. backend-dev (required)
+      --commit string   the commit it was reviewed at
+  -C, --dir string      project root (default ".")
+      --replace         overwrite an agent you already made your own
+      --source string   where it came from (a URL), noted at the end of the agent file
+```
+
 ## `seniorkit audit`
 
 Score the project's AI setup, security, and quality, with fixes
@@ -192,9 +230,11 @@ before a commit: in .claude/ for Claude Code, in .codex/ for Codex.
 It also works out the agent team the project needs (a developer and a reviewer per side,
 a security reviewer, a test writer, and a QA engineer when the project runs as an app) and
 writes a built-in agent for each (.claude/agents/, .codex/agents/), so the team works
-offline. /seniorkit:init then searches the web for better agents and for skills, reviews
-them, and installs only the ones you approve. An agent you edit or replace is yours:
-SeniorKit leaves it alone.
+offline. /seniorkit:init then searches the web for agents and skills, compares what it
+finds, and installs the best ones after you approve; each agent then lists its own skills.
+For Go and TypeScript frontends SeniorKit also carries a reviewed fallback skill set, used
+where the search finds nothing better, or with --bundled-skills all when there is no web
+search. An agent or skill you edit or replace is yours: SeniorKit leaves it alone.
 
 SeniorKit sets the project up for the AI tool it runs in: started from Claude Code it
 writes the Claude Code files, from Codex the Codex files. A project already set up for one
@@ -217,6 +257,10 @@ Flags:
 ```text
       --agent string              the AI tools to set up: claude, codex, or both (default: the
                                   one SeniorKit runs in, plus those already set up)
+      --bundled-skills string     install SeniorKit's fallback skills, for when the web search
+                                  found nothing better or is not available: all, none, or
+                                  names separated by commas (default: the project's saved
+                                  choice, none at first)
   -C, --dir string                project root (default ".")
       --dry-run                   show the changes without writing
       --git-hooks                 also install .git/hooks/pre-commit so commits from any tool
@@ -356,6 +400,54 @@ Flags:
       --dry-run        show what would be installed without writing
 ```
 
+## `seniorkit skill`
+
+Install an agent skill that was reviewed outside the project
+
+### `seniorkit skill add`
+
+Install a reviewed skill from FOLDER and give it to team members
+
+Installs the skill in FOLDER (the folder that holds its SKILL.md, usually a temporary
+download that /seniorkit:skills reviewed) into the project: .claude/skills/<name>/ for Claude
+Code, .agents/skills/<name>/ for Codex, whichever the project is set up for.
+
+It installs documents only (Markdown, text, JSON, YAML, TOML) unless --with-scripts is given,
+never follows symlinks, leaves out evals/ and .git/, keeps only the descriptive keys of
+SKILL.md's frontmatter (name, description, license, metadata, compatibility, version,
+author: a skill must not approve tools, pick a model, or register hooks for itself), refuses
+a file that holds a real provider key, and never overwrites a skill that is already there
+unless --replace is given.
+
+--for names the team members that preload the skill every time they start, --on-demand the
+members that load it when a task touches its topic. They are recorded in .seniorkit/team.json;
+run seniorkit update afterwards and each built-in agent lists its skills.
+
+Exit codes: 0 installed, 1 error (nothing is written).
+
+```text
+seniorkit skill add FOLDER [flags]
+```
+
+Flags:
+
+```text
+      --commit string          the commit it was reviewed at, written to SOURCE.txt
+  -C, --dir string             project root (default ".")
+      --exclude strings        files to leave out: globs on the path or the file name, or a folder
+      --for strings            team members that preload it, e.g. backend-dev,backend-reviewer
+      --json                   print the result as JSON
+      --name string            the skill's name, which is also its folder (default: the name
+                               in SKILL.md)
+      --on-demand strings      team members that load it when a task touches its topic
+      --remove-lines strings   leave out lines the review advised against: path:from-to,
+                               counted in the downloaded file, e.g. SKILL.md:40-52
+      --replace                overwrite a skill of the same name that is already installed
+      --source string          where it came from (a URL), written to SOURCE.txt
+      --with-scripts           also install files that are not documents (scripts); only after
+                               the user approved each one
+```
+
 ## `seniorkit update`
 
 Refresh the generated config after the project's stack changed
@@ -375,6 +467,10 @@ Flags:
 ```text
       --agent string              the AI tools to set up: claude, codex, or both (default: the
                                   one SeniorKit runs in, plus those already set up)
+      --bundled-skills string     install SeniorKit's fallback skills, for when the web search
+                                  found nothing better or is not available: all, none, or
+                                  names separated by commas (default: the project's saved
+                                  choice, none at first)
   -C, --dir string                project root (default ".")
       --dry-run                   show the changes without writing
       --git-hooks                 also install .git/hooks/pre-commit so commits from any tool

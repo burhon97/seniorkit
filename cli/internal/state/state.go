@@ -39,6 +39,10 @@ type State struct {
 	// ProjectID identifies the project in uploaded reports. It is generated
 	// on the first `audit --upload`, so every clone uploads to one history.
 	ProjectID string `json:"projectId,omitempty"`
+	// BundledSkills are the fallback skills from SeniorKit's packs the user
+	// chose to install (--bundled-skills): names, or "*" for every one that
+	// fits the stack. Empty: none, skills come from the web only.
+	BundledSkills []string `json:"bundledSkills,omitempty"`
 }
 
 // FileInfo records what SeniorKit owns in one file: managed block ids for

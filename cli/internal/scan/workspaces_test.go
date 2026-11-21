@@ -61,6 +61,19 @@ func TestWorkspaces(t *testing.T) {
 			want: []string{"apps/web", "apps/x/api"},
 		},
 		{
+			name: "a JS workspace glob also names packages in other languages",
+			files: map[string]string{
+				"package.json":             `{"private":true}`,
+				"pnpm-workspace.yaml":      "packages:\n  - 'apps/*'\n",
+				"apps/web/package.json":    `{}`,
+				"apps/api/go.mod":          "module api\n",
+				"apps/jobs/pyproject.toml": "[project]\nname = \"jobs\"\n",
+				"apps/notes/readme.md":     "x",          // no manifest: not a package
+				"services/x/go.mod":        "module x\n", // outside the glob
+			},
+			want: []string{"apps/api", "apps/jobs", "apps/web"},
+		},
+		{
 			name: "no root manifest: top-level packages",
 			files: map[string]string{
 				"frontend/package.json": `{}`,

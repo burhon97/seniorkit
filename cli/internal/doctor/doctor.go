@@ -84,6 +84,8 @@ func Run(ctx context.Context, root string, opts Options) []Check {
 	case opts.MinVersion != "" && !buildinfo.AtLeast(v, opts.MinVersion):
 		add("cli-version", StatusFail, fmt.Sprintf("seniorkit %s is older than the required %s", v, opts.MinVersion),
 			"brew upgrade seniorkit, or go install github.com/burhon97/senior-kit/cli/cmd/seniorkit@latest")
+	case opts.MinVersion != "" && buildinfo.Development(v):
+		add("cli-version", StatusOK, fmt.Sprintf("seniorkit %s (a development build: not compared with the required %s)", v, opts.MinVersion), "")
 	default:
 		add("cli-version", StatusOK, "seniorkit "+v, "")
 	}
@@ -132,10 +134,10 @@ func Run(ctx context.Context, root string, opts Options) []Check {
 	}
 
 	if slices.Contains(hosts, host.Claude) {
-		out = append(out, hooksCheck(root, "hooks", settings.Path, settings.Desired(), "Claude Code"))
+		out = append(out, hooksCheck(root, "hooks", settings.Path, settings.Desired(), "Claude Code", st))
 	}
 	if slices.Contains(hosts, host.Codex) {
-		c := hooksCheck(root, "hooks:codex", settings.CodexPath, settings.DesiredCodex(), "Codex")
+		c := hooksCheck(root, "hooks:codex", settings.CodexPath, settings.DesiredCodex(), "Codex", st)
 		if c.Status == StatusOK {
 			c.Message += "; Codex runs them once you trust them (/hooks in Codex)"
 		}
@@ -159,7 +161,7 @@ func Healthy(cs []Check) bool {
 	return !slices.ContainsFunc(cs, func(c Check) bool { return c.Status == StatusFail })
 }
 
-func hooksCheck(root, id, path string, desired []settings.Group, tool string) Check {
+func hooksCheck(root, id, path string, desired []settings.Group, tool string, st *state.State) Check {
 	c := Check{ID: id}
 	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path))) //nolint:gosec // G304: fixed path under root
 	if errors.Is(err, fs.ErrNotExist) {
@@ -197,9 +199,20 @@ func hooksCheck(root, id, path string, desired []settings.Group, tool string) Ch
 			}
 		}
 	}
-	if len(missing) > 0 {
+	// A hook the state file says SeniorKit wrote, and that is gone, was
+	// removed by the user: update keeps it removed, so it is a warning.
+	// With every hook gone nothing enforces the rules: that stays a failure.
+	removedByUser := st != nil && len(missing) < len(settings.Commands(desired)) && !slices.ContainsFunc(missing, func(name string) bool {
+		return !slices.Contains(st.Files[path].Blocks, "hook:"+settings.CommandPrefix+name)
+	})
+	switch {
+	case len(missing) > 0 && removedByUser:
+		c.Status, c.Message = StatusWarn, "hooks you removed, so they do not run: "+strings.Join(missing, ", ")
+		c.Fix = "to put them back: seniorkit update --reset-block " + path
+		return c
+	case len(missing) > 0:
 		c.Status, c.Message = StatusFail, "hooks not registered: "+strings.Join(missing, ", ")
-		c.Fix = "seniorkit update (if you removed them on purpose, this is expected)"
+		c.Fix = "seniorkit update"
 		return c
 	}
 	c.Status, c.Message = StatusOK, tool+": secret-scan, pre-commit, and dep-audit hooks registered"

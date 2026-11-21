@@ -147,7 +147,23 @@ func (s *Scanner) ScanFile(name string, content []byte) []Finding {
 	if committedEnv && devEnvFiles[path.Base(name)] {
 		return s.scan(name, content, providerRules())
 	}
+	// An installed skill is documentation that shows insecure code as
+	// counter-examples (`password := "hunter2"`); only a real provider key
+	// there is a leak.
+	if isSkillDoc(name) {
+		return s.scan(name, content, providerRules())
+	}
 	return s.scan(name, content, Rules)
+}
+
+// isSkillDoc reports a Markdown file of an agent skill: .claude/skills/ or
+// .agents/skills/, at the root or in a package.
+func isSkillDoc(name string) bool {
+	if !strings.HasSuffix(name, ".md") {
+		return false
+	}
+	p := "/" + name
+	return strings.Contains(p, "/.claude/skills/") || strings.Contains(p, "/.agents/skills/")
 }
 
 // devEnvFiles are the committed env defaults for development and tests.
