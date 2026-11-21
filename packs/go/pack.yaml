@@ -112,36 +112,9 @@ dep_audit:
 # Project sides this pack provides; each gets a <side>-dev and <side>-reviewer agent.
 roles:
   backend: "router || database || db_access"
-# The senior skill set of each role (see skills in the schema).
-skills:
-  - id: go-http-endpoint
-    template: templates/skills/go-http-endpoint.md
-    when: "router"
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: go-db-migration
-    template: templates/skills/go-db-migration.md
-    when: "migrations"
-    role: backend
-  - id: go-errors-observability
-    template: templates/skills/go-errors-observability.md
-    role: backend
-  - id: go-concurrency
-    template: templates/skills/go-concurrency.md
-    role: backend
-  - id: go-testing
-    template: templates/skills/go-testing.md
-    role: backend
-    agents: [dev, reviewer, test]
-  - id: go-security
-    template: templates/skills/go-security.md
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: go-api-qa
-    template: templates/skills/go-api-qa.md
-    when: "router"
-    role: backend
-    agents: [qa]
+# The QA engineer is part of the team only when the project runs as an app or
+# API (empty = always): `runs` is the facet condition for that.
+runs: 'router'
 # Audit checks (see checks in the schema). The Go AST checks are built in (go.*).
 checks:
   - id: go.deprecated-jwt

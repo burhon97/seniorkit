@@ -368,38 +368,9 @@ verify:
 # network. rust.vulnerable-dependency catches the best-known versions in Cargo.lock offline.
 roles:
   backend: ""
-skills:
-  - id: rust-api-endpoint
-    template: templates/skills/rust-api-endpoint.md
-    when: 'app == "web"'
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: rust-database
-    template: templates/skills/rust-database.md
-    when: "db_access"
-    role: backend
-  - id: rust-ownership-unsafe
-    template: templates/skills/rust-ownership-unsafe.md
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: rust-async-concurrency
-    template: templates/skills/rust-async-concurrency.md
-    role: backend
-  - id: rust-errors-observability
-    template: templates/skills/rust-errors-observability.md
-    role: backend
-  - id: rust-testing
-    template: templates/skills/rust-testing.md
-    role: backend
-    agents: [dev, reviewer, test]
-  - id: rust-security
-    template: templates/skills/rust-security.md
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: rust-qa
-    template: templates/skills/rust-qa.md
-    role: backend
-    agents: [qa]
+# The QA engineer is part of the team only when the project runs as an app or
+# API (empty = always): `runs` is the facet condition for that.
+runs: ''
 # Audit checks (see checks in the schema). Patterns are RE2 over the whole file, so anchors need (?m).
 # Source checks skip docs, examples, benches, fuzz targets, build scripts, build output, vendored
 # crates, and #[cfg(test)] items (the core drops matches inside them unless tests: true).

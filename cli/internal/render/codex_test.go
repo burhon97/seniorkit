@@ -3,16 +3,57 @@ package render
 import (
 	"strings"
 	"testing"
-
-	"github.com/burhon97/senior-kit/cli/internal/model"
 )
 
-func TestCodexAgents(t *testing.T) {
-	skills := []model.Skill{
-		{ID: "go-testing", Role: "backend", Agents: []string{"dev", "test"}, Body: "---\nname: go-testing\ndescription: Tests.\n---\nbody"},
-		{Pack: "go", ID: "go-api-qa", Role: "backend", Agents: []string{"qa"}, Body: "---\nname: go-api-qa\ndescription: QA.\n---\nbody"},
+func TestAgents(t *testing.T) {
+	team := Team(Side{Stack: "Go (chi)"}, []Side{{Role: "backend", Stack: "Go (chi)", Dirs: []string{"api"}}}, true)
+	files, err := Agents(team, Claude, true)
+	if err != nil {
+		t.Fatal(err)
 	}
-	files, err := Agents(AgentSet{Whole: Side{Stack: "Go"}, Sides: []Side{{Role: "backend", Stack: "Go"}}, Skills: skills}, Codex)
+	if len(files) != len(team) {
+		t.Fatalf("%d agents for %d members", len(files), len(team))
+	}
+	byPath := map[string]string{}
+	for _, f := range files {
+		byPath[f.Path] = string(f.Content)
+	}
+	dev := byPath[".claude/agents/backend-dev.md"]
+	for _, want := range []string{"name: backend-dev\n", "hands off to backend-reviewer", "`api/`", "Go (chi)", "CLAUDE.md is already in your context", "lists for `backend-dev`", "`docs/business.md`", "never commit, push"} {
+		if !strings.Contains(dev, want) {
+			t.Errorf("backend-dev lacks %q", want)
+		}
+	}
+	if !strings.Contains(byPath[".claude/agents/backend-reviewer.md"], "after backend-dev finishes") {
+		t.Error("reviewer does not name its dev")
+	}
+	if _, ok := byPath[".claude/agents/qa-engineer.md"]; !ok {
+		t.Error("no qa-engineer")
+	}
+	for p, c := range byPath {
+		// Built-in skills are gone: agents must not name one.
+		for _, old := range []string{"senior-engineering", "stack-discovery", "root-cause-debugging", "design-decisions", "code-review-standard", "Extra skills"} {
+			if strings.Contains(c, old) {
+				t.Errorf("%s still names %q", p, old)
+			}
+		}
+		if strings.Contains(c, "<no value>") {
+			t.Errorf("%s has a missing template value", p)
+		}
+	}
+
+	general, err := Agents(Team(Side{Stack: "Bash"}, nil, false), Claude, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := string(general[0].Content); !strings.Contains(c, "hands off to code-reviewer") || !strings.Contains(c, "There is no `docs/business.md` yet") {
+		t.Errorf("general developer:\n%s", c)
+	}
+}
+
+func TestCodexAgents(t *testing.T) {
+	team := Team(Side{Stack: "Go"}, []Side{{Role: "backend", Stack: "Go"}}, true)
+	files, err := Agents(team, Codex, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,35 +65,20 @@ func TestCodexAgents(t *testing.T) {
 		if !strings.HasPrefix(f.Path, ".codex/agents/") || !strings.HasSuffix(f.Path, ".toml") {
 			t.Errorf("path %s", f.Path)
 		}
-		for _, want := range []string{"\nname = \"", "\ndescription = \"", "\ndeveloper_instructions = \"\"\"\n", "AGENTS.md is already in your context"} {
+		for _, want := range []string{"\nname = \"", "\ndescription = \"", "\ndeveloper_instructions = \"\"\"\n", "AGENTS.md is already in your context", "$seniorkit-business"} {
 			if !strings.Contains(c, want) {
 				t.Errorf("%s lacks %q", f.Path, want)
 			}
 		}
-		for _, bad := range []string{"CLAUDE.md", "Skill tool", "/seniorkit:", "\ntools:"} {
-			if strings.Contains(c, bad) {
-				t.Errorf("%s has Claude Code wording %q", f.Path, bad)
-			}
+		if strings.Contains(c, "\ntools:") {
+			t.Errorf("%s keeps the Claude frontmatter", f.Path)
 		}
-		if !strings.HasSuffix(c, "\"\"\"\n") {
-			t.Errorf("%s: unterminated instructions", f.Path)
-		}
-	}
-	dev := string(files[0].Content)
-	if !strings.Contains(dev, "`$seniorkit-business`") || !strings.Contains(dev, "by reading its `SKILL.md` in `.agents/skills/`") {
-		t.Errorf("dev wording:\n%s", dev)
-	}
-	if got := Skills(skills, Codex); got[0].Path != ".agents/skills/go-testing/SKILL.md" {
-		t.Errorf("skill path %s", got[0].Path)
 	}
 }
 
-func TestTOMLStrings(t *testing.T) {
-	if got := tomlString("a \"b\" \\ c\nd"); got != `"a \"b\" \\ c\nd"` {
-		t.Errorf("basic: %s", got)
-	}
-	got := tomlMultiline("run `x` with \\n and \"\"\" inside, ends with \"")
-	if strings.Count(got, `"""`) != 2 || !strings.Contains(got, `\\n`) || !strings.Contains(got, `""\"`) || !strings.HasSuffix(got, "\"\n\"\"\"") {
-		t.Errorf("multiline: %s", got)
+func TestTomlMultiline(t *testing.T) {
+	got := tomlMultiline(`a \ b """ c"`)
+	if got != "\"\"\"\na \\\\ b \"\"\\\" c\"\n\"\"\"" {
+		t.Errorf("got %q", got)
 	}
 }

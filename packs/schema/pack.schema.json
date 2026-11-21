@@ -11,7 +11,7 @@
     "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
     "name": { "type": "string", "minLength": 1 },
     "addon": {
-      "description": "A pack for code inside other projects (shell scripts, SQL): no sides of its own; skills without a role go to every side's agents.",
+      "description": "A pack for code inside other projects (shell scripts, SQL): no sides of its own: its rules apply to every side, and alone it gets a general developer and code reviewer.",
       "type": "boolean"
     },
     "detect": {
@@ -84,7 +84,7 @@
       "items": { "$ref": "#/$defs/check" }
     },
     "roles": {
-      "description": "Project sides this pack provides, each with the facet condition under which it applies (empty = always). Each detected side gets a <side>-dev and a <side>-reviewer agent.",
+      "description": "Project sides this pack provides, each with the facet condition under which it applies (empty = always). Each detected side needs a <side>-dev and a <side>-reviewer agent in the team.",
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,
@@ -95,28 +95,9 @@
         "smart-contract": { "type": "string" }
       }
     },
-    "skills": {
-      "description": "Claude Code skills rendered to .claude/skills/<id>/SKILL.md: the senior skill set of each role, each at most 80 lines; 7 per role, so 21 for a pack with three sides.",
-      "type": "array",
-      "maxItems": 21,
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["id", "template"],
-        "properties": {
-          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{2,63}$" },
-          "template": { "type": "string", "pattern": "^templates/[a-z0-9/_-]+\\.md$" },
-          "when": { "type": "string" },
-          "role": { "description": "The side whose agents preload the skill; omitted, every side's.", "enum": ["frontend", "backend", "mobile", "smart-contract"] },
-          "agents": {
-            "description": "Agent kinds that preload the skill. Default: dev and reviewer.",
-            "type": "array",
-            "minItems": 1,
-            "uniqueItems": true,
-            "items": { "enum": ["dev", "reviewer", "security", "test", "qa"] }
-          }
-        }
-      }
+    "runs": {
+      "description": "Facet condition under which projects of this pack run as an app or API that a QA engineer can start and test (empty = always). Omitted: never, as for scripts, schemas, and libraries.",
+      "type": "string"
     }
   },
   "$defs": {

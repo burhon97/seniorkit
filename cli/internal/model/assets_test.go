@@ -1,8 +1,6 @@
 package model
 
 import (
-	"maps"
-	"slices"
 	"strings"
 	"testing"
 
@@ -16,10 +14,8 @@ func assetPack() *pack.Pack {
 		{Name: "test", Run: `{{run "test"}}`, When: `script == "test"`},
 	}
 	p.DepAudit = []pack.DepAudit{{Run: "pnpm audit --json", Format: "npm-audit", Files: []string{"package.json"}, When: `package_manager == "pnpm"`}}
-	p.Skills = []pack.Skill{
-		{ID: "ts-db", When: "orm", Body: "---\nname: ts-db\n---\nORM: {{facet \"orm\"}}\n"},
-		{ID: "ts-always", Body: "always\n"},
-	}
+	runs := "orm"
+	p.Runs = &runs
 	return p
 }
 
@@ -38,18 +34,20 @@ func TestAssetsSelectAndRender(t *testing.T) {
 	if err != nil || len(audits) != 1 || strings.Join(audits[0].Argv, " ") != "pnpm audit --json" {
 		t.Fatalf("audits = %+v, %v", audits, err)
 	}
-	skills, err := a.Skills([]string{"ts"}, d)
-	if err != nil || len(skills) != 2 || !strings.Contains(skills[0].Body, "ORM: prisma") {
-		t.Fatalf("skills = %+v, %v", skills, err)
+	if !a.Runs([]string{"ts"}, d.Facets) {
+		t.Fatal("runs condition holds but Runs is false")
 	}
 
 	// Nothing from a pack that does not apply.
 	if cmds, _ := a.Verify([]string{"go"}, d); len(cmds) != 0 {
 		t.Fatalf("verify for go = %+v", cmds)
 	}
+	if a.Runs([]string{"go"}, d.Facets) {
+		t.Fatal("a pack without runs never runs")
+	}
 	d.Facets["orm"] = nil
-	if skills, _ := a.Skills([]string{"ts"}, d); len(skills) != 1 || skills[0].ID != "ts-always" {
-		t.Fatalf("skills without orm = %+v", skills)
+	if a.Runs([]string{"ts"}, d.Facets) {
+		t.Fatal("Runs without orm")
 	}
 }
 
@@ -57,7 +55,8 @@ func TestNewAssetsRejects(t *testing.T) {
 	for name, mutate := range map[string]func(*pack.Pack){
 		"unknown facet":  func(p *pack.Pack) { p.Verify[0].When = `typo == "x"` },
 		"bad expression": func(p *pack.Pack) { p.DepAudit[0].When = `orm ==` },
-		"bad template":   func(p *pack.Pack) { p.Skills[0].Body = "{{facet" },
+		"bad template":   func(p *pack.Pack) { p.Verify[0].Run = "{{run" },
+		"bad runs":       func(p *pack.Pack) { bad := `typo == "x"`; p.Runs = &bad },
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := assetPack()
@@ -193,39 +192,6 @@ func TestRustHookCommands(t *testing.T) {
 		}
 		if strings.Join(got, "|") != tt.want {
 			t.Errorf("facets %v: verify %q, want %q", tt.facets, got, tt.want)
-		}
-	}
-}
-
-// TestRealPackSkillsRender renders every pack's skills with all of its facet
-// values, with none, and with each facet missing in turn, so a template branch
-// that only runs when a facet is absent cannot fail at init time.
-func TestRealPackSkillsRender(t *testing.T) {
-	packs, err := pack.LoadAll(pack.Embedded())
-	if err != nil {
-		t.Fatal(err)
-	}
-	a, err := NewAssets(packs)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range packs {
-		all := map[string][]string{}
-		for _, r := range p.Detect.Facets {
-			if !slices.Contains(all[r.Facet], r.Value) {
-				all[r.Facet] = append(all[r.Facet], r.Value)
-			}
-		}
-		sets := []map[string][]string{all, {}}
-		for f := range all {
-			without := maps.Clone(all)
-			delete(without, f)
-			sets = append(sets, without)
-		}
-		for _, facets := range sets {
-			if _, err := a.Skills([]string{p.ID}, Data{Facets: facets}); err != nil {
-				t.Errorf("%s: %v", p.ID, err)
-			}
 		}
 	}
 }

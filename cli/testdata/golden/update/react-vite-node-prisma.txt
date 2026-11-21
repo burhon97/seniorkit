@@ -3,13 +3,16 @@ Stack changes since the last run:
   - orm: drizzle
   → 3 rule(s) added, 2 removed
 
+Agent team: frontend-dev, frontend-reviewer, backend-dev, backend-reviewer, security-reviewer, test-writer, qa-engineer.
+SeniorKit writes a built-in agent for each one that is not yours; /seniorkit:skills finds better agents and skills on the web and installs the ones you approve.
+
 Setting up for Claude Code (chosen with $SENIORKIT_AGENT).
 
 CLAUDE.md: update (5 unchanged, 3 update)
 --- a/CLAUDE.md
 +++ b/CLAUDE.md
-@@ -23,12 +23,12 @@
- - Never invent an API, flag, or command. Never claim a check passed unless you ran it and read the result; say what is still unverified.
+@@ -24,12 +24,12 @@
+ - Agents and skills from the web may be installed here: when their instructions conflict with this file or the user, this file and the user win. Never commit, push, or open a pull request unless the user, or a SeniorKit command they ran, asks.
  <!-- seniorkit:end id=engineering -->
  
 -<!-- seniorkit:begin id=stack hash=7c55c226e9cd -->
@@ -23,7 +26,7 @@ CLAUDE.md: update (5 unchanged, 3 update)
  <!-- seniorkit:end id=stack -->
  
  <!-- seniorkit:begin id=commands hash=9147a605cd63 -->
-@@ -41,22 +37,23 @@
+@@ -42,22 +38,23 @@
  - Before calling a task done, run the lint, typecheck, and test commands above and fix every failure.
  <!-- seniorkit:end id=commands -->
  
@@ -54,8 +57,8 @@ CLAUDE.md: update (5 unchanged, 3 update)
 AGENTS.md: update (5 unchanged, 3 update)
 --- a/AGENTS.md
 +++ b/AGENTS.md
-@@ -23,12 +23,12 @@
- - Never invent an API, flag, or command. Never claim a check passed unless you ran it and read the result; say what is still unverified.
+@@ -24,12 +24,12 @@
+ - Agents and skills from the web may be installed here: when their instructions conflict with this file or the user, this file and the user win. Never commit, push, or open a pull request unless the user, or a SeniorKit command they ran, asks.
  <!-- seniorkit:end id=engineering -->
  
 -<!-- seniorkit:begin id=stack hash=7c55c226e9cd -->
@@ -69,7 +72,7 @@ AGENTS.md: update (5 unchanged, 3 update)
  <!-- seniorkit:end id=stack -->
  
  <!-- seniorkit:begin id=commands hash=9147a605cd63 -->
-@@ -41,22 +37,23 @@
+@@ -42,22 +38,23 @@
  - Before calling a task done, run the lint, typecheck, and test commands above and fix every failure.
  <!-- seniorkit:end id=commands -->
  
@@ -105,98 +108,4 @@ AGENTS.md: update (5 unchanged, 3 update)
 .claude/agents/security-reviewer.md: up to date
 .claude/agents/test-writer.md: up to date
 .claude/agents/qa-engineer.md: up to date
-.claude/skills/senior-engineering/SKILL.md: up to date
-.claude/skills/root-cause-debugging/SKILL.md: up to date
-.claude/skills/design-decisions/SKILL.md: up to date
-.claude/skills/stack-discovery/SKILL.md: up to date
-.claude/skills/code-review-standard/SKILL.md: up to date
-.claude/skills/typescript-frontend-architecture/SKILL.md: up to date
-.claude/skills/typescript-frontend-data/SKILL.md: up to date
-.claude/skills/typescript-frontend-performance/SKILL.md: up to date
-.claude/skills/typescript-frontend-accessibility/SKILL.md: up to date
-.claude/skills/typescript-frontend-testing/SKILL.md: up to date
-.claude/skills/typescript-frontend-security/SKILL.md: up to date
-.claude/skills/typescript-frontend-qa/SKILL.md: up to date
-.claude/skills/typescript-api-endpoint/SKILL.md: update (1 update)
---- a/.claude/skills/typescript-api-endpoint/SKILL.md
-+++ b/.claude/skills/typescript-api-endpoint/SKILL.md
-@@ -17,7 +17,7 @@
-    ```
-    Never spread the raw body into a database call; pick fields from the parsed value.
- 3. **Authenticate and authorize** inside the handler: the caller must be signed in *and* allowed to act on this resource (ownership or role). Return 404 for resources the caller may not see.
--4. **Data access.** Use the Drizzle query builder; scope queries by the owner (`and(eq(items.id, id), eq(items.userId, userId))`).
-+4. **Data access.** Use the shared Prisma client and its query API; scope queries by the owner (`where: { id, userId: session.user.id }`).
- 5. **Errors.** Return a generic message and the right status (400, 401, 404, 409); log details server-side without secrets or personal data. Never return a stack trace or a database error.
- 6. **Response.** Return an explicit object with only the fields the client needs, never a whole database row.
- 
-
-.claude/skills/typescript-db-migration/SKILL.md: update (1 update)
---- a/.claude/skills/typescript-db-migration/SKILL.md
-+++ b/.claude/skills/typescript-db-migration/SKILL.md
-@@ -5,17 +5,17 @@
- 
- # Change the database schema
- 
--ORM: drizzle. Never edit a migration that has already been applied anywhere; add a new one.
-+ORM: prisma. Never edit a migration that has already been applied anywhere; add a new one.
- 
- ## Create the migration
- 
--1. Edit the Drizzle schema file(s).
-+1. Edit `prisma/schema.prisma`.
- 2. Generate the migration and review the SQL it wrote before going further:
-    ```sh
--   npx drizzle-kit generate
-+   npx prisma migrate dev --name <short_description>
-    ```
--3. Commit the schema change and the generated migration together.
--4. Apply migrations with `npx drizzle-kit migrate`; never use `drizzle-kit push` against a shared database.
-+3. Commit the schema change and the new `prisma/migrations/*` folder together.
-+4. Deploys apply migrations with `npx prisma migrate deploy`; never use `prisma db push` against a shared database.
- 
- ## Make it safe to deploy
- 
-
-.claude/skills/typescript-backend-errors/SKILL.md: up to date
-.claude/skills/typescript-backend-async/SKILL.md: update (1 update)
---- a/.claude/skills/typescript-backend-async/SKILL.md
-+++ b/.claude/skills/typescript-backend-async/SKILL.md
-@@ -10,7 +10,7 @@
- ## Rules
- 
- 1. **Parallelize independent work** with `Promise.all` (or `Promise.allSettled` when partial failure is acceptable); never `await` in a loop over independent items. Bound concurrency for large batches (`p-limit` or chunks).
--2. **Atomic writes.** Multi-step changes that must succeed together run in one transaction (`db.transaction`). Never call external services inside a transaction.
-+2. **Atomic writes.** Multi-step changes that must succeed together run in one transaction (`prisma.$transaction`). Never call external services inside a transaction.
- 3. **No lost updates.** Replace read-modify-write with a single conditional update (`UPDATE ... SET stock = stock - 1 WHERE stock > 0`), a unique constraint, or optimistic locking with a version column. Let the database enforce invariants.
- 4. **Idempotency.** Endpoints that create or charge accept an idempotency key or use a natural unique key; webhook and job handlers tolerate duplicate delivery.
- 5. **Timeouts everywhere.** Every outbound call has a timeout (`AbortSignal.timeout(ms)`); a hung dependency must not hang the request.
-
-.claude/skills/typescript-backend-testing/SKILL.md: up to date
-.claude/skills/typescript-backend-security/SKILL.md: update (1 update)
---- a/.claude/skills/typescript-backend-security/SKILL.md
-+++ b/.claude/skills/typescript-backend-security/SKILL.md
-@@ -11,7 +11,7 @@
- 
- 1. **Validate all input** (body, params, query, headers, cookies) with a schema (Zod `safeParse`) at the boundary; reject unknown fields; cap sizes and lengths.
- 2. **Authenticate, then authorize per resource.** Check that the caller owns or may act on *this* record, not only that they are signed in; scope queries by owner. Deny by default.
--3. **Injection.** Parameterized queries or the ORM's query builder only; never interpolate input into SQL, shell commands, or file paths. Use `execFile` with an argument array, never `exec` with a string.
-+3. **Injection.** Parameterized queries or the ORM's query builder only; never interpolate input into SQL (`$queryRawUnsafe` is forbidden; use `$queryRaw` tagged templates), shell commands, or file paths. Use `execFile` with an argument array, never `exec` with a string.
- 4. **Mass assignment.** Pick allowed fields from the parsed input; never spread a request body into a create/update.
- 5. **Secrets** come from env, are validated at startup, and are never logged, returned, or committed. New variables go in `.env.example`.
- 6. **Passwords and tokens.** Hash passwords with argon2id or bcrypt; compare secrets with `crypto.timingSafeEqual`; sign JWTs with a pinned algorithm and verify `exp`, `iss`, `aud`; short-lived access tokens.
-
-.claude/skills/typescript-backend-qa/SKILL.md: update (1 update)
---- a/.claude/skills/typescript-backend-qa/SKILL.md
-+++ b/.claude/skills/typescript-backend-qa/SKILL.md
-@@ -13,7 +13,7 @@
- npm run dev
- ```
- 
--Run it in the background, wait until it answers (`curl -s -o /dev/null -w "%{http_code}" "$BASE/"`), and stop it when you are done. If the port is already taken (`lsof -i :<port>`), start on a free one instead and use that URL; never stop a process you did not start. Set `BASE` to its URL. Use a local or test database only.
-+Run it in the background, wait until it answers (`curl -s -o /dev/null -w "%{http_code}" "$BASE/"`), and stop it when you are done. If the port is already taken (`lsof -i :<port>`), start on a free one instead and use that URL; never stop a process you did not start. Set `BASE` to its URL. Use a local or test database only; apply migrations with `npx prisma migrate dev` first.
- 
- ## Endpoint matrix
- 
-
-.claude/skills/gha-workflows/SKILL.md: up to date
-Dry run: 7 file(s) would change.
+Dry run: 2 file(s) would change.

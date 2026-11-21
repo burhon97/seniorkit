@@ -151,9 +151,12 @@ func TestFacetAndRuleDelta(t *testing.T) {
 	if !slices.Contains(plan.RulesAdded, "go.stack.router") || len(plan.RulesRemoved) != 0 {
 		t.Fatalf("rules +%v -%v", plan.RulesAdded, plan.RulesRemoved)
 	}
-	if !slices.ContainsFunc(plan.Files, func(f FilePlan) bool {
-		return f.Path == ".claude/skills/go-http-endpoint/SKILL.md" && f.Status == StatusCreate
-	}) {
-		t.Fatal("router skill not planned")
+	// A router makes it a service: a backend side and a QA engineer join the team.
+	var names []string
+	for _, m := range plan.Team {
+		names = append(names, m.Name)
+	}
+	if !slices.Contains(names, "backend-dev") || !slices.Contains(names, "qa-engineer") {
+		t.Fatalf("team %v", names)
 	}
 }

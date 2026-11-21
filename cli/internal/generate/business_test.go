@@ -21,19 +21,12 @@ func planned(t *testing.T, dir string) map[string]string {
 }
 
 // docs/business.md is the user's file: when it exists, CLAUDE.md imports it,
-// AGENTS.md points to it, and each agent uses it for its role.
+// AGENTS.md points to it, and both say how each role uses it.
 func TestBusinessContext(t *testing.T) {
 	dir := goProject(t)
-	// A server, so there is a running app and a QA engineer to brief.
-	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n\nimport \"net/http\"\n\nfunc main() { _ = http.NewServeMux() }\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
 	without := planned(t, dir)
 	if strings.Contains(without["CLAUDE.md"], "Business context") {
 		t.Fatal("business block without docs/business.md")
-	}
-	if !strings.Contains(without[".claude/agents/backend-dev.md"], "There is no `docs/business.md` yet") {
-		t.Errorf("backend-dev lacks the ask-the-user fallback:\n%s", without[".claude/agents/backend-dev.md"])
 	}
 
 	if err := os.MkdirAll(filepath.Join(dir, "docs"), 0o755); err != nil {
@@ -56,17 +49,9 @@ func TestBusinessContext(t *testing.T) {
 	if a := with["AGENTS.md"]; !strings.Contains(a, "Read `docs/business.md` before changing behavior.") || strings.Contains(a, "@docs/") {
 		t.Errorf("AGENTS.md should name the path, not import it:\n%s", a)
 	}
-	want := map[string]string{
-		"backend-dev":       "update `docs/business.md` in the same change",
-		"backend-reviewer":  "a behavior change without the matching update to `docs/business.md`",
-		"security-reviewer": "contradicts its roles and permissions",
-		"test-writer":       "a test named after its `BR-n`",
-		"qa-engineer":       "report a result per `BR-n`",
-	}
-	for name, s := range want {
-		body := with[".claude/agents/"+name+".md"]
-		if !strings.Contains(body, s) || strings.Contains(body, "There is no `docs/business.md`") {
-			t.Errorf("%s: want %q:\n%s", name, s, body)
+	for _, role := range []string{"Reviewers flag code or a behavior change that breaks a rule", "tests are named after the `BR-n`", "QA reports a result per `BR-n`"} {
+		if !strings.Contains(claude, role) || !strings.Contains(with["AGENTS.md"], role) {
+			t.Errorf("rules files lack %q", role)
 		}
 	}
 	if _, ok := with["docs/business.md"]; ok {

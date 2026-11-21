@@ -146,36 +146,9 @@ dep_audit:
 # Project sides this pack provides; each gets a <side>-dev and <side>-reviewer agent.
 roles:
   backend: "framework || orm || database"
-# The senior skill set of each role (see skills in the schema).
-skills:
-  - id: python-api-endpoint
-    template: templates/skills/python-api-endpoint.md
-    when: "framework"
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: python-db-migration
-    template: templates/skills/python-db-migration.md
-    when: "migrations"
-    role: backend
-  - id: python-errors-observability
-    template: templates/skills/python-errors-observability.md
-    role: backend
-  - id: python-concurrency
-    template: templates/skills/python-concurrency.md
-    role: backend
-  - id: python-testing
-    template: templates/skills/python-testing.md
-    role: backend
-    agents: [dev, reviewer, test]
-  - id: python-security
-    template: templates/skills/python-security.md
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: python-api-qa
-    template: templates/skills/python-api-qa.md
-    when: "framework"
-    role: backend
-    agents: [qa]
+# The QA engineer is part of the team only when the project runs as an app or
+# API (empty = always): `runs` is the facet condition for that.
+runs: 'framework'
 # Audit checks (see checks in the schema). Patterns are RE2 over the whole file, so anchors need (?m).
 checks:
   - id: python.sql-injection

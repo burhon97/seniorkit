@@ -186,14 +186,21 @@ Flags:
 Detect the stack and set the project up for Claude Code or Codex
 
 Scans the project, detects its stack, and generates a lean AGENTS.md (and CLAUDE.md for
-Claude Code), plus senior subagents, skills, and hooks that block secrets, failing checks,
-and vulnerable dependencies before a commit: in .claude/ for Claude Code, in .codex/ and
-.agents/skills/ for Codex.
+Claude Code) and hooks that block secrets, failing checks, and vulnerable dependencies
+before a commit: in .claude/ for Claude Code, in .codex/ for Codex.
+
+It also works out the agent team the project needs (a developer and a reviewer per side,
+a security reviewer, a test writer, and a QA engineer when the project runs as an app) and
+writes a built-in agent for each (.claude/agents/, .codex/agents/), so the team works
+offline. /seniorkit:init then searches the web for better agents and for skills, reviews
+them, and installs only the ones you approve. An agent you edit or replace is yours:
+SeniorKit leaves it alone.
 
 SeniorKit sets the project up for the AI tool it runs in: started from Claude Code it
 writes the Claude Code files, from Codex the Codex files. A project already set up for one
 tool keeps it when the other runs init. From a plain terminal it uses the tools the project
-already has, else the ones installed. --agent claude|codex|both chooses explicitly.
+already has, else the ones installed. --agent claude|codex|both chooses explicitly; a tool
+left out loses SeniorKit's hooks (its other settings stay).
 
 Nothing is written without consent: every change is shown as a diff first. In a terminal
 you confirm each file; elsewhere pass --yes. Content outside the seniorkit markers is
@@ -216,8 +223,7 @@ Flags:
                                   (Codex, a terminal) run the checks
       --json                      print the plan as JSON (schemas/cli-output.v1.json)
       --reset-block stringArray   overwrite hand edits: FILE:BLOCK for CLAUDE.md/AGENTS.md, or
-                                  a generated FILE such as .claude/agents/backend-reviewer.md
-                                  or .codex/agents/backend-reviewer.toml (repeatable)
+                                  a generated FILE such as .claude/settings.json (repeatable)
   -y, --yes                       apply all changes without prompting
 ```
 
@@ -375,8 +381,7 @@ Flags:
                                   (Codex, a terminal) run the checks
       --json                      print the plan as JSON (schemas/cli-output.v1.json)
       --reset-block stringArray   overwrite hand edits: FILE:BLOCK for CLAUDE.md/AGENTS.md, or
-                                  a generated FILE such as .claude/agents/backend-reviewer.md
-                                  or .codex/agents/backend-reviewer.toml (repeatable)
+                                  a generated FILE such as .claude/settings.json (repeatable)
   -y, --yes                       apply all changes without prompting
 ```
 

@@ -130,3 +130,36 @@ func assertOrder(t *testing.T, s string, parts ...string) {
 		at = i
 	}
 }
+
+// Remove takes out only SeniorKit's hooks: the user's hooks and settings
+// stay, and a file that held nothing else can be deleted.
+func TestRemove(t *testing.T) {
+	ours, _, err := Merge(nil, DesiredCodex(), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after, unchanged, err := Remove(ours, CodexPath); err != nil || unchanged || after != nil {
+		t.Fatalf("only ours: after %q unchanged %v err %v, want nil (delete)", after, unchanged, err)
+	}
+
+	user := []byte(`{"model": "x", "hooks": {"PreToolUse": [{"matcher": "^Bash$", "hooks": [{"type": "command", "command": "make lint"}]}]}}`)
+	mixed, _, err := Merge(user, DesiredCodex(), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, unchanged, err := Remove(mixed, CodexPath)
+	if err != nil || unchanged {
+		t.Fatalf("mixed: unchanged %v err %v", unchanged, err)
+	}
+	got := string(after)
+	if strings.Contains(got, CommandPrefix) || !strings.Contains(got, `"make lint"`) || !strings.Contains(got, `"model": "x"`) {
+		t.Fatalf("mixed: %s", got)
+	}
+
+	if _, unchanged, err := Remove(user, CodexPath); err != nil || !unchanged {
+		t.Fatalf("no SeniorKit hooks: unchanged %v err %v", unchanged, err)
+	}
+	if _, _, err := Remove([]byte("{"), CodexPath); err == nil {
+		t.Fatal("invalid JSON accepted")
+	}
+}

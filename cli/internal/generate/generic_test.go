@@ -3,8 +3,11 @@ package generate
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/burhon97/senior-kit/cli/internal/render"
 )
 
 func projectWith(t *testing.T, files map[string]string) string {
@@ -63,10 +66,9 @@ func TestGenericPackNextToStackPack(t *testing.T) {
 	if strings.Contains(strings.ToLower(claude), "pack for the go") {
 		t.Error("generic rule names Go, which has a dedicated pack")
 	}
-	if dev := plannedFile(t, plan, ".claude/agents/developer.md"); !strings.Contains(dev, "production Go and Terraform systems") {
-		t.Errorf("developer agent does not name both stacks:\n%s", dev)
+	if len(plan.Team) == 0 || plan.Team[0].Name != "developer" || plan.Team[0].Stack != "Go and Terraform" {
+		t.Errorf("team %+v: want a developer for Go and Terraform", plan.Team)
 	}
-	plannedFile(t, plan, ".claude/skills/stack-discovery/SKILL.md")
 }
 
 // Code in a language no pack knows yields no config, so init can say so
@@ -82,39 +84,27 @@ func TestUnknownLanguageGetsNoConfig(t *testing.T) {
 	}
 }
 
-// A web framework the generic pack knows how to start gets a QA engineer with
-// that framework's QA skill; plain code in the same language gets none.
+// A web framework the generic pack knows runs as an app gets a QA engineer in
+// its team; plain code in the same language gets none.
 func TestGenericQAForRunnableFrameworks(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		files map[string]string
-		skill string
+		qa    bool
 	}{
-		{"rails", map[string]string{"Gemfile": "source \"https://rubygems.org\"\ngem \"rails\", \"~> 8.0\"\n", "config/routes.rb": "Rails.application.routes.draw do\nend\n"}, "generic-rails-qa"},
-		{"phoenix", map[string]string{"mix.exs": "defmodule App.MixProject do\n  defp deps, do: [{:phoenix, \"~> 1.8\"}]\nend\n", "lib/app.ex": "defmodule App do\nend\n"}, "generic-phoenix-qa"},
-		{"plain ruby", map[string]string{"Gemfile": "source \"https://rubygems.org\"\ngem \"rspec\"\n", "lib/a.rb": "puts 1\n"}, ""},
+		{"rails", map[string]string{"Gemfile": "source \"https://rubygems.org\"\ngem \"rails\", \"~> 8.0\"\n", "config/routes.rb": "Rails.application.routes.draw do\nend\n"}, true},
+		{"phoenix", map[string]string{"mix.exs": "defmodule App.MixProject do\n  defp deps, do: [{:phoenix, \"~> 1.8\"}]\nend\n", "lib/app.ex": "defmodule App do\nend\n"}, true},
+		{"plain ruby", map[string]string{"Gemfile": "source \"https://rubygems.org\"\ngem \"rspec\"\n", "lib/a.rb": "puts 1\n"}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			plan, err := Build(projectWith(t, tc.files), Options{Hosts: []string{"claude"}})
 			if err != nil {
 				t.Fatal(err)
 			}
-			var qa string
-			for _, f := range plan.Files {
-				if f.Path == ".claude/agents/qa-engineer.md" {
-					qa = string(f.After)
-				}
+			hasQA := slices.ContainsFunc(plan.Team, func(m render.Member) bool { return m.Name == "qa-engineer" })
+			if hasQA != tc.qa {
+				t.Fatalf("qa-engineer in team: %v, want %v", hasQA, tc.qa)
 			}
-			if tc.skill == "" {
-				if qa != "" {
-					t.Fatal("QA engineer generated for code with no app to run")
-				}
-				return
-			}
-			if !strings.Contains(qa, "`"+tc.skill+"`") {
-				t.Fatalf("QA engineer does not load %s:\n%s", tc.skill, qa)
-			}
-			plannedFile(t, plan, ".claude/skills/"+tc.skill+"/SKILL.md")
 		})
 	}
 }

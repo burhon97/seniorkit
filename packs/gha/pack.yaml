@@ -39,10 +39,6 @@ verify:
   - name: zizmor
     run: "zizmor --offline --min-severity medium .github/workflows"
     when: 'lint == "zizmor"'
-skills:
-  - id: gha-workflows
-    template: templates/skills/gha-workflows.md
-    agents: [dev, reviewer, security]
 # Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
 checks:
   - id: gha.script-injection

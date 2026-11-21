@@ -36,7 +36,7 @@ func TestInitInteractivePromptsPerFile(t *testing.T) {
 		t.Fatal("declined file written")
 	}
 	s := out.String()
-	if strings.Count(s, "[y/N]") != 16 || !strings.Contains(s, "Wrote CLAUDE.md.") {
+	if strings.Count(s, "[y/N]") != 7 || !strings.Contains(s, "Agent team: developer, code-reviewer, security-reviewer, test-writer.") || !strings.Contains(s, "Wrote CLAUDE.md.") {
 		t.Fatalf("unexpected output:\n%s", s)
 	}
 	// The diff for each file is shown before its prompt.

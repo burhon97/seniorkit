@@ -184,31 +184,9 @@ verify:
 # Every C project gets the dev and reviewer agents: C code is systems and server code.
 roles:
   backend: ""
-# The senior skill set of each role (see skills in the schema).
-skills:
-  - id: c-memory-safety
-    template: templates/skills/c-memory-safety.md
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: c-errors-resources
-    template: templates/skills/c-errors-resources.md
-    role: backend
-  - id: c-concurrency
-    template: templates/skills/c-concurrency.md
-    when: "threads"
-    role: backend
-  - id: c-testing
-    template: templates/skills/c-testing.md
-    role: backend
-    agents: [dev, reviewer, test]
-  - id: c-security
-    template: templates/skills/c-security.md
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: c-qa
-    template: templates/skills/c-qa.md
-    role: backend
-    agents: [qa]
+# The QA engineer is part of the team only when the project runs as an app or
+# API (empty = always): `runs` is the facet condition for that.
+runs: ''
 # Audit checks (see checks in the schema). Patterns are RE2 over the whole file, so anchors need (?m).
 checks:
   - id: c.gets

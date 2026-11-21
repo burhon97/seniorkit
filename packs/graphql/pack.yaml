@@ -112,27 +112,9 @@ detect:
       value: graphql-eslint
       any:
         - content_regex: { files: "**/package.json", pattern: '"@graphql-eslint/eslint-plugin"' }
-skills:
-  - id: graphql-schema
-    template: templates/skills/graphql-schema.md
-    when: 'graphql_server'
-    role: backend
-    agents: [dev, reviewer]
-  - id: graphql-server
-    template: templates/skills/graphql-server.md
-    when: 'graphql_server'
-    role: backend
-    agents: [dev, reviewer, security]
-  - id: graphql-client
-    template: templates/skills/graphql-client.md
-    when: 'graphql_client'
-    role: frontend
-    agents: [dev, reviewer]
-  - id: graphql-qa
-    template: templates/skills/graphql-qa.md
-    when: 'graphql_server'
-    role: backend
-    agents: [qa]
+# The QA engineer is part of the team only when the project runs as an app or
+# API (empty = always): `runs` is the facet condition for that.
+runs: 'graphql_server'
 # Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
 checks:
   - id: graphql.no-depth-limit

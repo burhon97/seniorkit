@@ -41,15 +41,6 @@ func inDir(dir, cmd string) string {
 	return "cd " + dir + " && " + cmd
 }
 
-// Skill is a rendered Claude Code skill.
-type Skill struct {
-	Pack   string
-	ID     string
-	Body   string
-	Role   string   // the side whose agents load it
-	Agents []string // agent kinds that load it (pack.Agent*)
-}
-
 // conditional is a pack entry with a compiled condition and text template.
 type conditional struct {
 	pack string
@@ -57,12 +48,12 @@ type conditional struct {
 	text *template.Template
 }
 
-// Assets holds the compiled verify commands, audits, and skills of every pack.
+// Assets holds the compiled verify commands, audits, sides, and run conditions of every pack.
 type Assets struct {
 	verify []verifyEntry
 	audits []auditEntry
-	skills []skillEntry
 	roles  []roleEntry
+	runs   []roleEntry // role is unused: the pack runs as an app when the condition holds
 }
 
 type roleEntry struct {
@@ -81,13 +72,6 @@ type auditEntry struct {
 	conditional
 	format string
 	files  []string
-}
-
-type skillEntry struct {
-	conditional
-	id     string
-	role   string
-	agents []string
 }
 
 // NewAssets compiles the non-rule pack entries. Conditions are checked
@@ -130,13 +114,13 @@ func NewAssets(packs []*pack.Pack) (*Assets, error) {
 			}
 			a.audits = append(a.audits, auditEntry{c, d.Format, d.Files})
 		}
-		for _, s := range p.Skills {
-			c, err := compile(p.ID, "skill "+s.ID, s.When, s.Body)
+		if p.Runs != nil {
+			c, err := compile(p.ID, p.ID+" runs", *p.Runs, "")
 			if err != nil {
 				errs = append(errs, err)
-				continue
+			} else {
+				a.runs = append(a.runs, roleEntry{pack: p.ID, when: c.when})
 			}
-			a.skills = append(a.skills, skillEntry{c, s.ID, s.Role, s.AgentKinds()})
 		}
 		for _, role := range pack.Roles {
 			when, ok := p.Roles[role]
@@ -215,20 +199,15 @@ func (a *Assets) Audits(applied []string, d Data) ([]Audit, error) {
 	return out, nil
 }
 
-// Skills renders the skills selected for the applied packs.
-func (a *Assets) Skills(applied []string, d Data) ([]Skill, error) {
-	var out []Skill
-	for _, v := range a.skills {
-		if !v.selected(applied, d.Facets) {
-			continue
+// Runs reports whether an applied pack says the project runs as an app or
+// API for these facets, so the team needs a QA engineer.
+func (a *Assets) Runs(applied []string, facets map[string][]string) bool {
+	for _, r := range a.runs {
+		if slices.Contains(applied, r.pack) && r.when.Eval(facets) {
+			return true
 		}
-		s, err := v.render(d)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, Skill{Pack: v.pack, ID: v.id, Body: s, Role: v.role, Agents: v.agents})
 	}
-	return out, nil
+	return false
 }
 
 // Roles returns the project sides the applied packs provide for these

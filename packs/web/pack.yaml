@@ -68,17 +68,9 @@ verify:
     run: "npx --no-install htmlhint"
     args: ["**/*.html"]
     when: 'lint == "htmlhint"'
-skills:
-  # TypeScript frontends have their own accessibility skill; these cover static sites and
-  # server-rendered templates (Django, Laravel, Spring, Go), for whichever side edits them.
-  - id: web-html
-    template: templates/skills/web-html.md
-    when: 'markup == "html" && language != "typescript"'
-    agents: [dev, reviewer, test, qa]
-  - id: web-css
-    template: templates/skills/web-css.md
-    when: 'styles && language != "typescript"'
-    agents: [dev, reviewer]
+# The QA engineer is part of the team only when the project runs as an app or
+# API (empty = always): `runs` is the facet condition for that.
+runs: 'markup == "html" && language != "typescript"'
 # Audit checks (see checks in the schema). Patterns are RE2; test files are skipped unless tests: true.
 checks:
   - id: web.missing-sri

@@ -1,17 +1,16 @@
 # Writing a stack pack
 
-A pack teaches SeniorKit one stack: how to detect it, which rules go into `CLAUDE.md` and `AGENTS.md`, which skills and hooks to generate, and which audit checks to run. A pack is data only. Adding a stack never changes core code (see [ADR-0002](adr/0002-pack-format.md)).
+A pack teaches SeniorKit one stack: how to detect it, which rules go into `CLAUDE.md` and `AGENTS.md`, which hooks to generate, which agents the team needs, and which audit checks to run. A pack is data only. Adding a stack never changes core code (see [ADR-0002](adr/0002-pack-format.md)).
 
 The shipped packs, [`packs/go`](../packs/go/pack.yaml), [`packs/typescript`](../packs/typescript/pack.yaml), [`packs/python`](../packs/python/pack.yaml), [`packs/java`](../packs/java/pack.yaml), [`packs/c`](../packs/c/pack.yaml), [`packs/cpp`](../packs/cpp/pack.yaml), [`packs/csharp`](../packs/csharp/pack.yaml), and [`packs/rust`](../packs/rust/pack.yaml), are the best reference. The Java, C, C++, C#, and Rust packs are data only: they detect dependencies with `content_regex` on build files (`pom.xml`, `build.gradle*`, `CMakeLists.txt`, `Makefile`, `*.csproj`, `Cargo.toml`) and sources, and the C and C++ packs pick their commands with `when` conditions instead of a template helper (the C++ pack also uses `language != "c"` so a mixed project runs each command once). `packs/schema/pack.schema.json` is the authoritative format, and the loader reports the file and field of every violation.
 
-Every generated project also gets SeniorKit's [core skills](core-skills.md) (engineering workflow, debugging, design decisions, stack discovery, code review). A pack adds only what is specific to its stack: do not repeat general principles in its rules or skills. Code in a language without a dedicated pack is covered by the [`generic`](../packs/generic/pack.yaml) add-on. When you add a pack for one of its languages, remove that language from `generic` in the same change.
+Packs ship no agents or skills: SeniorKit writes one built-in agent per team member, and better agents and skills come from the web (see [the agent team](agent-team.md)). Every project gets the engineering standard in `CLAUDE.md` and `AGENTS.md`; a pack adds only what is specific to its stack, so do not repeat general principles in its rules. Code in a language without a dedicated pack is covered by the [`generic`](../packs/generic/pack.yaml) add-on. When you add a pack for one of its languages, remove that language from `generic` in the same change.
 
 ## Layout
 
 ```text
 packs/<id>/
-├── pack.yaml               # detection, rules, verify commands, dependency audits, skills, checks
-└── templates/skills/*.md   # optional: Claude Code skills (at most 2 per pack)
+└── pack.yaml               # detection, rules, verify commands, dependency audits, sides, checks
 ```
 
 Then add `all:<id>` to the `//go:embed` line in [`packs/embed.go`](../packs/embed.go). That is the only code change, and it is one word.
@@ -95,7 +94,7 @@ verify:
 
 ### Add-on packs
 
-`addon: true` marks a pack for code that lives inside other projects (shell scripts, SQL, GraphQL). It has no `roles`; its skills omit `role` and go to every side's agents, or name a side (`role: frontend`) to reach only that side's agents (and the generic agents when no side is detected), and it stays out of the sides' stack names. It applies next to the project's main pack, or alone (a repository of scripts gets the generic developer agents). In a monorepo, an add-on makes the root a workspace only when it matches files outside every package: `api/migrations/*.sql` belongs to `api/`. Files under `.github/` never do. Add-ons load after the stack packs, so their rules follow the language's in `CLAUDE.md`.
+`addon: true` marks a pack for code that lives inside other projects (shell scripts, SQL, GraphQL). It has no `roles` and stays out of the sides' stack names. It applies next to the project's main pack, or alone (a repository of scripts gets a general `developer` and `code-reviewer` in its team). In a monorepo, an add-on makes the root a workspace only when it matches files outside every package: `api/migrations/*.sql` belongs to `api/`. Files under `.github/` never do. Add-ons load after the stack packs, so their rules follow the language's in `CLAUDE.md`.
 
 A `verify` step can take `args`, globs whose matching files the hook appends to the command (linters such as `shellcheck` take files, and there is no shell to expand a glob); the step is skipped when nothing matches.
 
@@ -108,7 +107,7 @@ verify:
 
 ### `roles`: the project's sides
 
-`roles` maps each side the pack provides (`frontend`, `backend`, `mobile`, `smart-contract`) to a facet expression (empty = always). Each detected side gets a `<side>-dev` and a `<side>-reviewer` agent that preload the side's skills; the security reviewer and test writer cover the whole project. The QA engineer tests the running app, so it is generated only when a detected pack ships a skill with `agents: [qa]` that says how to start and exercise the app; give your pack one when its projects run as an app or API.
+`roles` maps each side the pack provides (`frontend`, `backend`, `mobile`, `smart-contract`) to a facet expression (empty = always). Each detected side adds a `<side>-dev` and a `<side>-reviewer` to the team (`team` in `seniorkit init --json`); the security reviewer and test writer cover the whole project.
 
 ```yaml
 roles:
@@ -116,15 +115,12 @@ roles:
   mobile: 'framework == "android"'
 ```
 
-### `skills`: Claude Code skills
+### `runs`: does the project run as an app
 
-At most 21 per pack (7 per role; the TypeScript pack has three sides). A skill can branch on facets (`{{if has "framework" "vue"}}`), so one skill serves several frameworks and each project renders only its own version. Each skill is a template rendered to `.claude/skills/<id>/SKILL.md`, at most 80 lines, with valid skill frontmatter (a golden test checks it).
+The QA engineer tests the running app, so it joins the team only when a detected pack's `runs` condition holds (empty = always). Omit `runs` for packs whose projects never run as an app or API (scripts, schemas, libraries).
 
 ```yaml
-skills:
-  - id: python-endpoint
-    template: templates/skills/python-endpoint.md
-    when: "framework"
+runs: 'framework'          # any detected web framework
 ```
 
 ### `checks`: audit checks
