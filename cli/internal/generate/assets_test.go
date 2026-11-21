@@ -105,7 +105,7 @@ func TestPlanGitHook(t *testing.T) {
 	if _, ok := planGitHook(root, false); ok {
 		t.Fatal("no flag and nothing installed should not be reported")
 	}
-	if err := os.WriteFile(fp.abs, []byte(render.GitHook+"# old\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(fp.Path)), []byte(render.GitHook+"# old\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if fp, ok := planGitHook(root, false); !ok || fp.Status != StatusUpdate {

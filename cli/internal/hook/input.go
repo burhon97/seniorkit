@@ -146,57 +146,233 @@ func (c Commit) adds() bool { return c.AddAll || len(c.AddPaths) > 0 }
 
 // ParseCommit reports whether a shell command line runs `git commit`. It is
 // a conservative tokenizer, not a shell parser: it errs toward seeing a
-// commit, which only costs running the checks.
+// commit, which only costs running the checks. It sees through quoting
+// ("git" commit), wrappers (sudo, time, env), shell keywords (then, do, {),
+// and scripts passed to a shell (sh -c '...', eval).
 func ParseCommit(cmd string) (Commit, bool) {
+	return parseCommit(cmd, 0)
+}
+
+// maxScriptDepth bounds how deep ParseCommit follows sh -c '...' scripts.
+const maxScriptDepth = 4
+
+func parseCommit(cmd string, depth int) (Commit, bool) {
 	var c Commit
 	found := false
-	for _, seg := range splitCommands(cmd) {
-		sub, args := gitSubcommand(strings.Fields(seg))
+	for _, words := range shellCommands(cmd) {
+		if depth < maxScriptDepth {
+			for _, script := range scripts(words) {
+				if sub, ok := parseCommit(script, depth+1); ok || sub.adds() {
+					found = found || ok
+					c.All = c.All || sub.All
+					c.AddAll = c.AddAll || sub.AddAll
+					c.AddPaths = append(c.AddPaths, sub.AddPaths...)
+				}
+			}
+		}
+		sub, args := gitSubcommand(words)
 		switch sub {
 		case "add", "stage":
 			for _, a := range args {
-				switch {
-				case a == "-A" || a == "--all" || a == "-u" || a == "--update" || a == "." || a == ":/" || a == "*",
-					strings.ContainsAny(a, `"'\`): // quoting this tokenizer cannot split safely: scan everything
-					c.AddAll = true
-				case strings.HasPrefix(a, "-"):
-				default:
-					c.AddPaths = append(c.AddPaths, a)
+				if !strings.HasPrefix(a.text, "-") || len(a.text) == 1 || a.text == "-A" || a.text == "--all" || a.text == "-u" || a.text == "--update" {
+					c.addPath(a)
 				}
 			}
 		case "commit":
 			found = true
-			for _, a := range args {
-				if a == "--all" || (strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "--") && strings.ContainsRune(a, 'a')) {
-					c.All = true
-				}
-			}
+			c.commitArgs(args)
 		}
 	}
 	return c, found
 }
 
-func splitCommands(cmd string) []string {
-	return strings.FieldsFunc(cmd, func(r rune) bool {
-		return r == ';' || r == '&' || r == '|' || r == '\n' || r == '(' || r == ')'
-	})
+// addPath records a pathspec whose files join the commit. Anything this
+// tokenizer cannot resolve the way the shell would (quotes, globs,
+// variables) means every file is scanned.
+func (c *Commit) addPath(a word) {
+	switch t := a.text; {
+	case t == "-A" || t == "--all" || t == "-u" || t == "--update" || t == "." || t == ":/" || t == "*",
+		a.quoted, strings.ContainsAny(t, "*?[$~`"):
+		c.AddAll = true
+	default:
+		c.AddPaths = append(c.AddPaths, t)
+	}
+}
+
+// commitValueFlags are the `git commit` options whose value is the next word.
+var commitValueFlags = map[string]bool{
+	"--message": true, "--file": true, "--author": true, "--date": true, "--reuse-message": true,
+	"--reedit-message": true, "--fixup": true, "--squash": true, "--template": true, "--cleanup": true,
+	"--trailer": true,
+}
+
+// commitArgs reads the options of one `git commit`. Paths given to commit
+// (git commit -m x file.go) are committed from the working tree, not the
+// index, so they are scanned like paths given to `git add`.
+func (c *Commit) commitArgs(args []word) {
+	for i := 0; i < len(args); i++ {
+		a := args[i].text
+		switch {
+		case a == "--":
+			for _, p := range args[i+1:] {
+				c.addPath(p)
+			}
+			return
+		case a == "--all":
+			c.All = true
+		case a == "--pathspec-from-file" || strings.HasPrefix(a, "--pathspec-from-file="):
+			c.AddAll = true
+			if a == "--pathspec-from-file" {
+				i++
+			}
+		case commitValueFlags[a]:
+			i++
+		case strings.HasPrefix(a, "--"):
+		case strings.HasPrefix(a, "-") && len(a) > 1:
+			// A short cluster such as -am: flags up to the first one that
+			// takes a value (the rest of the word, or the next word).
+			for j, r := range a[1:] {
+				if r == 'a' {
+					c.All = true
+				}
+				if strings.ContainsRune("mFCct", r) {
+					if j == len(a)-2 {
+						i++
+					}
+					break
+				}
+			}
+		default:
+			c.addPath(args[i])
+		}
+	}
+}
+
+// word is one shell word with its quotes removed.
+type word struct {
+	text   string
+	quoted bool // any part was quoted or escaped
+}
+
+// shellCommands splits a command line into simple commands, each a list of
+// words. Separators (; & | newline and grouping characters) count only
+// outside quotes. An unterminated quote runs to the end of the input.
+func shellCommands(cmd string) [][]word {
+	var (
+		out    [][]word
+		cur    []word
+		b      strings.Builder
+		inWord bool
+		quoted bool
+		quote  rune // the open quote, or 0
+	)
+	endWord := func() {
+		if inWord {
+			cur = append(cur, word{text: b.String(), quoted: quoted})
+		}
+		b.Reset()
+		inWord, quoted = false, false
+	}
+	endCommand := func() {
+		endWord()
+		if len(cur) > 0 {
+			out = append(out, cur)
+		}
+		cur = nil
+	}
+	escaped := false
+	for _, r := range cmd {
+		switch {
+		case escaped:
+			escaped = false
+			if r != '\n' { // backslash-newline joins lines
+				b.WriteRune(r)
+			}
+		case quote == '\'':
+			if r == '\'' {
+				quote = 0
+			} else {
+				b.WriteRune(r)
+			}
+		case r == '\\':
+			escaped, inWord, quoted = true, true, true
+		case quote == '"':
+			if r == '"' {
+				quote = 0
+			} else {
+				b.WriteRune(r)
+			}
+		case r == '\'' || r == '"':
+			quote, inWord, quoted = r, true, true
+		case r == ';' || r == '&' || r == '|' || r == '\n' || r == '(' || r == ')' || r == '{' || r == '}' || r == '`':
+			endCommand()
+		case r == ' ' || r == '\t' || r == '\r':
+			endWord()
+		default:
+			inWord = true
+			b.WriteRune(r)
+		}
+	}
+	endCommand()
+	return out
+}
+
+// scripts returns the shell scripts a command passes on: the word after a
+// -c style flag (sh -c, bash -lc), and the arguments of eval.
+func scripts(words []word) []string {
+	var out []string
+	for i, w := range words {
+		if i > 0 && words[i-1].text == "eval" {
+			out = append(out, w.text)
+			continue
+		}
+		if p := words[max(i-1, 0)]; i > 0 && !p.quoted && strings.HasPrefix(p.text, "-") && !strings.HasPrefix(p.text, "--") && strings.HasSuffix(p.text, "c") {
+			out = append(out, w.text)
+		}
+	}
+	return out
+}
+
+// shellKeywords may stand before a command: `then git commit`, `! git commit`.
+var shellKeywords = map[string]bool{
+	"if": true, "then": true, "elif": true, "else": true, "do": true, "while": true, "until": true, "!": true,
+}
+
+// wrappers run the command given as their arguments.
+var wrappers = map[string]bool{
+	"command": true, "exec": true, "env": true, "builtin": true, "sudo": true, "doas": true, "time": true,
+	"nohup": true, "nice": true, "ionice": true, "timeout": true, "xargs": true, "stdbuf": true, "setsid": true,
+	"caffeinate": true, "chronic": true, "watch": true, "eval": true,
 }
 
 // gitSubcommand returns the git subcommand of a simple command and its
-// arguments, skipping env assignments and git's global options.
-func gitSubcommand(f []string) (string, []string) {
+// arguments, skipping env assignments, shell keywords, wrappers such as
+// sudo, and git's global options.
+func gitSubcommand(f []word) (string, []word) {
 	i := 0
-	for i < len(f) && strings.Contains(f[i], "=") && !strings.HasPrefix(f[i], "-") {
-		i++ // FOO=bar git commit
+	wrapped := false
+	for ; i < len(f); i++ {
+		t := f[i].text
+		isGit := filepath.Base(t) == "git"
+		switch {
+		case isGit:
+		case strings.Contains(t, "=") && !strings.HasPrefix(t, "-"): // FOO=bar git commit
+			continue
+		case shellKeywords[t]:
+			continue
+		case wrappers[filepath.Base(t)]:
+			wrapped = true
+			continue
+		case wrapped: // a wrapper's own options and values: sudo -u bob git
+			continue
+		}
+		break
 	}
-	if i < len(f) && (f[i] == "command" || f[i] == "exec" || f[i] == "env") {
-		i++
-	}
-	if i >= len(f) || filepath.Base(f[i]) != "git" {
+	if i >= len(f) || filepath.Base(f[i].text) != "git" {
 		return "", nil
 	}
 	for i++; i < len(f); i++ {
-		switch a := f[i]; {
+		switch a := f[i].text; {
 		case a == "-C" || a == "-c" || a == "--git-dir" || a == "--work-tree" || a == "--namespace":
 			i++ // option with a separate value
 		case strings.HasPrefix(a, "-"):

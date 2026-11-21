@@ -9,7 +9,9 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
+	"strings"
 
 	"github.com/burhon97/senior-kit/cli/internal/detect"
 	"github.com/burhon97/senior-kit/cli/internal/fsx"
@@ -66,6 +68,13 @@ func Load(root string) (*State, error) {
 	if s.Files == nil {
 		s.Files = map[string]FileInfo{}
 	}
+	// The file is committed, so it may come from someone else's repository:
+	// its paths decide what SeniorKit rewrites and deletes.
+	for p := range s.Files {
+		if !localPath(p) {
+			return nil, fmt.Errorf("%s lists %q, which is not a path inside the project (delete the entry to continue)", Path, p)
+		}
+	}
 	return &s, nil
 }
 
@@ -80,4 +89,10 @@ func (s *State) Save(root string) error {
 		return err
 	}
 	return fsx.WriteFileAtomic(p, append(data, '\n'), 0o644)
+}
+
+// localPath reports whether p is a clean, slash-separated path that stays
+// under the project root.
+func localPath(p string) bool {
+	return p != "" && p != "." && path.Clean(p) == p && !strings.Contains(p, `\`) && filepath.IsLocal(filepath.FromSlash(p))
 }

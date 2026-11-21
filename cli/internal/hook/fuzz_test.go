@@ -34,6 +34,7 @@ func FuzzParseCommit(f *testing.F) {
 	for _, s := range []string{
 		"git commit -m x", "git add . && git commit -am 'x'", "echo git commit",
 		`git -C repo commit --all -m "a; b"`, "git add a.go b.go; git commit", "'", `"`, "\\",
+		`sh -c 'git commit -m "x"'`, `bash -lc "eval 'git add . && git commit'"`, "{ sudo -u a git commit -m x b.go; }", "git commit -m",
 	} {
 		f.Add(s)
 	}

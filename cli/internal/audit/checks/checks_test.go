@@ -89,6 +89,15 @@ func TestGoChecks(t *testing.T) {
 		{"go.sql-string-build", `func f(db *sql.DB, id string) { db.Query("SELECT * FROM t WHERE id = $1", id) }`, 0},
 		{"go.sql-string-build", `func f(db *sql.DB, n int) { db.Exec("UPDATE t SET n = $1", n+1) }`, 0},
 		{"go.sql-string-build", `func f(db *sql.DB) { db.Query("SELECT a " + "FROM t") }`, 0},
+		// sqlx: the query follows the &dest pointer.
+		{"go.sql-string-build", `func f(db *sqlx.DB, id string) { var u User; db.Get(&u, "SELECT * FROM t WHERE id = "+id) }`, 1},
+		{"go.sql-string-build", `func f(db *sqlx.DB, id string) { var us []User; db.Select(&us, fmt.Sprintf("SELECT * FROM t WHERE id = %s", id)) }`, 1},
+		{"go.sql-string-build", `func f(ctx context.Context, db *sqlx.DB, id string) { var u User; db.GetContext(ctx, &u, "SELECT * FROM t WHERE id = "+id) }`, 1},
+		{"go.sql-string-build", `func f(db *sqlx.DB, id string) { var u User; db.Get(&u, "SELECT * FROM t WHERE id = $1", "u-"+id) }`, 0},
+		// Get and Select that are not SQL.
+		{"go.sql-string-build", `func f(h string) { http.Get(fmt.Sprintf("https://%s/x", h)) }`, 0},
+		{"go.sql-string-build", `func f(c Cache, id int) { c.Get(fmt.Sprintf("user:%d", id)) }`, 0},
+		{"go.sql-string-build", `func f(ctx context.Context, c Cache, id string) { c.Get(ctx, "user:"+id) }`, 0},
 		{"go.insecure-skip-verify", `var c = &tls.Config{InsecureSkipVerify: true}`, 1},
 		{"go.insecure-skip-verify", `var c = &tls.Config{InsecureSkipVerify: false}`, 0},
 		{"go.weak-rand-token", `func newToken() int64 { return rand.Int63() }`, 1},

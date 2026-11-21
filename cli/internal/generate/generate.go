@@ -50,7 +50,7 @@ type FilePlan struct {
 	After   []byte // nil when the file is deleted
 	Changes []merge.Change
 
-	abs  string
+	root string
 	mode fs.FileMode
 	// next is the state entry after this file is applied; nil removes it.
 	next *state.FileInfo
@@ -563,21 +563,23 @@ func ruleDelta(m *model.Model, prev *Snapshot, applied []string, facets detect.F
 }
 
 // readTarget reads a managed file, refusing symlinks: writing via rename
-// would replace the link (e.g. CLAUDE.md -> AGENTS.md) with a regular file.
-// existing is nil when the file does not exist.
-func readTarget(abs string) (existing []byte, skip string, err error) {
-	link, err := fsx.IsSymlink(abs)
-	if err != nil {
-		return nil, "", err
+// would replace the link (e.g. CLAUDE.md -> AGENTS.md) with a regular file,
+// and a linked folder (.claude -> elsewhere) would take the write out of
+// the project. existing is nil when the file does not exist.
+func readTarget(root, rel string) (existing []byte, skip string, err error) {
+	link, err := fsx.IsSymlinkIn(root, rel)
+	if err == nil && !link {
+		existing, err = fsx.ReadFileIn(root, rel)
 	}
-	if link {
-		return nil, "is a symlink; edit its target instead", nil
-	}
-	existing, err = os.ReadFile(abs) //nolint:gosec // G304: a fixed managed path under the root the user chose
 	switch {
+	case link:
+		return nil, "is a symlink; edit its target instead", nil
 	case errors.Is(err, fs.ErrNotExist):
 		return nil, "", nil
 	case err != nil:
+		if dir := fsx.SymlinkedParent(root, rel); dir != "" {
+			return nil, dir + " is a symlink that leaves the project; SeniorKit only writes inside it", nil
+		}
 		return nil, "", err
 	case existing == nil:
 		return []byte{}, "", nil // exists but empty: merge, don't create
@@ -586,7 +588,7 @@ func readTarget(abs string) (existing []byte, skip string, err error) {
 }
 
 func newPlan(root, rel string) FilePlan {
-	return FilePlan{Path: rel, abs: filepath.Join(root, filepath.FromSlash(rel)), mode: 0o644, track: true}
+	return FilePlan{Path: rel, root: root, mode: 0o644, track: true}
 }
 
 func (fp *FilePlan) setStatus(existing, after []byte) {
@@ -610,7 +612,7 @@ type userDocs struct{ business, plan, deploy bool }
 func planMarkdown(root string, t render.Target, rules []*model.Rule, data model.Data, workspaces []render.Workspace, docs userDocs,
 	st *state.State, opts Options) (FilePlan, error) {
 	fp := newPlan(root, t.File)
-	existing, skip, err := readTarget(fp.abs)
+	existing, skip, err := readTarget(fp.root, fp.Path)
 	if err != nil || skip != "" {
 		fp.Status, fp.Reason = StatusSkipped, skip
 		return fp, err
@@ -646,7 +648,7 @@ func planMarkdown(root string, t render.Target, rules []*model.Rule, data model.
 
 func planSettings(root, path string, groups []settings.Group, st *state.State) (FilePlan, error) {
 	fp := newPlan(root, path)
-	existing, skip, err := readTarget(fp.abs)
+	existing, skip, err := readTarget(fp.root, fp.Path)
 	if err != nil || skip != "" {
 		fp.Status, fp.Reason = StatusSkipped, skip
 		return fp, err
@@ -671,7 +673,7 @@ func planSettings(root, path string, groups []settings.Group, st *state.State) (
 // nothing else is left in it, and its state entry is dropped.
 func planSettingsRemoval(root, path string) (FilePlan, error) {
 	fp := newPlan(root, path)
-	existing, skip, err := readTarget(fp.abs)
+	existing, skip, err := readTarget(fp.root, fp.Path)
 	if err != nil || skip != "" {
 		fp.Status, fp.Reason, fp.keep = StatusSkipped, skip, true
 		return fp, err
@@ -698,7 +700,7 @@ func planSettingsRemoval(root, path string) (FilePlan, error) {
 // or deleted without --reset-block FILE (or FILE:file).
 func planWhole(root, rel string, want []byte, st *state.State, opts Options) (FilePlan, error) {
 	fp := newPlan(root, rel)
-	existing, skip, err := readTarget(fp.abs)
+	existing, skip, err := readTarget(fp.root, fp.Path)
 	if err != nil || skip != "" {
 		fp.Status, fp.Reason, fp.keep = StatusSkipped, skip, true
 		return fp, err
@@ -782,7 +784,7 @@ func planGitHook(root string, install bool) (FilePlan, bool) {
 	if hooksPath := gitConfig(root, "core.hookspath"); hooksPath != "" {
 		return skip(fmt.Sprintf("core.hooksPath is %q (a hook manager such as husky?); add `seniorkit hook git-pre-commit` to its pre-commit hook", hooksPath))
 	}
-	existing, reason, err := readTarget(fp.abs)
+	existing, reason, err := readTarget(fp.root, fp.Path)
 	if err != nil {
 		return skip(err.Error())
 	}
@@ -902,17 +904,13 @@ func (p *Plan) record(f FilePlan) {
 	p.state.Files[f.Path] = *f.next
 }
 
+// write applies the plan inside the project root only: a path that leaves
+// it, through ".." or a symlinked folder, is an error.
 func (f FilePlan) write() error {
 	if f.Status == StatusDelete {
-		if err := os.Remove(f.abs); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-		return nil
+		return fsx.RemoveIn(f.root, f.Path)
 	}
-	if err := os.MkdirAll(filepath.Dir(f.abs), 0o750); err != nil {
-		return err
-	}
-	return fsx.WriteFileAtomic(f.abs, f.After, f.mode)
+	return fsx.WriteFileAtomicIn(f.root, f.Path, f.After, f.mode)
 }
 
 // owned returns the block ids SeniorKit is responsible for after a write:

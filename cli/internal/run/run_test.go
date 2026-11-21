@@ -544,3 +544,96 @@ func TestAllowedToolsForRust(t *testing.T) {
 		}
 	}
 }
+
+const oneTask = `# Phase 1
+
+- [ ] **T-1** Contact page
+  - Depends on: none
+  - Size: S
+`
+
+// Rolling back a merge whose checks fail keeps what the user changed in
+// their checkout while the checks ran.
+func TestRollbackKeepsUserEdits(t *testing.T) {
+	f := newFixture(t, oneTask)
+	f.opts.Verify = func(_ context.Context, root string) hook.Result {
+		if err := os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\n\n// mine\nfunc main() {}\n"), 0o644); err != nil {
+			t.Error(err)
+		}
+		return hook.Result{Blocked: true, Reason: "tests fail"}
+	}
+	rep := f.run(t)
+	if s := statuses(rep); s["T-1"] != StatusChecks || !strings.Contains(rep.Tasks[0].Message, "rolled back") {
+		t.Fatalf("statuses %v: %s\n%s", s, rep.Tasks[0].Message, f.progress.String())
+	}
+	if got := f.git(t, "log", "--format=%s"); strings.Contains(got, "T-1") {
+		t.Errorf("T-1 is still on the branch:\n%s", got)
+	}
+	if data, _ := os.ReadFile(filepath.Join(f.dir, "main.go")); !strings.Contains(string(data), "// mine") {
+		t.Errorf("the user's edit was discarded: %q", data)
+	}
+}
+
+// When the user changed a file the task also changed, or committed, the
+// merge cannot be undone without losing their work: it stays, and the
+// message says so.
+func TestRollbackRefusesToDiscardWork(t *testing.T) {
+	for name, edit := range map[string]func(*fixture){
+		"same file": func(f *fixture) {
+			if err := os.WriteFile(filepath.Join(f.dir, "work-T-1.txt"), []byte("mine\n"), 0o644); err != nil {
+				t.Error(err)
+			}
+		},
+		"commit": func(f *fixture) {
+			if err := os.WriteFile(filepath.Join(f.dir, "mine.txt"), []byte("mine\n"), 0o644); err != nil {
+				t.Error(err)
+			}
+			f.git(t, "add", "mine.txt")
+			f.git(t, "commit", "-qm", "mine")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t, oneTask)
+			f.opts.Verify = func(context.Context, string) hook.Result {
+				edit(f)
+				return hook.Result{Blocked: true, Reason: "tests fail"}
+			}
+			rep := f.run(t)
+			if s := statuses(rep); s["T-1"] != StatusChecks || !strings.Contains(rep.Tasks[0].Message, "could not be rolled back") {
+				t.Fatalf("statuses %v: %s", s, rep.Tasks[0].Message)
+			}
+			if got := f.git(t, "log", "--format=%s"); !strings.Contains(got, "T-1") {
+				t.Errorf("history was rewritten:\n%s", got)
+			}
+			if got := f.git(t, "grep", "-l", "mine", "--", "work-T-1.txt", "mine.txt"); got == "" {
+				t.Error("the user's work was discarded")
+			}
+		})
+	}
+}
+
+// Ctrl-C while the checks run undoes the unchecked merge and leaves the
+// task to be merged again on the next run.
+func TestInterruptDuringChecksUndoesMerge(t *testing.T) {
+	f := newFixture(t, oneTask)
+	before := f.git(t, "rev-parse", "HEAD")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	f.opts.Verify = func(context.Context, string) hook.Result {
+		cancel()
+		return hook.Result{Blocked: true, Reason: "interrupted"}
+	}
+	if _, err := Run(ctx, f.opts); err == nil {
+		t.Fatal("an interrupted run reported success")
+	}
+	if got := f.git(t, "rev-parse", "HEAD"); got != before {
+		t.Fatalf("the unchecked merge is still on the branch:\n%s\n%s", f.git(t, "log", "--format=%s"), f.progress.String())
+	}
+	if out := f.progress.String(); !strings.Contains(out, "T-1 Contact page: paused") {
+		t.Errorf("want T-1 paused:\n%s", out)
+	}
+	f.opts.Verify = func(context.Context, string) hook.Result { return hook.Result{} }
+	if s := statuses(f.run(t)); s["T-1"] != StatusMerged {
+		t.Fatalf("next run: %v\n%s", s, f.progress.String())
+	}
+}
