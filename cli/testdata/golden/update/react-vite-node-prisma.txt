@@ -4,7 +4,7 @@ Stack changes since the last run:
   → 3 rule(s) added, 2 removed
 
 Agent team: frontend-dev, frontend-reviewer, backend-dev, backend-reviewer, security-reviewer, test-writer, qa-engineer.
-SeniorKit writes a built-in agent for each one that is not yours; /seniorkit:skills finds better agents and skills on the web and installs the ones you approve.
+SeniorKit writes a built-in agent for each one that is not yours; /seniorkit:skills searches the web for the best agents and skills for each one and installs the ones you approve (without web search: --bundled-skills all installs SeniorKit's fallback skills, where the stack has them).
 
 Setting up for Claude Code (chosen with $SENIORKIT_AGENT).
 

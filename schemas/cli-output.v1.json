@@ -28,6 +28,22 @@
       "type": "object",
       "additionalProperties": { "type": "array", "items": { "type": "string" } }
     },
+    "bundledSkills": {
+      "description": "SeniorKit's fallback skills that fit this project: what /seniorkit:skills uses for a topic when the web search finds nothing better or is not available. Install with --bundled-skills.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "pack", "selected", "core", "onDemand"],
+        "properties": {
+          "name": { "type": "string" },
+          "pack": { "type": "string" },
+          "selected": { "type": "boolean", "description": "The user chose to install it (saved in .seniorkit/state.json)." },
+          "core": { "type": "array", "items": { "type": "string" }, "description": "Team members that preload it." },
+          "onDemand": { "type": "array", "items": { "type": "string" }, "description": "Team members that load it when a task touches its topic." }
+        }
+      }
+    },
     "team": {
       "description": "The agents the project needs, in order. SeniorKit writes a built-in agent for each one that is not the user's; /seniorkit:skills finds better agents and skills for each member on the web and installs the approved ones as <name>.",
       "type": "array",
@@ -91,7 +107,8 @@
               }
             }
           },
-          "diff": { "type": "string", "description": "Uncolored unified diff; empty when unchanged." }
+          "diff": { "type": "string", "description": "Uncolored unified diff; empty when unchanged, and for the files of a fallback skill." },
+          "skill": { "type": "string", "description": "The fallback skill this file belongs to: a skill is many reference documents, so its files carry no diff." }
         }
       }
     },

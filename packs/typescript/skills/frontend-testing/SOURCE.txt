@@ -1,0 +1,3 @@
+Source: https://github.com/schalkneethling/webdev-agent-skills (MIT)
+Commit: 85710096f476
+Bundled unchanged by SeniorKit.

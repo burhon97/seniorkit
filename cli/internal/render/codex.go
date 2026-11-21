@@ -4,6 +4,10 @@ import (
 	"strings"
 )
 
+// CodexAgent converts a Claude Code agent (Markdown with frontmatter) into
+// a Codex agent file.
+func CodexAgent(md string) []byte { return codexAgent(md) }
+
 // codexAgent turns a rendered Claude Code agent (frontmatter and Markdown
 // body) into a Codex custom agent: name, description, and the body as
 // developer_instructions. Codex agents cannot be limited to some tools, so

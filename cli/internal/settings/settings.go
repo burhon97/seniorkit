@@ -76,6 +76,9 @@ type Options struct {
 	File string
 	// Written reports that SeniorKit wrote its hooks to this file before.
 	Written bool
+	// Previous lists the hook commands SeniorKit wrote before. One that is
+	// no longer in the file was removed by the user and is not added back.
+	Previous []string
 }
 
 // Merge adds or refreshes SeniorKit's hook groups in existing (nil when the
@@ -109,7 +112,7 @@ func Merge(existing []byte, groups []Group, opts Options) ([]byte, merge.Action,
 		// The user removed SeniorKit's hooks on purpose.
 		return existing, merge.KeptDeleted, nil
 	}
-	apply(root, groups)
+	apply(root, withoutRemoved(groups, root, opts.Previous))
 	after := encode(root)
 	if string(after) == string(before) {
 		return existing, merge.Unchanged, nil // keep the user's formatting
@@ -144,6 +147,54 @@ func Remove(existing []byte, file string) (after []byte, unchanged bool, err err
 		return nil, false, nil
 	}
 	return encode(root), false, nil
+}
+
+// Commands lists the hook commands of groups, for Options.Previous.
+func Commands(groups []Group) []string {
+	var out []string
+	for _, g := range groups {
+		for _, h := range g.Hooks {
+			out = append(out, h.Command)
+		}
+	}
+	return out
+}
+
+// withoutRemoved drops the hooks the user took out of the file: written
+// before (previous) and no longer there.
+func withoutRemoved(groups []Group, root *object, previous []string) []Group {
+	if len(previous) == 0 {
+		return groups
+	}
+	present := map[string]bool{}
+	if h, ok := root.get("hooks"); ok {
+		for _, gs := range h.(*object).vals {
+			for _, g := range gs.([]any) {
+				o, ok := g.(*object)
+				if !ok {
+					continue
+				}
+				hs, _ := o.vals["hooks"].([]any)
+				for _, hk := range hs {
+					if ho, ok := hk.(*object); ok {
+						if cmd, _ := ho.vals["command"].(string); cmd != "" {
+							present[cmd] = true
+						}
+					}
+				}
+			}
+		}
+	}
+	var out []Group
+	for _, g := range groups {
+		kept := slices.DeleteFunc(slices.Clone(g.Hooks), func(h Hook) bool {
+			return slices.Contains(previous, h.Command) && !present[h.Command]
+		})
+		if len(kept) > 0 {
+			out = append(out, Group{Event: g.Event, Matcher: g.Matcher, Hooks: kept})
+		}
+	}
+	return out
 }
 
 // checkShape rejects hooks layouts that apply cannot edit safely.

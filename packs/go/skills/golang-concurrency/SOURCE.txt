@@ -1,0 +1,4 @@
+Source: https://github.com/samber/cc-skills-golang (MIT)
+Commit: 8e899e20ff0cd4dc524af3993e4c62d8ee8c5717
+Local change: removed allowed-tools pre-approvals (Bash(git:*), Bash(curl:*), Bash(gh:*), Agent, ...); normal permission rules apply.
+Local change: removed paths gating so the skill can be preloaded by the golang-backend-dev agent.

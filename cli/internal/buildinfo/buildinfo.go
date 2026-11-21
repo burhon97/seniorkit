@@ -37,11 +37,17 @@ var (
 	describeTag = regexp.MustCompile(`^(v?\d+\.\d+\.\d+)(?:-\d+-g[0-9a-f]{7,40})?(?:-dirty)?$`)
 )
 
+// Development reports a build with no release version to compare: unstamped
+// ("dev") or untagged (a bare commit hash).
+func Development(version string) bool {
+	return version == "dev" || describeHash.MatchString(version)
+}
+
 // AtLeast reports whether version satisfies min. Development builds satisfy
 // every minimum: unstamped ("dev") and untagged (a bare commit hash). A
 // build made after a tag counts as that tag, not as a prerelease of it.
 func AtLeast(version, min string) bool {
-	if version == "dev" || describeHash.MatchString(version) {
+	if Development(version) {
 		return true
 	}
 	if m := describeTag.FindStringSubmatch(version); m != nil {

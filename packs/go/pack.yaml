@@ -255,3 +255,25 @@ rules:
     level: should
     when: "database"
     text: "Test repository code against a real database (testcontainers), not mocks."
+# Fallback agent skills (skills/<name>/), used when the web search finds
+# nothing better or is not available: `core` agents preload the skill,
+# `on_demand` agents load it when a task touches its topic. From
+# samber/cc-skills-golang (MIT) and SeniorKit's own; see each SOURCE.txt.
+skills:
+  - { name: golang-code-style, core: [dev, reviewer] }
+  - { name: golang-error-handling, core: [dev, reviewer] }
+  - { name: golang-context, core: [dev, reviewer] }
+  - { name: golang-concurrency, core: [dev, reviewer] }
+  - { name: golang-safety, core: [dev, reviewer, security] }
+  - { name: golang-security, core: [dev, reviewer, security] }
+  - { name: golang-testing, core: [dev, reviewer, test], on_demand: [qa] }
+  - { name: golang-naming, on_demand: [dev, reviewer] }
+  - { name: golang-structs-interfaces, on_demand: [dev, reviewer] }
+  - { name: golang-design-patterns, on_demand: [dev, reviewer] }
+  - { name: golang-http-api, on_demand: [dev, reviewer, security, qa], when: "router" }
+  - { name: golang-database, on_demand: [dev, reviewer, security], when: "database || db_access" }
+  - { name: golang-observability, on_demand: [dev, reviewer] }
+  - { name: golang-troubleshooting, on_demand: [dev, reviewer, test] }
+  - { name: golang-performance, on_demand: [dev, reviewer] }
+  - { name: golang-delivery, on_demand: [dev, reviewer], when: "deploy" }
+  - { name: golang-lint, on_demand: [dev, reviewer] }

@@ -163,3 +163,37 @@ func TestRemove(t *testing.T) {
 		t.Fatal("invalid JSON accepted")
 	}
 }
+
+// One hook the user removed stays removed, the others are kept current, and
+// a hook new in this version is still added.
+func TestKeepsOneRemovedHookRemoved(t *testing.T) {
+	full, _, err := Merge(nil, Desired(), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	without := strings.Replace(string(full), `,
+          {
+            "type": "command",
+            "command": "seniorkit hook dep-audit",
+            "timeout": 300
+          }`, "", 1)
+	if without == string(full) {
+		t.Fatalf("could not remove the hook from:\n%s", full)
+	}
+	got, action, err := Merge([]byte(without), Desired(), Options{Written: true, Previous: Commands(Desired())})
+	if err != nil || action != merge.Unchanged || strings.Contains(string(got), "dep-audit") {
+		t.Fatalf("action %v, err %v:\n%s", action, err, got)
+	}
+	// Without the record of what was written (an older state file), or after
+	// --reset-block, every hook is put back.
+	got, action, err = Merge([]byte(without), Desired(), Options{Written: true})
+	if err != nil || action != merge.Update || !strings.Contains(string(got), "dep-audit") {
+		t.Fatalf("action %v, err %v:\n%s", action, err, got)
+	}
+	// A hook this version adds was never written, so it is not "removed".
+	previous := []string{CommandPrefix + "secret-scan", CommandPrefix + "dep-audit"}
+	got, _, err = Merge([]byte(without), Desired(), Options{Written: true, Previous: previous})
+	if err != nil || strings.Contains(string(got), "dep-audit") || !strings.Contains(string(got), "pre-commit") {
+		t.Fatalf("err %v:\n%s", err, got)
+	}
+}

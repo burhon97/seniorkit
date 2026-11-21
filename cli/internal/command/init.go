@@ -38,6 +38,7 @@ type planFlags struct {
 	asJSON   bool
 	resets   []string
 	gitHooks bool
+	bundled  string
 	agent    string
 }
 
@@ -53,9 +54,11 @@ before a commit: in .claude/ for Claude Code, in .codex/ for Codex.
 It also works out the agent team the project needs (a developer and a reviewer per side,
 a security reviewer, a test writer, and a QA engineer when the project runs as an app) and
 writes a built-in agent for each (.claude/agents/, .codex/agents/), so the team works
-offline. /seniorkit:init then searches the web for better agents and for skills, reviews
-them, and installs only the ones you approve. An agent you edit or replace is yours:
-SeniorKit leaves it alone.
+offline. /seniorkit:init then searches the web for agents and skills, compares what it
+finds, and installs the best ones after you approve; each agent then lists its own skills.
+For Go and TypeScript frontends SeniorKit also carries a reviewed fallback skill set, used
+where the search finds nothing better, or with --bundled-skills all when there is no web
+search. An agent or skill you edit or replace is yours: SeniorKit leaves it alone.
 
 SeniorKit sets the project up for the AI tool it runs in: started from Claude Code it
 writes the Claude Code files, from Codex the Codex files. A project already set up for one
@@ -84,6 +87,8 @@ func addPlanFlags(cmd *cobra.Command, f *planFlags) {
 	cmd.Flags().BoolVar(&f.asJSON, "json", false, "print the plan as JSON (schemas/cli-output.v1.json)")
 	cmd.Flags().StringArrayVar(&f.resets, "reset-block", nil,
 		"overwrite hand edits: FILE:BLOCK for CLAUDE.md/AGENTS.md, or a generated FILE such as .claude/settings.json (repeatable)")
+	cmd.Flags().StringVar(&f.bundled, "bundled-skills", "",
+		"install SeniorKit's fallback skills, for when the web search found nothing better or is not available: all, none, or names separated by commas (default: the project's saved choice, none at first)")
 	cmd.Flags().BoolVar(&f.gitHooks, "git-hooks", false,
 		"also install .git/hooks/pre-commit so commits from any tool (Codex, a terminal) run the checks")
 	cmd.Flags().StringVar(&f.agent, "agent", "",
@@ -124,7 +129,7 @@ func runPlan(cmd *cobra.Command, name string, f planFlags) error {
 	if err != nil {
 		return &ExitError{Code: ExitFailure, Err: err}
 	}
-	opts := generate.Options{Reset: resets, ToolVersion: buildinfo.Version, GitHooks: f.gitHooks, RestoreMissing: name == "init"}
+	opts := generate.Options{Reset: resets, ToolVersion: buildinfo.Version, GitHooks: f.gitHooks, RestoreMissing: name == "init", Bundled: f.bundled}
 	if err := hostOptions(f.agent, &opts); err != nil {
 		return &ExitError{Code: ExitFailure, Err: err}
 	}
@@ -168,7 +173,17 @@ func runPlan(cmd *cobra.Command, name string, f planFlags) error {
 		applied, err = plan.Apply(func(generate.FilePlan) bool { return true })
 	case interactive:
 		reader := bufio.NewReader(in)
+		skillOK := map[string]bool{} // a skill is many files: asked once
 		applied, err = plan.Apply(func(fp generate.FilePlan) bool {
+			if fp.Skill != "" {
+				ok, asked := skillOK[fp.Skill]
+				if !asked {
+					fmt.Fprint(out, describeSkill(plan, fp.Skill))
+					ok = confirm(reader, out, fmt.Sprintf("Apply changes to the %s skill?", fp.Skill))
+					skillOK[fp.Skill] = ok
+				}
+				return ok
+			}
 			fmt.Fprint(out, describeFile(fp, color))
 			return confirm(reader, out, fmt.Sprintf("Apply changes to %s?", fp.Path))
 		})
@@ -184,8 +199,15 @@ func runPlan(cmd *cobra.Command, name string, f planFlags) error {
 		}
 	} else {
 		if !interactive {
+			shown := map[string]bool{}
 			for _, fp := range plan.Files {
-				fmt.Fprint(out, describeFile(fp, color))
+				switch {
+				case fp.Skill == "":
+					fmt.Fprint(out, describeFile(fp, color))
+				case !shown[fp.Skill]:
+					shown[fp.Skill] = true
+					fmt.Fprint(out, describeSkill(plan, fp.Skill))
+				}
 			}
 		}
 		printConflicts(errOut, plan, name)
@@ -262,7 +284,7 @@ func printTeam(w io.Writer, team []render.Member) {
 		}
 	}
 	fmt.Fprintf(w, "Agent team: %s.\n", strings.Join(names, ", "))
-	fmt.Fprintln(w, "SeniorKit writes a built-in agent for each one that is not yours; /seniorkit:skills finds better agents and skills on the web and installs the ones you approve.")
+	fmt.Fprintln(w, "SeniorKit writes a built-in agent for each one that is not yours; /seniorkit:skills searches the web for the best agents and skills for each one and installs the ones you approve (without web search: --bundled-skills all installs SeniorKit's fallback skills, where the stack has them).")
 	fmt.Fprintln(w)
 }
 
@@ -309,6 +331,43 @@ func printSince(w io.Writer, p *generate.Plan) {
 		fmt.Fprintf(w, "  - %s\n", strings.Replace(f, "=", ": ", 1))
 	}
 	fmt.Fprintf(w, "  → %d rule(s) added, %d removed\n\n", len(p.RulesAdded), len(p.RulesRemoved))
+}
+
+// describeSkill is one line for a fallback skill: its files are reference
+// documents, shown as a count instead of a diff of each one.
+func describeSkill(p *generate.Plan, skill string) string {
+	var dir string
+	counts := map[generate.Status]int{}
+	total, yours := 0, 0
+	for _, fp := range p.Files {
+		if fp.Skill != skill {
+			continue
+		}
+		if dir == "" {
+			if i := strings.Index(fp.Path, "/"+skill+"/"); i >= 0 {
+				dir = fp.Path[:i+len(skill)+2]
+			}
+		}
+		total++
+		counts[fp.Status]++
+		if fp.Reason != "" {
+			yours++
+		}
+	}
+	var parts []string
+	for _, st := range []generate.Status{generate.StatusCreate, generate.StatusUpdate, generate.StatusDelete, generate.StatusSkipped} {
+		if n := counts[st]; n > 0 {
+			parts = append(parts, fmt.Sprintf("%s %d", st, n))
+		}
+	}
+	what := "up to date"
+	if len(parts) > 0 {
+		what = strings.Join(parts, ", ")
+	}
+	if yours > 0 {
+		what += fmt.Sprintf("; %d yours, left alone", yours)
+	}
+	return fmt.Sprintf("%s: fallback skill, %d file(s): %s\n", dir, total, what)
 }
 
 func describeFile(fp generate.FilePlan, color bool) string {
@@ -365,19 +424,56 @@ func printConflicts(w io.Writer, p *generate.Plan, name string) {
 
 func printSummary(w io.Writer, name string, p *generate.Plan, applied []string, f planFlags, interactive bool) {
 	n := countPending(p)
+	// Counted for the user: a skill is one thing, however many files it has.
+	files, skills := 0, map[string]bool{}
+	for _, fp := range p.Files {
+		switch {
+		case !fp.Pending():
+		case fp.Skill != "":
+			skills[fp.Skill] = true
+		default:
+			files++
+		}
+	}
+	changes := fmt.Sprintf("%d file(s)", files)
+	if len(skills) > 0 {
+		changes += fmt.Sprintf(" and %d fallback skill(s)", len(skills))
+	}
 	switch {
 	case n == 0 && name == "update":
 		fmt.Fprintln(w, "Up to date.")
 	case n == 0:
 		fmt.Fprintln(w, "No changes.")
 	case len(applied) > 0:
-		fmt.Fprintf(w, "Wrote %s.\n", strings.Join(applied, ", "))
+		var wrote, deleted, skills []string
+		for _, path := range applied {
+			i := slices.IndexFunc(p.Files, func(fp generate.FilePlan) bool { return fp.Path == path })
+			switch {
+			case i >= 0 && p.Files[i].Skill != "":
+				if !slices.Contains(skills, p.Files[i].Skill) {
+					skills = append(skills, p.Files[i].Skill)
+				}
+			case i >= 0 && p.Files[i].Status == generate.StatusDelete:
+				deleted = append(deleted, path)
+			default:
+				wrote = append(wrote, path)
+			}
+		}
+		if len(skills) > 0 {
+			fmt.Fprintf(w, "Fallback skills changed: %s.\n", strings.Join(skills, ", "))
+		}
+		if len(wrote) > 0 {
+			fmt.Fprintf(w, "Wrote %s.\n", strings.Join(wrote, ", "))
+		}
+		if len(deleted) > 0 {
+			fmt.Fprintf(w, "Deleted %s.\n", strings.Join(deleted, ", "))
+		}
 	case f.dryRun:
-		fmt.Fprintf(w, "Dry run: %d file(s) would change.\n", n)
+		fmt.Fprintf(w, "Dry run: %s would change.\n", changes)
 	case interactive:
 		fmt.Fprintln(w, "No files written.")
 	default:
-		fmt.Fprintf(w, "Not a terminal, so nothing was written: %d file(s) would change. Re-run with --yes to apply.\n", n)
+		fmt.Fprintf(w, "Not a terminal, so nothing was written: %s would change. Re-run with --yes to apply.\n", changes)
 	}
 }
 
@@ -401,6 +497,9 @@ type jsonFile struct {
 	Reason string         `json:"reason,omitempty"`
 	Blocks []merge.Change `json:"blocks"`
 	Diff   string         `json:"diff"`
+	// Skill names the fallback skill the file belongs to; such files carry
+	// no diff (they are reference documents, many per skill).
+	Skill string `json:"skill,omitempty"`
 }
 
 type jsonOutput struct {
@@ -413,13 +512,15 @@ type jsonOutput struct {
 	Evidence      map[string][]string `json:"evidence"`
 	Workspaces    []detect.Workspace  `json:"workspaces,omitempty"`
 	Team          []render.Member     `json:"team"`
-	Hosts         []string            `json:"hosts"`
-	HostsWhy      string              `json:"hostsWhy"`
-	Files         []jsonFile          `json:"files"`
-	Conflicts     []string            `json:"conflicts"`
-	Applied       []string            `json:"applied"`
-	Pending       bool                `json:"pending"`
-	Since         *jsonSince          `json:"since,omitempty"`
+	// BundledSkills are SeniorKit's fallback skills that fit this project.
+	BundledSkills []generate.BundledSkill `json:"bundledSkills"`
+	Hosts         []string                `json:"hosts"`
+	HostsWhy      string                  `json:"hostsWhy"`
+	Files         []jsonFile              `json:"files"`
+	Conflicts     []string                `json:"conflicts"`
+	Applied       []string                `json:"applied"`
+	Pending       bool                    `json:"pending"`
+	Since         *jsonSince              `json:"since,omitempty"`
 }
 
 type jsonSince struct {
@@ -440,6 +541,7 @@ func writeJSON(w io.Writer, name string, p *generate.Plan, applied []string, pen
 		Evidence:      p.Detection.Evidence,
 		Workspaces:    p.Detection.Workspaces,
 		Team:          nonNil(p.Team),
+		BundledSkills: nonNil(p.Bundled),
 		Hosts:         nonNil(p.Hosts),
 		HostsWhy:      p.HostsWhy,
 		Files:         []jsonFile{},
@@ -452,7 +554,10 @@ func writeJSON(w io.Writer, name string, p *generate.Plan, applied []string, pen
 		o.Since = &jsonSince{nonNil(added), nonNil(removed), nonNil(p.RulesAdded), nonNil(p.RulesRemoved)}
 	}
 	for _, f := range p.Files {
-		jf := jsonFile{Path: f.Path, Status: string(f.Status), Reason: f.Reason, Blocks: f.Changes, Diff: diff.Unified(f.Path, f.Before, f.After, false)}
+		jf := jsonFile{Path: f.Path, Status: string(f.Status), Reason: f.Reason, Blocks: f.Changes, Skill: f.Skill}
+		if f.Skill == "" {
+			jf.Diff = diff.Unified(f.Path, f.Before, f.After, false)
+		}
 		if jf.Blocks == nil {
 			jf.Blocks = []merge.Change{}
 		}

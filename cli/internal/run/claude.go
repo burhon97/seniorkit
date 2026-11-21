@@ -2,13 +2,16 @@ package run
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -168,18 +171,52 @@ func (c Claude) Probe(ctx context.Context) (Usage, error) {
 		return Usage{}, fmt.Errorf("start %s: %w", c.bin(), err)
 	}
 	var u Usage
+	noBuild := false
 	sc := bufio.NewScanner(out)
 	sc.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
 	for sc.Scan() {
+		if cmds, ok := initCommands(sc.Bytes()); ok {
+			noBuild = !slices.Contains(cmds, buildSlashCommand)
+		}
 		if ev, ok := parseEvent(sc.Bytes(), time.Now()); ok && ev.Usage != nil {
 			u = *ev.Usage
 		}
 	}
 	_ = cmd.Wait()
+	if noBuild {
+		return u, errNoPlugin
+	}
 	if !u.Known {
 		return u, errNoUsage
 	}
 	return u, nil
+}
+
+// buildSlashCommand is the plugin command every task session runs.
+const buildSlashCommand = "seniorkit:build"
+
+// errNoPlugin reports that Claude Code does not have SeniorKit's plugin: a
+// session would then read "/seniorkit:build T-1" as plain text and build
+// without the agent team, or be blocked on permissions.
+var errNoPlugin = errors.New("Claude Code does not have SeniorKit's commands (/seniorkit:build), so the tasks cannot run: " + //nolint:staticcheck // ST1005: starts with a product name
+	"in Claude Code, type `/plugin marketplace add burhon97/senior-kit` and then `/plugin install seniorkit@seniorkit`")
+
+// initCommands reads the slash commands a session lists when it starts
+// (the stream's system init event). ok is false for any other line, and for
+// Claude Code versions that do not list them.
+func initCommands(line []byte) (cmds []string, ok bool) {
+	if !bytes.Contains(line, []byte(`"slash_commands"`)) {
+		return nil, false
+	}
+	var raw struct {
+		Type     string   `json:"type"`
+		Subtype  string   `json:"subtype"`
+		Commands []string `json:"slash_commands"`
+	}
+	if json.Unmarshal(line, &raw) != nil || raw.Type != "system" || raw.Subtype != "init" || len(raw.Commands) == 0 {
+		return nil, false
+	}
+	return raw.Commands, true
 }
 
 // Session is one running headless Claude Code session.

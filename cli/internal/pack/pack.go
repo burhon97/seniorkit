@@ -40,6 +40,49 @@ type Pack struct {
 	// Runs is the facet condition under which the project runs as an app or
 	// API a QA engineer can start and test (empty = always; nil = never).
 	Runs *string `yaml:"runs"`
+	// Skills are the fallback agent skills the pack bundles (skills/<name>/).
+	Skills []Skill `yaml:"skills"`
+}
+
+// Skill is a bundled agent skill: reference material an agent loads, used
+// when the web search finds nothing better or is not available. Core lists
+// the agent kinds that preload it, OnDemand the kinds that load it when a
+// task touches its topic.
+type Skill struct {
+	Name     string   `yaml:"name"`
+	Core     []string `yaml:"core"`
+	OnDemand []string `yaml:"on_demand"`
+	// Side limits the skill to one side's dev and reviewer, and to the
+	// whole-project agents of a project that has that side.
+	Side string `yaml:"side"`
+	When string `yaml:"when"`
+}
+
+// SkillsDir holds a pack's bundled skills.
+const SkillsDir = "skills"
+
+// SkillFile is one file of a bundled skill.
+type SkillFile struct {
+	Path    string // relative to the skill's folder, slash-separated
+	Content []byte
+}
+
+// SkillFiles reads every file of a pack's bundled skill, sorted by path.
+func SkillFiles(fsys fs.FS, packID, name string) ([]SkillFile, error) {
+	root := path.Join(packID, SkillsDir, name)
+	var out []SkillFile
+	err := fs.WalkDir(fsys, root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(fsys, p)
+		if err != nil {
+			return err
+		}
+		out = append(out, SkillFile{Path: strings.TrimPrefix(p, root+"/"), Content: data})
+		return nil
+	})
+	return out, err
 }
 
 // Project sides a pack can provide. Each detected side gets its own
@@ -270,6 +313,16 @@ func load(fsys fs.FS, schema *jsonschema.Schema, id string) (*Pack, error) {
 	}
 	if err := p.check(); err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+	seen := map[string]bool{}
+	for i, s := range p.Skills {
+		if seen[s.Name] {
+			return nil, fmt.Errorf("%s: /skills/%d/name: duplicate skill %q", file, i, s.Name)
+		}
+		seen[s.Name] = true
+		if _, err := fs.Stat(fsys, path.Join(id, SkillsDir, s.Name, "SKILL.md")); err != nil {
+			return nil, fmt.Errorf("%s: /skills/%d: %s/%s/SKILL.md is missing", file, i, SkillsDir, s.Name)
+		}
 	}
 	return &p, nil
 }

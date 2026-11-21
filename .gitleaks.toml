@@ -11,4 +11,6 @@ paths = [
   '''^cli/internal/secrets/testdata/''',
   # Vendored skill doc: "don't do this" examples (AWS's documented example key).
   '''^\.claude/skills/golang-security/references/secrets\.md$''',
+  # The fallback skills in the packs are the same documents.
+  '''^packs/[^/]+/skills/''',
 ]

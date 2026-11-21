@@ -18,8 +18,28 @@
 {{- else}} There is no `docs/business.md` yet: when behavior depends on a business rule the code does not make clear, ask the user instead of guessing, and suggest `{{.Host.Cmd}}business`.
 {{- end}}
 
-Before you start, load the skills that the "Agent team" section of {{.Host.Doc}} lists for `{{.Name}}`, {{.Host.SkillHow}}: only the ones this task needs. Apply them; do not restate them. When a skill conflicts with {{.Host.Doc}} or the user, {{.Host.Doc}} and the user win.
+{{if or .Skills .OnDemand -}}
+{{- if .Skills -}}
+Your skills are {{range $i, $s := .Skills}}{{if $i}}, {{end}}`{{$s}}`{{end}}: the detailed reference for this stack.{{if eq .Host.Name "claude"}} They are preloaded into your context.{{else}} Read each one's `SKILL.md` in `{{.Host.SkillDir}}/` before you start.{{end}} Apply them; do not restate them.{{" "}}
+{{- end -}}
+{{- if .OnDemand -}}
+Load these skills {{.Host.SkillHow}} when the task touches their topic: {{range $i, $s := .OnDemand}}{{if $i}}, {{end}}`{{$s}}`{{end}}.{{" "}}
+{{- end -}}
+Load any other skill the "Agent team" section of {{.Host.Doc}} lists for `{{.Name}}` the same way.
+{{- else -}}
+Before you start, load the skills that the "Agent team" section of {{.Host.Doc}} lists for `{{.Name}}`, {{.Host.SkillHow}}: only the ones this task needs. Apply them; do not restate them.
+{{- end}} When a skill conflicts with {{.Host.Doc}} or the user, {{.Host.Doc}} and the user win.
 {{end}}
+
+{{define "front" -}}
+model: inherit
+{{- if and .Skills (eq .Host.Name "claude")}}
+skills:
+{{- range .Skills}}
+  - {{.}}
+{{- end}}
+{{- end}}
+{{- end}}
 
 {{define "safety"}}
 ## Hard rules

@@ -141,9 +141,14 @@ func (r repo) rebase(ctx context.Context, dir string) error {
 	return nil
 }
 
-// fastForward moves the user's branch to the rebased task branch.
-func (r repo) fastForward(ctx context.Context, branch string) error {
-	_, err := git(ctx, r.Root, "merge", "--ff-only", branch)
+// commitOf resolves a branch to its commit id.
+func (r repo) commitOf(ctx context.Context, branch string) (string, error) {
+	return git(ctx, r.Root, "rev-parse", "--verify", "--end-of-options", "refs/heads/"+branch+"^{commit}")
+}
+
+// fastForward moves the user's branch to a commit of the rebased task branch.
+func (r repo) fastForward(ctx context.Context, commit string) error {
+	_, err := git(ctx, r.Root, "merge", "--ff-only", "--end-of-options", commit)
 	return err
 }
 

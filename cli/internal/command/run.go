@@ -14,6 +14,8 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/burhon97/senior-kit/cli/internal/buildinfo"
+	"github.com/burhon97/senior-kit/cli/internal/generate"
 	"github.com/burhon97/senior-kit/cli/internal/host"
 	"github.com/burhon97/senior-kit/cli/internal/run"
 	"github.com/burhon97/senior-kit/cli/internal/state"
@@ -202,6 +204,9 @@ func runRun(cmd *cobra.Command, f runFlags) error {
 		if perr := printRun(out, rep, f.asJSON, "result"); perr != nil {
 			return perr
 		}
+		if !f.asJSON {
+			stackHint(out, opts.Dir, rep)
+		}
 	}
 	if err != nil {
 		if ctx.Err() != nil {
@@ -210,6 +215,24 @@ func runRun(cmd *cobra.Command, f runFlags) error {
 		return &ExitError{Code: ExitFailure, Err: err}
 	}
 	return nil
+}
+
+// stackHint says when the tasks just merged changed the project's stack (a
+// first router, a database): the rules and the agent team follow the stack,
+// and only `seniorkit update` refreshes them.
+func stackHint(w io.Writer, dir string, rep *run.Report) {
+	if !slices.ContainsFunc(rep.Tasks, func(t *run.TaskRun) bool { return t.Status == run.StatusMerged }) {
+		return
+	}
+	plan, err := generate.Build(dir, generate.Options{ToolVersion: buildinfo.Version})
+	if err != nil || !plan.StackChanged() {
+		return
+	}
+	team := make([]string, len(plan.Team))
+	for i, m := range plan.Team {
+		team[i] = m.Name
+	}
+	fmt.Fprintf(w, "\nThe project's stack changed with these tasks, so its rules and agent team are out of date. Run `seniorkit update` (or /seniorkit:update) to refresh them; the team becomes: %s.\n", strings.Join(team, ", "))
 }
 
 // stamped prefixes progress lines with the time.

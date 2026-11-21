@@ -127,3 +127,18 @@ func TestSelect(t *testing.T) {
 		t.Errorf("conflicts: got %v", got)
 	}
 }
+
+// A size with no measured task is scaled from the nearest measured size, so
+// a small task is never estimated above a bigger one.
+func TestEstimateTokensScalesFromMeasuredSizes(t *testing.T) {
+	h := &History{Tokens: map[string][]int64{"claude/standard/M": {90_000, 60_000}}}
+	m, measured := h.EstimateTokens("claude", ModelStandard, "M")
+	s, sMeasured := h.EstimateTokens("claude", ModelStandard, "S")
+	l, _ := h.EstimateTokens("claude", ModelStandard, "L")
+	if m != 75_000 || !measured || sMeasured || s != 25_000 || l != 187_500 {
+		t.Fatalf("S %d (measured %v), M %d (measured %v), L %d", s, sMeasured, m, measured, l)
+	}
+	if other, measured := h.EstimateTokens("claude", ModelDeep, "S"); other != tokenGuess["S"] || measured {
+		t.Fatalf("another model has no measurements: %d %v", other, measured)
+	}
+}

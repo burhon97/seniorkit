@@ -231,8 +231,25 @@ func (h *History) EstimateTokens(agent string, m ModelTier, size string) (int64,
 		}
 		return sum / int64(len(past)), true
 	}
+	// No task of this size was measured yet. Scale from the nearest size
+	// that was, so a small task is never estimated above a bigger one.
+	for _, other := range nearestSizes[size] {
+		past := h.Tokens[agent+"/"+string(m)+"/"+other]
+		if len(past) == 0 || tokenGuess[other] == 0 {
+			continue
+		}
+		var sum int64
+		for _, p := range past {
+			sum += p
+		}
+		mean := float64(sum) / float64(len(past))
+		return int64(mean * float64(tokenGuess[size]) / float64(tokenGuess[other])), false
+	}
 	return tokenGuess[size], false
 }
+
+// nearestSizes lists, for a size, the other sizes from nearest to farthest.
+var nearestSizes = map[string][]string{"S": {"M", "L"}, "M": {"S", "L"}, "L": {"M", "S"}}
 
 // RecordTokens adds what a finished task took.
 func (h *History) RecordTokens(agent string, m ModelTier, size string, tokens int64) {

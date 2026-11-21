@@ -20,13 +20,16 @@ findings:
   - { check: security.missing-env-example, file: "", line: 0 }
   - { check: security.missing-lockfile, file: "", line: 0 }
   - { check: security.weak-jwt, file: "lib/auth.ts", line: 5 }
+  - { check: typescript.cleartext-url, file: "lib/client.ts", line: 3 }
   - { check: typescript.dangerous-html, file: "app/posts/[id]/page.tsx", line: 6 }
   - { check: typescript.eval, file: "lib/calc.ts", line: 2 }
   - { check: typescript.insecure-cookie, file: "lib/auth.ts", line: 6 }
+  - { check: typescript.insecure-random, file: "lib/client.ts", line: 9 }
   - { check: typescript.next-public-secret, file: "lib/config.ts", line: 3 }
   - { check: typescript.no-linter, file: "", line: 0 }
   - { check: typescript.no-security-headers, file: "", line: 0 }
   - { check: typescript.no-test-script, file: "package.json", line: 0 }
   - { check: typescript.raw-sql, file: "app/api/posts/route.ts", line: 5 }
+  - { check: typescript.token-in-web-storage, file: "lib/client.ts", line: 5 }
   - { check: typescript.unvalidated-body, file: "app/api/posts/route.ts", line: 4 }
   - { check: typescript.weak-crypto-lib, file: "package.json", line: 10 }

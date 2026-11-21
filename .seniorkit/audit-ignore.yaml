@@ -9,3 +9,6 @@ ignore:
   - check: security.hardcoded-secret
     path: ".claude/skills/**"
     reason: Vendored skill references that show insecure code as counter-examples.
+  - check: security.hardcoded-secret
+    path: "packs/*/skills/**"
+    reason: Fallback skill references that show insecure code as counter-examples.
