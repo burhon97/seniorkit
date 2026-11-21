@@ -60,6 +60,17 @@ func (t *TokenUse) add(o TokenUse) {
 	t.Reasoning += o.Reasoning
 }
 
+// minus returns t - o, never below zero in any field.
+func (t TokenUse) minus(o TokenUse) TokenUse {
+	return TokenUse{
+		Input:       max(0, t.Input-o.Input),
+		CachedInput: max(0, t.CachedInput-o.CachedInput),
+		CacheWrite:  max(0, t.CacheWrite-o.CacheWrite),
+		Output:      max(0, t.Output-o.Output),
+		Reasoning:   max(0, t.Reasoning-o.Reasoning),
+	}
+}
+
 var limitTextRe = regexp.MustCompile(`(?i)(usage|rate|session|weekly)\s+limit|limit (reached|resets)|out of (usage|credits)`)
 
 // parseEvent decodes one stream-json line; ok is false for lines SeniorKit

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/burhon97/senior-kit/cli/internal/detect"
 )
@@ -129,24 +130,46 @@ func (r repo) ahead(ctx context.Context, branch string) (int, error) {
 	return n, err
 }
 
-// integrate puts the task's commits on top of the user's branch: a rebase
-// in the worktree, then a fast-forward, so history stays linear and every
-// task is one checkpoint that /seniorkit:build undo can revert.
-func (r repo) integrate(ctx context.Context, dir, branch string) error {
+// rebase puts the task's commits on top of the user's branch, in the task's
+// worktree, so history stays linear and every task is one checkpoint that
+// /seniorkit:build undo can revert. The user's branch does not move yet.
+func (r repo) rebase(ctx context.Context, dir string) error {
 	if _, err := git(ctx, dir, "rebase", r.Branch); err != nil {
 		_, _ = git(ctx, dir, "rebase", "--abort")
 		return errConflict
 	}
+	return nil
+}
+
+// fastForward moves the user's branch to the rebased task branch.
+func (r repo) fastForward(ctx context.Context, branch string) error {
 	_, err := git(ctx, r.Root, "merge", "--ff-only", branch)
 	return err
 }
 
-// resetTo moves the user's branch back to commit, used only right after
-// integrate when the merged result fails the checks: the task's commits stay
-// on its branch.
-func (r repo) resetTo(ctx context.Context, commit string) error {
-	_, err := git(ctx, r.Root, "reset", "--hard", commit)
-	return err
+// rollbackTimeout bounds the git commands that undo a merge.
+const rollbackTimeout = 30 * time.Second
+
+// rollback undoes a fast-forward from before to after when the merged
+// result fails the checks; the task's commits stay on its branch. It never
+// discards the user's work: it refuses when the branch moved since (a commit
+// made while the checks ran), and `reset --keep` keeps uncommitted edits,
+// failing instead when one is in a file the task changed. It runs to the end
+// even when ctx is cancelled, so Ctrl-C does not leave an unchecked merge.
+func (r repo) rollback(ctx context.Context, before, after string) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rollbackTimeout)
+	defer cancel()
+	head, err := r.head(ctx)
+	if err != nil {
+		return err
+	}
+	if head != after {
+		return errors.New("your branch changed while the checks ran")
+	}
+	if _, err := git(ctx, r.Root, "reset", "--keep", before); err != nil {
+		return errors.New("you changed files it also changed while the checks ran")
+	}
+	return nil
 }
 
 // changedFiles lists the files changed between two commits.

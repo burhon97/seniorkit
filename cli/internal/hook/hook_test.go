@@ -152,6 +152,28 @@ func TestParseCommit(t *testing.T) {
 		`git commit-tree abc`:                    nil,
 		`go test ./... && git commit -m "done"`:  {},
 		"git add -A\ngit commit -m 'multi line'": {AddAll: true},
+		// Forms that used to slip past the tokenizer.
+		`sh -c 'git commit -m x'`:                      {},
+		`bash -lc "git add . && git commit -m x"`:      {AddAll: true},
+		`eval "git commit -am x"`:                      {All: true},
+		`{ git commit -m x; }`:                         {},
+		`if true; then git commit -m x; fi`:            {},
+		`sudo git commit -m x`:                         {},
+		`sudo -u bob git commit -m x`:                  {},
+		`time git commit -m x`:                         {},
+		`"git" commit -m x`:                            {},
+		`'git' "commit" -m x`:                          {},
+		"echo `git commit -m x`":                       {},
+		`git commit -m "a; b && c | d"`:                {},
+		`git commit -m "add a -a flag" --no-verify`:    {},
+		`git commit -m x src/a.ts`:                     {AddPaths: []string{"src/a.ts"}},
+		`git commit -m x -- src/a.ts lib`:              {AddPaths: []string{"src/a.ts", "lib"}},
+		`git commit --message x -F msg.txt --author a`: {},
+		`git commit -m x "b c.ts"`:                     {AddAll: true},
+		`git commit --pathspec-from-file list.txt`:     {AddAll: true},
+		`git add src/*.ts && git commit`:               {AddAll: true},
+		`echo 'sh -c "git commit"'`:                    nil,
+		`git log --grep commit`:                        nil,
 	} {
 		got, ok := ParseCommit(cmd)
 		if (want != nil) != ok || (ok && !reflect.DeepEqual(got, *want)) {
@@ -179,6 +201,53 @@ func TestSecretScanCommitScopesToAddedPaths(t *testing.T) {
 	in.ToolInput.Command = "git add -A && git commit -m all"
 	if res := SecretScan(context.Background(), in); !strings.Contains(res.Reason, "notes/log.txt:1") {
 		t.Fatalf("git add -A includes every file, got %+v", res)
+	}
+}
+
+// An added line that looks like a diff header must not hide the lines after
+// it: "++ x" in a file is "+++ x" in the diff.
+func TestParseDiffHeaderLookalikes(t *testing.T) {
+	diff := "diff --git a/x.md b/x.md\n--- a/x.md\n+++ b/x.md\n@@ -0,0 +1,5 @@\n+one\n+++ b/other.md\n+@@ -1 +9 @@\n+-- old\n+five\n" +
+		"@@ -7,2 +12 @@\n-++ gone\n--- gone\n+twelve\n\\ No newline at end of file\n"
+	got := addedLines{}
+	parseDiff([]byte(diff), got)
+	want := map[int]string{1: "one", 2: "++ b/other.md", 3: "@@ -1 +9 @@", 4: "-- old", 5: "five", 12: "twelve"}
+	if !reflect.DeepEqual(map[string]map[int]string(got), map[string]map[int]string{"x.md": want}) {
+		t.Fatalf("got %v, want x.md: %v", got, want)
+	}
+}
+
+// The commit hook finds a secret on a line that follows a "++ " line.
+func TestSecretScanSeesPastHeaderLookalike(t *testing.T) {
+	root := gitRepo(t)
+	t.Setenv("CLAUDE_PROJECT_DIR", root)
+	writeFile(t, root, "notes.md", "++ b/decoy\nkey = '"+awsKey+"'\n")
+	in := &Input{ToolName: "Bash", ToolInput: ToolInput{Command: "git add -A && git commit -m x"}}
+	if res := SecretScan(context.Background(), in); !res.Blocked || !strings.Contains(res.Reason, "notes.md:2") {
+		t.Fatalf("want block on notes.md:2, got %+v", res)
+	}
+	runGit(t, root, "add", "-A")
+	in.ToolInput.Command = "git commit -m x"
+	if res := SecretScan(context.Background(), in); !res.Blocked || !strings.Contains(res.Reason, "notes.md:2") {
+		t.Fatalf("staged: want block on notes.md:2, got %+v", res)
+	}
+}
+
+// `git commit <path>` commits the working-tree content of that path.
+func TestSecretScanCommitPathspec(t *testing.T) {
+	root := gitRepo(t)
+	t.Setenv("CLAUDE_PROJECT_DIR", root)
+	writeFile(t, root, "a.ts", "export const a = 1\n")
+	runGit(t, root, "add", "-A")
+	runGit(t, root, "commit", "-q", "-m", "init")
+	writeFile(t, root, "a.ts", "export const a = '"+awsKey+"'\n") // unstaged
+	in := &Input{ToolName: "Bash", ToolInput: ToolInput{Command: "git commit -m x"}}
+	if res := SecretScan(context.Background(), in); res.Blocked {
+		t.Fatalf("a plain commit does not include unstaged changes: %s", res.Reason)
+	}
+	in.ToolInput.Command = "git commit -m x a.ts"
+	if res := SecretScan(context.Background(), in); !res.Blocked || !strings.Contains(res.Reason, "a.ts:1") {
+		t.Fatalf("want block on a.ts:1, got %+v", res)
 	}
 }
 

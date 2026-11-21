@@ -715,6 +715,12 @@ func (r *runner) loop(ctx context.Context) error {
 	tick := time.NewTicker(r.opts.Tick)
 	defer tick.Stop()
 	for {
+		// A run stopped while a merge was being checked must not start
+		// anything else: a paused task would fail to start and lose its place.
+		if err := ctx.Err(); err != nil {
+			r.stopAll()
+			return err
+		}
 		tasks, err := LoadPlan(r.repo.Root)
 		if err != nil {
 			return err
@@ -1004,6 +1010,10 @@ func (r *runner) handle(ctx context.Context, we workerEvent) {
 	case w.violation != "":
 		r.unapproved(run, w.violation, w.violationModel)
 		return
+	case w.overBudget && last.Done && !last.IsError:
+		// It finished before the stop reached it. The tokens are spent, so
+		// throwing the result away would only cost them again.
+		fmt.Fprintf(r.opts.Progress, "%s %s: it had already finished, so its work is kept\n", run.ID, run.Title)
 	case w.overBudget:
 		run.BudgetStops++
 		run.BudgetFrom = run.Tokens
@@ -1128,26 +1138,41 @@ func (r *runner) merge(ctx context.Context, w *worker) {
 		r.finish(run.ID, StatusFailed, err.Error())
 		return
 	}
-	if err := r.repo.integrate(ctx, run.Dir, run.Branch); err != nil {
-		status := StatusFailed
-		if errors.Is(err, errConflict) {
-			status = StatusConflict
-		}
-		r.finish(run.ID, status, err.Error()+"; its work is on branch "+run.Branch)
+	if err := r.repo.rebase(ctx, run.Dir); err != nil {
+		r.finish(run.ID, StatusConflict, err.Error()+"; its work is on branch "+run.Branch)
 		return
 	}
-	after, _ := r.repo.head(ctx)
-	if res := hook.ScanRange(ctx, r.repo.Root, before, after); res.Blocked {
-		_ = r.repo.resetTo(ctx, before)
+	// Scan before the user's branch moves, so a secret never lands on it.
+	if res := hook.ScanRange(ctx, r.repo.Root, before, run.Branch); res.Blocked {
 		r.finish(run.ID, StatusChecks, "it was not merged because it adds what looks like a secret; its work is on branch "+run.Branch+": "+short(res.Reason))
 		return
 	}
+	if err := r.repo.fastForward(ctx, run.Branch); err != nil {
+		r.finish(run.ID, StatusFailed, err.Error()+"; its work is on branch "+run.Branch)
+		return
+	}
+	after, _ := r.repo.head(ctx)
 	if touchesDependencies(r.repo.changedFiles(ctx, before, after)) {
 		_ = install(ctx, r.scopes, r.repo.Root, io.Discard)
 	}
-	if res := r.opts.Verify(ctx, r.repo.Root); res.Blocked {
-		_ = r.repo.resetTo(ctx, before)
-		r.finish(run.ID, StatusChecks, "merged with the other tasks, the checks fail, so it was rolled back; its work is on branch "+run.Branch+": "+short(res.Reason))
+	res := r.opts.Verify(ctx, r.repo.Root)
+	if stopped := ctx.Err() != nil; stopped || res.Blocked {
+		what := "fail"
+		if stopped {
+			what = "were interrupted"
+		}
+		switch err := r.repo.rollback(ctx, before, after); {
+		case err != nil:
+			r.finish(run.ID, StatusChecks, fmt.Sprintf("merged with the other tasks, the checks %s, but it could not be rolled back because %v: its commits are still on your branch. Undo them with `git reset --keep %s`, or keep them and fix the checks: %s",
+				what, err, before, short(res.Reason)))
+		case stopped:
+			// The checks did not finish, so nothing is known about the task:
+			// the next run merges and checks it again.
+			run.ResetsAt = time.Time{}
+			r.finish(run.ID, StatusPaused, "stopped by the user while the checks ran, so the merge was undone; it continues on the next run")
+		default:
+			r.finish(run.ID, StatusChecks, "merged with the other tasks, the checks fail, so it was rolled back; its work is on branch "+run.Branch+": "+short(res.Reason))
+		}
 		return
 	}
 	r.recordCost(w)

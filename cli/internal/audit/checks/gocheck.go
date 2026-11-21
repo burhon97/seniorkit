@@ -99,8 +99,14 @@ var sqlMethods = map[string]bool{
 	"Queryx": true, "QueryRowx": true, "Get": true, "Select": true, "GetContext": true, "SelectContext": true,
 }
 
+// sqlxDestMethods are sqlx's scan-into-destination calls: Get(&dest, query,
+// args...). Their names are common outside SQL (http.Get, cache.Get), so
+// they count only when a destination pointer comes before the query.
+var sqlxDestMethods = map[string]bool{"Get": true, "Select": true, "GetContext": true, "SelectContext": true}
+
 // sqlArg returns the query argument: the second one for *Context methods
 // and for drivers such as pgx that take a context first, else the first.
+// For sqlx's Get and Select it is the argument after the &dest pointer.
 func sqlArg(method string, args []ast.Expr) ast.Expr {
 	if len(args) == 0 {
 		return nil
@@ -109,10 +115,21 @@ func sqlArg(method string, args []ast.Expr) ast.Expr {
 	if strings.HasSuffix(method, "Context") || isContext(args[0]) {
 		i = 1
 	}
+	if sqlxDestMethods[method] {
+		if i >= len(args) || !isAddressOf(args[i]) {
+			return nil
+		}
+		i++
+	}
 	if i >= len(args) {
 		return nil
 	}
 	return args[i]
+}
+
+func isAddressOf(e ast.Expr) bool {
+	u, ok := e.(*ast.UnaryExpr)
+	return ok && u.Op == token.AND
 }
 
 // isContext recognizes the usual context arguments: ctx, context.X(), r.Context().

@@ -2,6 +2,7 @@ package run
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -29,6 +30,9 @@ type Codex struct {
 	// Info is what the app server reported (models, usage, plan); nil
 	// before discovery or on Codex versions without it.
 	Info *CodexInfo
+	// Poll is how often a running session's log is read for the usage left
+	// and the tokens used; 30 seconds when zero.
+	Poll time.Duration
 }
 
 // Name is the agent's id.
@@ -122,15 +126,30 @@ func (c Codex) Start(ctx context.Context, s SessionSpec) (*Session, error) {
 	}()
 	go func() {
 		defer close(events)
-		tick := time.NewTicker(30 * time.Second)
+		tick := time.NewTicker(cmp.Or(c.Poll, 30*time.Second))
 		defer tick.Stop()
 		var thread, last string
 		var final *Event
 		started := time.Now()
 		flagged := map[[2]string]bool{}
+		// exec reports tokens only when the turn ends, which is too late to
+		// stop a runaway session. The log has a running total, so the tokens
+		// used since the last read are reported on every tick: base is the
+		// total before this session (a resumed thread), sent what was
+		// reported since.
+		var base, sent TokenUse
 		usage := func() {
-			if u, ok := c.threadUsage(thread); ok {
-				events <- Event{SessionID: thread, Usage: &u}
+			if data, ok := c.threadLog(thread); ok {
+				if u, ok := lastRateLimits(data); ok {
+					events <- Event{SessionID: thread, Usage: &u}
+				}
+				if total, ok := lastTokenTotal(data); ok {
+					now := total.minus(base)
+					if d := now.minus(sent); codexTokens(now) > codexTokens(sent) {
+						events <- Event{SessionID: thread, Tokens: codexTokens(now) - codexTokens(sent), Detail: d}
+						sent = now
+					}
+				}
 			}
 			// Any agent of this task on a model above what the user
 			// approved is reported, and the run stops the task.
@@ -144,6 +163,11 @@ func (c Codex) Start(ctx context.Context, s SessionSpec) (*Session, error) {
 				}
 			}
 		}
+		tokenBase := func() {
+			if data, ok := c.threadLog(thread); ok {
+				base, _ = lastTokenTotal(data)
+			}
+		}
 		for done := false; !done; {
 			select {
 			case line, ok := <-lines:
@@ -155,7 +179,10 @@ func (c Codex) Start(ctx context.Context, s SessionSpec) (*Session, error) {
 				if !ok {
 					continue
 				}
-				if ev.SessionID != "" {
+				if ev.SessionID != "" && thread == "" {
+					thread = ev.SessionID
+					tokenBase()
+				} else if ev.SessionID != "" {
 					thread = ev.SessionID
 				}
 				switch {
@@ -187,6 +214,9 @@ func (c Codex) Start(ctx context.Context, s SessionSpec) (*Session, error) {
 			}
 			final = &Event{SessionID: thread, Done: true, IsError: err != nil, Text: text, LimitHit: err != nil && limitTextRe.MatchString(text)}
 		}
+		// What the ticks already reported is not counted again.
+		final.Tokens = max(0, final.Tokens-codexTokens(sent))
+		final.Detail = final.Detail.minus(sent)
 		events <- *final
 		sess.done <- err
 	}()
@@ -228,9 +258,8 @@ func parseCodexEvent(line []byte) (Event, bool) {
 	case "turn.completed":
 		ev := Event{Done: true}
 		if raw.Usage != nil {
-			// Uncached input and output: what the session added.
-			ev.Tokens = max(0, raw.Usage.Input-raw.Usage.Cached) + raw.Usage.Output
 			ev.Detail = TokenUse{Input: raw.Usage.Input, CachedInput: raw.Usage.Cached, Output: raw.Usage.Output, Reasoning: raw.Usage.Reasoning}
+			ev.Tokens = codexTokens(ev.Detail)
 		}
 		return ev, true
 	case "turn.failed", "error":
@@ -280,21 +309,64 @@ func (c Codex) probeSession(ctx context.Context) (Usage, error) {
 	return Usage{}, errNoUsage
 }
 
-// threadUsage reads the latest rate limits from a session's log.
-func (c Codex) threadUsage(thread string) (Usage, bool) {
+// codexTokens is what a Codex session added to the usage: uncached input
+// and output.
+func codexTokens(t TokenUse) int64 {
+	return max(0, t.Input-t.CachedInput) + t.Output
+}
+
+// threadLog reads a session's log (rollout) file.
+func (c Codex) threadLog(thread string) ([]byte, bool) {
 	if thread == "" {
-		return Usage{}, false
+		return nil, false
 	}
 	logs, _ := filepath.Glob(filepath.Join(c.home(), "sessions", "*", "*", "*", "rollout-*"+thread+"*.jsonl"))
 	if len(logs) == 0 {
-		return Usage{}, false
+		return nil, false
 	}
 	slices.Sort(logs)
 	data, err := os.ReadFile(logs[len(logs)-1]) //nolint:gosec // G304: Codex's own session log for this thread
-	if err != nil {
+	return data, err == nil
+}
+
+// threadUsage reads the latest rate limits from a session's log.
+func (c Codex) threadUsage(thread string) (Usage, bool) {
+	data, ok := c.threadLog(thread)
+	if !ok {
 		return Usage{}, false
 	}
 	return lastRateLimits(data)
+}
+
+// lastTokenTotal finds the last total_token_usage in a session log: the
+// tokens the thread has used so far, which Codex writes with each
+// token_count event. Like rate_limits, it is found wherever it is nested.
+func lastTokenTotal(data []byte) (TokenUse, bool) {
+	var total TokenUse
+	found := false
+	for line := range strings.SplitSeq(string(data), "\n") {
+		if !strings.Contains(line, `"total_token_usage"`) {
+			continue
+		}
+		var v any
+		if json.Unmarshal([]byte(line), &v) != nil {
+			continue
+		}
+		raw := findKey(v, "total_token_usage")
+		if raw == nil {
+			continue
+		}
+		var u struct {
+			Input     int64 `json:"input_tokens"`
+			Cached    int64 `json:"cached_input_tokens"`
+			Output    int64 `json:"output_tokens"`
+			Reasoning int64 `json:"reasoning_output_tokens"`
+		}
+		if b, _ := json.Marshal(raw); json.Unmarshal(b, &u) == nil {
+			total, found = TokenUse{Input: u.Input, CachedInput: u.Cached, Output: u.Output, Reasoning: u.Reasoning}, true
+		}
+	}
+	return total, found
 }
 
 // codexWindow is one RateLimitWindow: used_percent is 0-100.

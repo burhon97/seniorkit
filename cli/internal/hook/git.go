@@ -29,8 +29,33 @@ type addedLines map[string]map[int]string
 func parseDiff(diff []byte, into addedLines) {
 	var file string
 	line := 0
+	// Lines left in the current hunk. Inside a hunk every line is content,
+	// so an added line that itself starts with "++ " or "@@ " is not read as
+	// a header.
+	oldLeft, newLeft := 0, 0
 	for raw := range bytes.SplitSeq(diff, []byte("\n")) {
 		s := string(raw)
+		if oldLeft > 0 || newLeft > 0 {
+			switch {
+			case strings.HasPrefix(s, "+"):
+				if file != "" {
+					if into[file] == nil {
+						into[file] = map[int]string{}
+					}
+					into[file][line] = s[1:]
+				}
+				line++
+				newLeft--
+			case strings.HasPrefix(s, "-"):
+				oldLeft--
+			case strings.HasPrefix(s, "\\"): // "\ No newline at end of file"
+			default: // context
+				line++
+				oldLeft--
+				newLeft--
+			}
+			continue
+		}
 		switch {
 		case strings.HasPrefix(s, "+++ "):
 			file = ""
@@ -38,29 +63,31 @@ func parseDiff(diff []byte, into addedLines) {
 				file = p
 			}
 		case strings.HasPrefix(s, "@@ "):
-			line = hunkStart(s)
-		case file != "" && strings.HasPrefix(s, "+"):
-			if into[file] == nil {
-				into[file] = map[int]string{}
-			}
-			into[file][line] = s[1:]
-			line++
-		case strings.HasPrefix(s, " "):
-			line++
+			line, oldLeft, newLeft = hunkHeader(s)
 		}
 	}
 }
 
-// hunkStart parses the new-file start line of "@@ -a,b +c,d @@".
-func hunkStart(h string) int {
-	_, rest, ok := strings.Cut(h, " +")
-	if !ok {
-		return 0
+// hunkHeader parses "@@ -a,b +c,d @@": the new-file start line c and the
+// line counts b and d, each 1 when omitted.
+func hunkHeader(h string) (start, oldCount, newCount int) {
+	f := strings.Fields(h)
+	if len(f) < 3 {
+		return 0, 0, 0
 	}
-	num, _, _ := strings.Cut(rest, " ")
-	num, _, _ = strings.Cut(num, ",")
-	n, _ := strconv.Atoi(num)
-	return n
+	_, oldCount = hunkRange(strings.TrimPrefix(f[1], "-"))
+	start, newCount = hunkRange(strings.TrimPrefix(f[2], "+"))
+	return start, oldCount, newCount
+}
+
+func hunkRange(r string) (start, count int) {
+	a, b, hasCount := strings.Cut(r, ",")
+	start, _ = strconv.Atoi(a)
+	count = 1
+	if hasCount {
+		count, _ = strconv.Atoi(b)
+	}
+	return start, max(count, 0)
 }
 
 // changedFiles lists paths in the commit: staged ones, plus unstaged tracked

@@ -1,9 +1,12 @@
 package generate
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -147,5 +150,79 @@ func TestDeletedSettingsAreRestored(t *testing.T) {
 	}
 	if got := applyAll(t, dir); !slices.Equal(got, []string{settings}) {
 		t.Fatalf("update wrote %v, want [%s]", got, settings)
+	}
+}
+
+// A committed `.claude -> elsewhere` symlink must not take writes out of the
+// project: the files behind it are skipped, with the reason.
+func TestSymlinkedToolDirIsNotWrittenThrough(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks need privileges on Windows")
+	}
+	dir := goProject(t)
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(dir, ".claude")); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := Build(dir, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range plan.Files {
+		if strings.HasPrefix(f.Path, ".claude/") && (f.Status != StatusSkipped || !strings.Contains(f.Reason, "symlink")) {
+			t.Errorf("%s: status %s (%q), want skipped", f.Path, f.Status, f.Reason)
+		}
+	}
+	if _, err := plan.Apply(func(FilePlan) bool { return true }); err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := os.ReadDir(outside); len(left) != 0 {
+		t.Fatalf("wrote outside the project: %v", left)
+	}
+	// Even a plan that slipped past the check cannot write through the link.
+	fp := newPlan(dir, ".claude/settings.json")
+	fp.Status, fp.After = StatusCreate, []byte("{}")
+	if err := fp.write(); err == nil {
+		t.Fatal("write through a symlink that leaves the project succeeded")
+	}
+	fp.Status = StatusDelete
+	victim := filepath.Join(outside, "settings.json")
+	if err := os.WriteFile(victim, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := fp.write(); err == nil {
+		t.Fatal("delete through a symlink that leaves the project succeeded")
+	}
+	if _, err := os.Stat(victim); err != nil {
+		t.Fatalf("file outside the project was deleted: %v", err)
+	}
+}
+
+// A state file from someone else's repository cannot name files outside
+// the project for SeniorKit to delete.
+func TestStatePathOutsideProjectIsRejected(t *testing.T) {
+	parent := t.TempDir()
+	dir := filepath.Join(parent, "proj")
+	if err := os.MkdirAll(filepath.Join(dir, ".seniorkit"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module x\n\ngo 1.27\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	victim := filepath.Join(parent, "victim.md")
+	if err := os.WriteFile(victim, []byte("mine\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256([]byte("mine\n"))
+	st := `{"schemaVersion":1,"files":{".claude/agents/../../../victim.md":{"hash":"` + hex.EncodeToString(sum[:]) + `"}}}`
+	if err := os.WriteFile(filepath.Join(dir, ".seniorkit", "state.json"), []byte(st), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if plan, err := Build(dir, Options{}); err == nil {
+		_, _ = plan.Apply(func(FilePlan) bool { return true })
+		t.Error("Build accepted a state path outside the project")
+	}
+	if _, err := os.Stat(victim); err != nil {
+		t.Fatalf("file outside the project was deleted: %v", err)
 	}
 }

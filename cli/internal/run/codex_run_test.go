@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakeCodex stands in for `codex exec --json`, like fakeClaude: it prints
@@ -62,6 +63,11 @@ log() {
   reached=null; [ "$3" = limit ] && reached='"rate_limit_reached"'
   printf '{"timestamp":"%s","type":"event_msg","payload":{"type":"token_count","info":null,"rate_limits":{"limit_id":"codex","primary":{"used_percent":%s,"window_minutes":300,"resets_at":4102444800},"secondary":{"used_percent":10,"window_minutes":10080,"resets_at":4102444800},"rate_limit_reached_type":%s}}}\n' "$(date -u +%Y-%m-%dT%H:%M:%S.999Z)" "$pct" "$reached" >> "$d/rollout-2026-11-15T10-00-00-$1.jsonl"
 }
+# toklog <thread> <input tokens>: the running total Codex writes to the log.
+toklog() {
+  d="$CODEX_HOME/sessions/2026/11/15"; mkdir -p "$d"
+  printf '{"timestamp":"x","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":%s,"cached_input_tokens":0,"output_tokens":10,"reasoning_output_tokens":0,"total_tokens":%s},"last_token_usage":{"input_tokens":1,"cached_input_tokens":0,"output_tokens":1}},"rate_limits":null}}\n' "$2" "$2" >> "$d/rollout-2026-11-15T10-00-00-$1.jsonl"
+}
 if [ "$prompt" = "Reply with OK." ]; then
   echo '{"type":"thread.started","thread_id":"probe"}'
   [ -z "$FAKE_NO_USAGE" ] && log probe "$util"
@@ -99,6 +105,11 @@ if [ "$mode" = limit ] && [ ! -f "$st/limited-$id" ]; then
   echo '{"type":"turn.failed","error":{"message":"You'"'"'ve hit your usage limit. Try again later."}}'
   exit 1
 fi
+if [ "$mode" = tokens ] && [ ! -f "$st/tokens-$id" ]; then
+  # A runaway session: the log shows the tokens long before the turn ends.
+  touch "$st/tokens-$id"; toklog "$thread" 5000000
+  sleep 20
+fi
 sleep "${FAKE_SLEEP:-1}"
 mkdir -p .seniorkit-tmp && echo log > .seniorkit-tmp/dev.log
 echo "$id" > "work-$id.txt"
@@ -109,6 +120,9 @@ new=$(awk "BEGIN{print $util+0.1}"); echo "$new" > "$st/util"
 log "$thread" "$new"
 echo '{"type":"item.started","item":{"id":"c1","type":"command_execution","command":"npm test","status":"in_progress"}}'
 echo "{\"type\":\"item.completed\",\"item\":{\"id\":\"m1\",\"type\":\"agent_message\",\"text\":\"$id built.\"}}"
+if [ "$mode" = bigturn ]; then
+  echo '{"type":"turn.completed","usage":{"input_tokens":5000000,"cached_input_tokens":0,"output_tokens":10}}'; exit 0
+fi
 echo '{"type":"turn.completed","usage":{"input_tokens":1200,"cached_input_tokens":200,"output_tokens":300,"reasoning_output_tokens":120}}'
 `
 
@@ -233,5 +247,53 @@ func TestCodexRunBlocksSecret(t *testing.T) {
 	}
 	if out := f.git(t, "branch", "--list", "seniorkit/*"); !strings.Contains(out, "T-2") {
 		t.Errorf("T-2's branch must be kept: %q", out)
+	}
+}
+
+// A Codex session far over its token estimate is stopped while it runs,
+// from the running total in its log; on "continue" it goes on with a fresh
+// allowance, and the tokens already counted are not counted again.
+func TestCodexTokenBudgetStopsRunaway(t *testing.T) {
+	f := newCodexFixture(t, threeTasks)
+	agent := f.opts.Agent.(Codex)
+	agent.Poll = 200 * time.Millisecond
+	f.opts.Agent = agent
+	t.Setenv("FAKE_T_2", "tokens")
+	start := time.Now()
+	rep := f.run(t)
+	tr := taskRun(rep, "T-2")
+	if tr.Status != StatusDecision || !strings.Contains(tr.Message, "5.0M tokens") || time.Since(start) > 15*time.Second {
+		t.Fatalf("T-2 %s %q after %s\n%s", tr.Status, tr.Message, time.Since(start), f.progress.String())
+	}
+	f.opts.Decisions = map[string]string{"T-2": "continue"}
+	rep = f.run(t)
+	if tr := taskRun(rep, "T-2"); tr.Status != StatusMerged || tr.BudgetStops != 1 || tr.Tokens > 5_100_000 {
+		t.Fatalf("after continue: %+v\n%s", tr, f.progress.String())
+	}
+}
+
+// A Codex task that finished is merged even when its turn used more than
+// the budget: the work is done and paid for.
+func TestCodexFinishedOverBudgetIsMerged(t *testing.T) {
+	f := newCodexFixture(t, threeTasks)
+	t.Setenv("FAKE_T_2", "bigturn")
+	rep := f.run(t)
+	if tr := taskRun(rep, "T-2"); tr.Status != StatusMerged || tr.Tokens < 5_000_000 {
+		t.Fatalf("T-2: %+v\n%s", tr, f.progress.String())
+	}
+}
+
+func TestLastTokenTotal(t *testing.T) {
+	log := `{"type":"event_msg","payload":{"type":"token_count","info":null,"rate_limits":{}}}
+{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":100,"cached_input_tokens":40,"output_tokens":7,"reasoning_output_tokens":3}}}}
+not json "total_token_usage"
+{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":900,"cached_input_tokens":400,"output_tokens":70,"reasoning_output_tokens":30}}}}
+`
+	got, ok := lastTokenTotal([]byte(log))
+	if want := (TokenUse{Input: 900, CachedInput: 400, Output: 70, Reasoning: 30}); !ok || got != want || codexTokens(got) != 570 {
+		t.Fatalf("got %+v %v", got, ok)
+	}
+	if _, ok := lastTokenTotal([]byte(`{"type":"turn_context"}`)); ok {
+		t.Fatal("found a total in a log without one")
 	}
 }

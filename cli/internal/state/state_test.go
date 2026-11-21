@@ -1,6 +1,7 @@
 package state
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -53,5 +54,21 @@ func TestLoadRejectsUnknownVersionAndGarbage(t *testing.T) {
 				t.Fatalf("got %v", err)
 			}
 		})
+	}
+}
+
+func TestLoadRejectsPathsOutsideProject(t *testing.T) {
+	for _, p := range []string{"../x.md", ".claude/agents/../../../x.md", "/etc/passwd", "a/./b", `a\\b`, "", "a//b", "a/"} {
+		root := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(root, ".seniorkit"), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		data, _ := json.Marshal(map[string]any{"schemaVersion": SchemaVersion, "files": map[string]any{p: map[string]any{"hash": "x"}}})
+		if err := os.WriteFile(filepath.Join(root, Path), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(root); err == nil {
+			t.Errorf("Load accepted file path %q", p)
+		}
 	}
 }
