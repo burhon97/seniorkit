@@ -19,13 +19,21 @@ func TestAgents(t *testing.T) {
 		byPath[f.Path] = string(f.Content)
 	}
 	dev := byPath[".claude/agents/backend-dev.md"]
-	for _, want := range []string{"name: backend-dev\n", "hands off to backend-reviewer", "`api/`", "Go (chi)", "CLAUDE.md is already in your context", "lists for `backend-dev`", "`docs/business.md`", "never commit, push"} {
+	for _, want := range []string{"name: backend-dev\n", "hands off to backend-reviewer", "`api/`", "Go (chi)", "CLAUDE.md is already in your context", "lists for `backend-dev`", "`docs/business.md`", "Never commit, push", "20 to 25 years", "### Data", "### Concurrency and distributed work", "Priorities when they conflict"} {
 		if !strings.Contains(dev, want) {
 			t.Errorf("backend-dev lacks %q", want)
 		}
 	}
 	if !strings.Contains(byPath[".claude/agents/backend-reviewer.md"], "after backend-dev finishes") {
 		t.Error("reviewer does not name its dev")
+	}
+	for _, want := range []string{"after backend-dev finishes", "**Confirmed**", "| Sev | Status | Location |", "### Data", "changes required (what backend-dev must fix"} {
+		if !strings.Contains(byPath[".claude/agents/backend-reviewer.md"], want) {
+			t.Errorf("backend-reviewer lacks %q", want)
+		}
+	}
+	if strings.Contains(byPath[".claude/agents/backend-dev.md"], "### Rendering performance") {
+		t.Error("backend-dev got frontend rules")
 	}
 	if _, ok := byPath[".claude/agents/qa-engineer.md"]; !ok {
 		t.Error("no qa-engineer")

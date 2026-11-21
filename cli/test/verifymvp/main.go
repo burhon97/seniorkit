@@ -30,7 +30,7 @@ const (
 	maxDocLines     = 150             // SC5
 	maxAgents       = 7               // SC5
 	maxSkills       = 24              // SC5
-	maxAssetLines   = 80              // SC5
+	maxAssetLines   = 150             // SC5: agents load only when they run
 	maxInitTime     = 2 * time.Second // SC11
 	maxAuditTime    = 3 * time.Second // SC11
 	maxBinaryBytes  = 25 << 20        // SC11
