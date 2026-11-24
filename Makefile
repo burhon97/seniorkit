@@ -107,6 +107,10 @@ release-dry: ## Build every release archive into dist/ without signing or publis
 	$(GORELEASER) check
 	$(GORELEASER) release --snapshot --clean --skip=sign,sbom,publish
 
+.PHONY: beta
+beta: ## Build private tester bundles into dist/beta/ (publishes nothing)
+	./scripts/beta.sh
+
 .PHONY: vuln
 vuln: ## govulncheck + pnpm audit
 	@set -e; for m in $(GO_MODULES); do echo "==> govulncheck $$m"; (cd $$m && govulncheck ./...); done
