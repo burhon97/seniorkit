@@ -5,6 +5,7 @@ Make AI coding assistants (Claude Code, OpenAI Codex) produce senior-level, secu
 - `seniorkit init`: detects your stack, generates a lean `CLAUDE.md`, `AGENTS.md`, and hooks, always through a diff you approve, and writes a built-in senior agent for each member of the team the project needs. `/seniorkit:init` then searches the web for better agents and for the skills each one needs, compares what it finds, and installs the best ones after you approve. SeniorKit installs no skills by itself; for Go and TypeScript frontends it carries a reviewed fallback set for the topics where the search finds nothing better, or for use without web search (`--bundled-skills all`).
 - `seniorkit update`: refreshes that config as your project changes and keeps your own rules.
 - `seniorkit audit`: scores your AI setup and security posture, with concrete fixes.
+- `/seniorkit:optimize [scope]`: makes the project faster, smaller, and cheaper to build and run without changing what it does. `seniorkit optimize` measures a baseline and finds leads without AI; the agent team confirms and fixes the real bottlenecks, asks before risky changes, and proves each gain against the baseline. `seniorkit audit` (and `/seniorkit:audit`, `/seniorkit:deploy`) recommends it, with the areas to cover, when it finds leads.
 
 > Status: v0.1.0 is being prepared ([CHANGELOG.md](CHANGELOG.md)). See [SPRINT_PLAN.md](SPRINT_PLAN.md) for the MVP plan.
 

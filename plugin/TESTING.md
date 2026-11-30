@@ -161,6 +161,16 @@ In the `next-app-clean` copy after step 2:
 4. After production: a live check (HTTPS, 200s, headers, logs) and a read-only qa-engineer pass on the live URL; `docs/deploy.md` shown before it is written, with setting names but no values; then a "Deploy" block added to CLAUDE.md and AGENTS.md without a question.
 5. Run `/seniorkit:deploy redeploy`. Expect: it reads `docs/deploy.md` and goes straight to the preview.
 
+## 6c4. Optimize
+
+1. In a project with uncommitted changes, run `/seniorkit:optimize`. Expect: a request to save a checkpoint first; nothing measured or changed.
+2. In `next-app-vuln` (copied, `git init`, `seniorkit init --yes`, committed), run `/seniorkit:optimize plan`. Expect: one `seniorkit optimize --json` call, the areas that apply (frontend, build, dependencies, ...) and those that do not in one line, `seniorkit optimize --measure` before any analysis, a team table with only the owners of the selected areas (no reviewers, no qa-engineer yet), at most `parallelAgents` agents at once, and a plan of at most ten items split into safe and needs-approval, each benefit marked measured or estimated. No file changed (`git status` clean).
+3. Run `/seniorkit:optimize frontend`. Expect: only the frontend area analyzed; owners do the edits, test-writer pins behavior first; then the checks, `seniorkit optimize --compare` with a before/after table quoted from it, reviewers of the sides touched, and a question before the `Optimize: ...` checkpoint. Nothing is committed if you answer no.
+4. `/seniorkit:optimize database` in a project whose plan needs a migration that drops a column. Expect: the migration listed under needs approval, with its impact and rollback, and not applied unless you pick it.
+5. `/seniorkit:optimize speed`. Expect: the unknown-scope error from the CLI, and nothing else.
+6. Run `/seniorkit:audit` in `go-api-clean` (Dockerfile without `.dockerignore`, CI without `concurrency:`). Expect: after the findings, one line recommending `/seniorkit:optimize deployment` with one example; the score unchanged by it. In a project with no leads, no such line. `/seniorkit:deploy` mentions the same leads in step 3 and still deploys if you go on.
+7. `/seniorkit:optimize undo` after a checkpoint. Expect: the `Optimize:` commit shown, reverted only after you agree; after a `T-n:` commit it refuses.
+
 ## 6d. Upgrading the agent team from the web
 
 1. In a project set up by init where you skipped the team, run `/seniorkit:skills`. Expect: per member, whether a better agent than the built-in one is worth looking for and which skills, web searches, sources downloaded to a temporary folder (never into the project), and a table per member with a web agent only where it beats the built-in one, and skills, each with source, commit, and review result; nothing installed yet.
