@@ -167,27 +167,15 @@ func verify(ctx context.Context, root string, opts Options) Result {
 			failed = append(failed, fmt.Sprintf("`%s` did not run: the %s budget for all checks ran out.", c, timeout))
 			continue
 		}
-		if len(c.Args) > 0 {
-			files, err := argFiles(filepath.Join(root, filepath.FromSlash(c.Dir)), c.Args)
-			if err != nil {
-				res.warn("`%s` skipped: could not list its files: %v", c, err)
-				continue
-			}
-			if len(files) == 0 {
-				continue // nothing for this linter to check
-			}
-			c.Argv = append(slices.Clip(c.Argv), files...)
+		argv, skip, nothing := prepare(ctx, root, c)
+		if nothing {
+			continue // nothing for this linter to check
 		}
-		// A wrapper such as ./mvnw exists but fails without a JDK; that is a
-		// missing tool, not a failed check.
-		if need := missingNeed(ctx, c.Argv[0]); need != "" {
-			res.warn("`%s` skipped: it needs %s, which is not installed; run `seniorkit doctor --fix` to install it", c, need)
+		if skip != "" {
+			res.warn("%s", skip)
 			continue
 		}
-		if tool := npxTool(c.Argv); tool != "" && !nodeBinExists(root, c.Dir, tool) {
-			res.warn("`%s` skipped: %s is not installed in node_modules; install the project's dependencies (`npm install`)", c, tool)
-			continue
-		}
+		c.Argv = argv
 		r := run(ctx, filepath.Join(root, filepath.FromSlash(c.Dir)), c.Argv, left)
 		switch {
 		case r.NotFound:
@@ -377,6 +365,33 @@ func jsonPart(s string) string {
 		return ""
 	}
 	return s[start : end+1]
+}
+
+// prepare readies a verify command to run in root: it appends the files of a
+// linter that takes them (Args), and checks that its tools are installed.
+// nothing is true when a linter has no files to check; skip, when set, is
+// why the command cannot run (a missing tool), worded for the user.
+func prepare(ctx context.Context, root string, c model.Command) (argv []string, skip string, nothing bool) {
+	argv = c.Argv
+	if len(c.Args) > 0 {
+		files, err := argFiles(filepath.Join(root, filepath.FromSlash(c.Dir)), c.Args)
+		if err != nil {
+			return nil, fmt.Sprintf("`%s` skipped: could not list its files: %v", c, err), false
+		}
+		if len(files) == 0 {
+			return nil, "", true
+		}
+		argv = append(slices.Clip(argv), files...)
+	}
+	// A wrapper such as ./mvnw exists but fails without a JDK; that is a
+	// missing tool, not a failed check.
+	if need := missingNeed(ctx, argv[0]); need != "" {
+		return nil, fmt.Sprintf("`%s` skipped: it needs %s, which is not installed; run `seniorkit doctor --fix` to install it", c, need), false
+	}
+	if tool := npxTool(argv); tool != "" && !nodeBinExists(root, c.Dir, tool) {
+		return nil, fmt.Sprintf("`%s` skipped: %s is not installed in node_modules; install the project's dependencies (`npm install`)", c, tool), false
+	}
+	return argv, "", false
 }
 
 // maxArgFiles bounds the files appended to one command, well under the

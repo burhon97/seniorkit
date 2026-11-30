@@ -12,6 +12,7 @@ import (
 	"github.com/burhon97/senior-kit/cli/internal/audit/project"
 	"github.com/burhon97/senior-kit/cli/internal/buildinfo"
 	"github.com/burhon97/senior-kit/cli/internal/fsx"
+	"github.com/burhon97/senior-kit/cli/internal/optimize"
 )
 
 var auditFormats = []string{"text", "json", "sarif", "markdown"}
@@ -98,6 +99,17 @@ Exit codes: 0 done, 1 error, 3 upload not confirmed, 4 a CI gate failed (score b
 			}
 			if err := writeReport(cmd.OutOrStdout(), output, format, rep); err != nil {
 				return &ExitError{Code: ExitFailure, Err: err}
+			}
+			// The text report also says when an optimization pass looks worth
+			// it. Machine formats stay as their schemas say, and a failed
+			// analysis only drops the hint.
+			if format == "text" && output == "" {
+				if r, err := optimize.Analyze(cmd.Context(), dir, nil); err == nil {
+					if s := optimize.Suggest(r); s != nil {
+						fmt.Fprintln(cmd.OutOrStdout())
+						s.Write(cmd.OutOrStdout())
+					}
+				}
 			}
 			if up.upload {
 				if err := runUpload(cmd, dir, rep, up, format != "text" && output == ""); err != nil {

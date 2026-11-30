@@ -299,6 +299,55 @@ Remove the stored API key
 seniorkit logout
 ```
 
+## `seniorkit optimize`
+
+Prepare an optimization pass: relevant areas, owners, leads, and before/after measurements
+
+Prepares /seniorkit:optimize. It works out which areas of the project are worth optimizing,
+which agents of the project's team own each, and collects deterministic leads (signals) from the
+files: Docker images that ship build tools, CI runs without a dependency cache, build tools in
+production dependencies, large assets, SELECT * queries, and oversized source files. Leads are
+not findings: the agents confirm each one in the code before changing anything.
+
+Scopes (any of them, separated by spaces or commas; default all that apply):
+  architecture, performance, frontend, backend, database, build, dependencies, deployment, all
+
+--measure times the project's checks (the same lint, typecheck, and test commands the pre-commit
+hook runs) and its production build, measures the build output (JavaScript and CSS shipped,
+binaries), counts declared dependencies, and sizes installed ones, then saves that as the
+baseline. --compare measures again and compares with the baseline. Go and golangci-lint run with
+empty caches each time, like on a CI machine, so a second measurement never times cache hits.
+With --runs N each command runs N times and the median counts. A timing is better or worse only
+when it moved by more than 10% and 0.2 seconds and, with several runs, every run after is faster
+(or slower) than every run before; anything else is reported as noise. Only commands from SeniorKit's
+packs and its build table run (a repository picks at most its "build" script), and the
+baseline is kept in your cache folder, never in the project. Docker images are not built.
+
+--suggest prints, in a few lines, whether an optimization pass looks worth running and on which
+areas, or nothing to do. seniorkit audit shows the same suggestion after its report.
+
+Without --measure or --compare nothing runs: it only reads the project and the machine.
+
+Exit codes: 0 done, 1 error (an unknown scope, or --compare without a baseline).
+
+```text
+seniorkit optimize [scope...] [flags]
+```
+
+Flags:
+
+```text
+      --compare            measure again and compare with the saved baseline
+  -C, --dir string         project root (default ".")
+      --json               print JSON
+      --measure            time the checks and the build, measure output and dependencies, and
+                           save it as the baseline
+      --runs int           time each command this many times and keep the median (at most 9);
+                           use 3 or more when a time is what you optimize (default 1)
+      --suggest            only say whether an optimization pass looks worth running, and on what
+      --timeout duration   the most time all measured commands may take together (default 20m0s)
+```
+
 ## `seniorkit run`
 
 Build the plan's ready tasks in parallel, as many as your AI usage limits allow

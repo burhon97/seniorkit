@@ -16,10 +16,12 @@ Use the zip for your computer: `darwin-arm64` is a Mac with Apple silicon, `darw
 
 ```sh
 mkdir -p ~/seniorkit-beta && cp -R . ~/seniorkit-beta/
-xattr -dr com.apple.quarantine ~/seniorkit-beta 2>/dev/null   # macOS only: the build is not notarized by Apple
-export PATH="$HOME/seniorkit-beta/bin:$PATH"                  # also add this line to ~/.zshrc or ~/.bashrc
+xattr -dr com.apple.quarantine ~/seniorkit-beta 2>/dev/null
+export PATH="$HOME/seniorkit-beta/bin:$PATH"
 seniorkit version
 ```
+
+The `xattr` line is for macOS only: the build is not notarized by Apple. Also add the `export PATH` line to `~/.zshrc` (or `~/.bashrc`), so new terminals find SeniorKit.
 
 **Windows (PowerShell)**: less tested, so your reports help most here.
 
@@ -97,7 +99,9 @@ Fill in `FEEDBACK.md` and send it to the person who gave you this build. Half-fi
 ```sh
 claude plugin uninstall seniorkit@seniorkit
 claude plugin marketplace remove seniorkit
-rm -rf "$HOME/seniorkit-beta"   # PowerShell: Remove-Item -Recurse "$HOME\seniorkit-beta"
+rm -rf "$HOME/seniorkit-beta"
 ```
+
+In PowerShell, use `Remove-Item -Recurse "$HOME\seniorkit-beta"` for the last line.
 
 Then take the `PATH` line out of your shell file and delete your test copy. For Codex, delete the `seniorkit-*` folders in `~/.agents/skills`.

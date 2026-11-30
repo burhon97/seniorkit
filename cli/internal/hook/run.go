@@ -37,6 +37,12 @@ const exitNotFound = 127
 // run executes argv in dir without a shell. CI=true keeps test runners such
 // as Vitest out of watch mode; color is off so output reads well in a message.
 func run(ctx context.Context, dir string, argv []string, timeout time.Duration) runResult {
+	return runEnv(ctx, dir, argv, timeout, nil)
+}
+
+// runEnv is run with extra environment variables, which win over the
+// user's own (measurements point tool caches at a fresh folder).
+func runEnv(ctx context.Context, dir string, argv []string, timeout time.Duration, env []string) runResult {
 	if len(argv) == 0 {
 		return runResult{Err: errors.New("empty command")}
 	}
@@ -59,7 +65,7 @@ func run(ctx context.Context, dir string, argv []string, timeout time.Duration) 
 
 	cmd := exec.CommandContext(ctx, bin, argv[1:]...) //nolint:gosec // G204: argv comes from the embedded packs, not from the repo
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "CI=true", "NO_COLOR=1", "FORCE_COLOR=0")
+	cmd.Env = append(append(os.Environ(), "CI=true", "NO_COLOR=1", "FORCE_COLOR=0"), env...)
 	killGroup(cmd)
 	cmd.WaitDelay = 2 * time.Second
 	out := &tail{max: tailSize}

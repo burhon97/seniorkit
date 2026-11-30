@@ -74,7 +74,7 @@ func TestAll(t *testing.T) {
 			t.Errorf("%s keeps Claude Code's allowed-tools", s.Name)
 		}
 	}
-	for _, n := range []string{"seniorkit-init", "seniorkit-build", "seniorkit-run", "seniorkit-business", "seniorkit-conventions"} {
+	for _, n := range []string{"seniorkit-init", "seniorkit-build", "seniorkit-optimize", "seniorkit-run", "seniorkit-business", "seniorkit-conventions"} {
 		if !names[n] {
 			t.Errorf("missing %s", n)
 		}
