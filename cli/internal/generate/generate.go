@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -926,8 +927,13 @@ func (p *Plan) Conflicts() []string {
 }
 
 // Apply writes the files for which approve returns true, then the state
-// file. It returns the paths written or deleted.
+// file. It returns the paths written or deleted. It first checks that every
+// folder it may write to is writable, so a read-only folder (a sandbox's)
+// stops it before any file changes instead of leaving a half-applied setup.
 func (p *Plan) Apply(approve func(FilePlan) bool) ([]string, error) {
+	if err := p.checkWritable(); err != nil {
+		return nil, err
+	}
 	var written []string
 	for _, f := range p.Files {
 		if !f.Pending() || !approve(f) {
@@ -953,6 +959,29 @@ func (p *Plan) Apply(approve func(FilePlan) bool) ([]string, error) {
 		return written, fmt.Errorf("save %s: %w", state.Path, err)
 	}
 	return written, nil
+}
+
+// checkWritable probes each folder a pending file lives in, once per folder,
+// plus the state file's.
+func (p *Plan) checkWritable() error {
+	seen := map[string]bool{}
+	paths := []string{state.Path}
+	for _, f := range p.Files {
+		if f.Pending() {
+			paths = append(paths, f.Path)
+		}
+	}
+	for _, rel := range paths {
+		dir := path.Dir(rel)
+		if seen[dir] {
+			continue
+		}
+		seen[dir] = true
+		if err := fsx.CanWriteIn(p.Root, rel); err != nil {
+			return fmt.Errorf("nothing was written: %w", err)
+		}
+	}
+	return nil
 }
 
 // StackChanged reports a project set up before whose detected packs or

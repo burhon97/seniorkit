@@ -491,3 +491,34 @@ func TestFallbackSkills(t *testing.T) {
 		t.Errorf("unknown fallback skill: %v", err)
 	}
 }
+
+// A folder the plan writes to that is read-only (as Codex's sandbox keeps
+// .codex/) stops Apply before any file is written, so the project is never
+// left half set up.
+func TestApplyWritesNothingWhenAFolderIsReadOnly(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs POSIX permissions and a non-root user")
+	}
+	dir := goProject(t)
+	codex := filepath.Join(dir, ".codex")
+	if err := os.Mkdir(codex, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(codex, 0o700) })
+	plan, err := Build(dir, Options{Hosts: []string{host.Codex}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	written, err := plan.Apply(func(FilePlan) bool { return true })
+	if err == nil || !strings.Contains(err.Error(), "nothing was written") {
+		t.Fatalf("err = %v", err)
+	}
+	if len(written) != 0 {
+		t.Fatalf("wrote %v", written)
+	}
+	for _, name := range []string{"AGENTS.md", ".seniorkit"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
+			t.Errorf("%s exists after a failed apply", name)
+		}
+	}
+}

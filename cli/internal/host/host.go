@@ -54,12 +54,15 @@ func detect(ppid int, table func() map[int]proc, getenv func(string) string) Det
 			}
 		}
 	}
+	// Codex first: Codex started from Claude Code inherits CLAUDECODE, while
+	// Claude Code never sets the CODEX_* variables, so they mean Codex is
+	// the innermost tool.
 	switch {
-	case getenv("CLAUDECODE") != "" || getenv("CLAUDE_CODE_ENTRYPOINT") != "":
-		return Detection{Host: Claude, Why: "running in a Claude Code shell"}
 	case getenv("CODEX_THREAD_ID") != "" || getenv("CODEX_SANDBOX") != "" ||
 		getenv("CODEX_SANDBOX_NETWORK_DISABLED") != "" || getenv("CODEX_CI") != "":
 		return Detection{Host: Codex, Why: "running in a Codex shell"}
+	case getenv("CLAUDECODE") != "" || getenv("CLAUDE_CODE_ENTRYPOINT") != "":
+		return Detection{Host: Claude, Why: "running in a Claude Code shell"}
 	}
 	return Detection{Why: "not started by Claude Code or Codex"}
 }

@@ -56,6 +56,19 @@ func TestDetect(t *testing.T) {
 	if d := detect(10, func() map[int]proc { return nil }, claudeEnv); d.Host != Claude {
 		t.Errorf("claude env: %+v", d)
 	}
+	// Codex started from Claude Code inherits CLAUDECODE: Codex still wins.
+	bothEnv := func(k string) string {
+		switch k {
+		case "CLAUDECODE":
+			return "1"
+		case "CODEX_THREAD_ID":
+			return "t1"
+		}
+		return ""
+	}
+	if d := detect(10, func() map[int]proc { return nil }, bothEnv); d.Host != Codex {
+		t.Errorf("codex in claude env: %+v", d)
+	}
 	// A cycle in a broken table ends.
 	loop := table(map[int]proc{10: {ppid: 11, args: "sh"}, 11: {ppid: 10, args: "sh"}})
 	if d := detect(10, loop, noEnv); d.Host != "" {

@@ -158,6 +158,46 @@ func WriteFileAtomicIn(root, rel string, data []byte, perm fs.FileMode) (err err
 	return nil
 }
 
+// CanWriteIn reports whether root/rel can be written: it creates the folders
+// rel needs and a probe file in its folder, then removes both, so nothing is
+// left behind. It catches a folder a sandbox keeps read-only (Codex keeps
+// .codex/, .agents/, and .git/ read-only) before any file is written.
+func CanWriteIn(root, rel string) (err error) {
+	r, err := os.OpenRoot(root)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = r.Close() }()
+	dir := filepath.Dir(filepath.FromSlash(rel))
+	created := "" // the topmost folder this probe creates
+	for d := dir; d != "." && d != string(filepath.Separator); d = filepath.Dir(d) {
+		if _, statErr := r.Stat(d); !errors.Is(statErr, fs.ErrNotExist) {
+			break
+		}
+		created = d
+	}
+	if created != "" {
+		defer func() {
+			for d := dir; ; d = filepath.Dir(d) {
+				_ = r.Remove(d)
+				if d == created {
+					return
+				}
+			}
+		}()
+		if err := r.MkdirAll(dir, 0o750); err != nil {
+			return fmt.Errorf("cannot write %s: cannot create its folder: %w", rel, err)
+		}
+	}
+	probe := filepath.Join(dir, ".seniorkit-probe-"+rand.Text())
+	f, err := r.OpenFile(probe, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return fmt.Errorf("cannot write %s: %w", rel, err)
+	}
+	_ = f.Close()
+	return r.Remove(probe)
+}
+
 // RemoveEmptyParentsIn removes the folders above root/rel that are now
 // empty, up to but not including root. A folder with anything in it stays.
 func RemoveEmptyParentsIn(root, rel string) {
