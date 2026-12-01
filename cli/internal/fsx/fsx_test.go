@@ -69,3 +69,32 @@ func TestIsSymlink(t *testing.T) {
 		}
 	}
 }
+
+// CanWriteIn leaves no probe file or created folder behind, and reports a
+// read-only folder.
+func TestCanWriteIn(t *testing.T) {
+	root := t.TempDir()
+	if err := CanWriteIn(root, ".codex/agents/dev.toml"); err != nil {
+		t.Fatal(err)
+	}
+	if entries, _ := os.ReadDir(root); len(entries) != 0 {
+		t.Fatalf("probe left %v behind", entries)
+	}
+	if err := CanWriteIn(root, "AGENTS.md"); err != nil {
+		t.Fatal(err)
+	}
+	if entries, _ := os.ReadDir(root); len(entries) != 0 {
+		t.Fatalf("probe left %v behind", entries)
+	}
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		return
+	}
+	ro := filepath.Join(root, ".agents")
+	if err := os.Mkdir(ro, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(ro, 0o700) })
+	if err := CanWriteIn(root, ".agents/skills/x/SKILL.md"); err == nil {
+		t.Fatal("read-only folder reported writable")
+	}
+}

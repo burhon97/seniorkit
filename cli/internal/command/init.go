@@ -3,8 +3,10 @@ package command
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -189,6 +191,9 @@ func runPlan(cmd *cobra.Command, name string, f planFlags) error {
 		})
 	}
 	if err != nil {
+		if errors.Is(err, fs.ErrPermission) && slices.Contains(plan.Hosts, host.Codex) {
+			err = fmt.Errorf("%w\nCodex's sandbox keeps .codex/, .agents/, and .git/ read-only. Run this command again with approval to leave the sandbox (Codex asks you), or run it in a terminal; do not apply it in a copy of the project", err)
+		}
 		return &ExitError{Code: ExitFailure, Err: err}
 	}
 	pending := plan.Pending() && len(applied) < countPending(plan)

@@ -70,7 +70,8 @@ const codexNote = `> **In Codex.** These steps were written for Claude Code; in 
 > - **Models** ` + "`haiku`" + `, ` + "`sonnet`" + `, and ` + "`opus`" + ` mean the reasoning effort ` + "`low`" + `, ` + "`medium`" + `, and ` + "`high`" + ` for the spawned agent; report the effort you used where the steps say model.
 > - **WebSearch** and **WebFetch** mean your web search.
 > - **` + "`$ARGUMENTS`" + `** is what the user typed after the skill name.
-> - Run ` + "`seniorkit`" + ` commands as written: SeniorKit detects that it runs in Codex and writes the Codex files. If Codex's sandbox blocks a command SeniorKit needs (network for ` + "`git ls-remote`" + ` or a web search, or a write outside the project), ask the user to approve it.
+> - Run ` + "`seniorkit`" + ` commands as written: SeniorKit detects that it runs in Codex and writes the Codex files.
+> - **Codex's sandbox** keeps ` + "`.git/`" + `, ` + "`.codex/`" + `, and ` + "`.agents/`" + ` read-only and blocks the network, even in a trusted project. Run every command that writes there (` + "`seniorkit init --yes`" + `, ` + "`seniorkit update --yes`" + `, ` + "`seniorkit skill add`" + `, ` + "`seniorkit agent add`" + `, ` + "`git init`" + `, ` + "`git commit`" + `) and every command that needs the network (` + "`git ls-remote`" + `, ` + "`git clone`" + `, ` + "`curl`" + `, ` + "`npx`" + `, ` + "`npm install`" + `) with escalated permissions from the first try, so Codex asks the user to approve it. If the user denies it, stop and say what is not set up. Never work around the sandbox: never apply SeniorKit in a copy of the project, write a git bundle, copy generated files in by hand, or install from a stale cache.
 `
 
 // commandRef matches /seniorkit:<name> and `seniorkit:<name>` (a command
