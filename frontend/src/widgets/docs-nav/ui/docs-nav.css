@@ -1,18 +1,27 @@
+.sk-docs-nav__title {
+  margin: 0 0 var(--space-3);
+  padding: 0 var(--space-3);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
 .sk-docs-nav ul {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--space-1);
+  gap: 2px;
 }
 
 .sk-docs-nav a {
   display: block;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius);
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-sm);
   color: var(--text-muted);
-  font-weight: 600;
+  font-size: 0.9375rem;
   text-decoration: none;
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
 }
 
 .sk-docs-nav a:hover {
@@ -21,14 +30,35 @@
 }
 
 .sk-docs-nav a[aria-current='page'] {
-  background: var(--surface-2);
-  color: var(--text);
-  box-shadow: inset 3px 0 0 var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 500;
 }
 
 @media (min-width: 900px) {
   .sk-docs-nav {
     position: sticky;
-    top: var(--space-4);
+    top: calc(64px + var(--space-6));
+  }
+}
+
+/* Narrow screens: the doc list becomes one row you scroll sideways. */
+@media (max-width: 899px) {
+  .sk-docs-nav__title {
+    display: none;
+  }
+
+  .sk-docs-nav ul {
+    display: flex;
+    gap: var(--space-1);
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 calc(-1 * var(--space-4));
+    padding: 0 var(--space-4) var(--space-2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sk-docs-nav a {
+    white-space: nowrap;
   }
 }

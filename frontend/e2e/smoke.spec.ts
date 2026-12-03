@@ -15,7 +15,7 @@ test('landing to docs, between docs, and deep links to a heading', async ({ page
 
   await page.goto('./')
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Senior-level, secure code')
-  await page.getByRole('link', { name: 'Read the quick start' }).click()
+  await page.getByRole('link', { name: 'Get started' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Quick start' })).toBeVisible()
 
   await page.getByRole('navigation', { name: 'Documentation' }).getByRole('link', { name: 'Audit checks' }).click()

@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router'
+import { AppFooter } from '@/widgets/app-footer'
 import { AppHeader } from '@/widgets/app-header'
 
 /**
@@ -22,6 +23,7 @@ export function RootLayout() {
     <>
       <AppHeader />
       <Outlet />
+      <AppFooter />
     </>
   )
 }
