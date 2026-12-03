@@ -11,7 +11,7 @@ describe('site', () => {
     renderApp('/')
     expect(screen.getByRole('heading', { level: 1, name: /senior-level, secure code/i })).toBeInTheDocument()
     expect(screen.queryByText(/sign in|sign up|log in/i)).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Read the quick start' })).toHaveAttribute('href', '/docs/quick-start')
+    expect(screen.getByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/docs/quick-start')
     await expectNoA11yViolations()
   })
 
