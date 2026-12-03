@@ -1,8 +1,0 @@
-# go tool oapi-codegen -config api/oapi-codegen.yaml api/openapi.yaml
-package: apigen
-output: internal/apigen/apigen.gen.go
-generate:
-  std-http-server: true
-  strict-server: true
-  models: true
-  embedded-spec: true

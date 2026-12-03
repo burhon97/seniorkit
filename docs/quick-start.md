@@ -1,6 +1,6 @@
 # Quick start
 
-SeniorKit runs on your machine. Your code never leaves it: only `seniorkit audit --upload` sends anything, and it sends audit metadata (scores, check IDs, file paths, line numbers), never source code.
+SeniorKit runs entirely on your machine. There is no account, sign-up, or server: install it, add it to Claude Code or Codex, and use it. Your code and audit reports never leave your machine.
 
 ## 1. Install the CLI
 
@@ -56,17 +56,6 @@ seniorkit audit
 ```
 
 You get a score for security, AI setup, and quality, plus the fixes to make first. Use `--fail-under 80` to fail a CI job below a score.
-
-## 5. Track scores in the dashboard
-
-Create an API key on the **API keys** page, then run these (the dashboard fills in `<API_URL>` for you):
-
-```sh
-seniorkit login --api-url <API_URL>
-seniorkit audit --upload
-```
-
-Before anything is sent, SeniorKit lists exactly which fields will be uploaded and asks you to confirm. Add `--print-payload` to see the JSON without sending it, or `--redact-paths` to replace file paths with hashes.
 
 ## Missing tools
 

@@ -62,7 +62,7 @@ After the release, local development keeps working unchanged, because `go.work` 
 
 - [ ] The release job verified the cosign signature, and the `go-install` job passed.
 - [ ] On a Mac: `brew install burhon97/tap/seniorkit && seniorkit version` prints `vX.Y.Z`.
-- [ ] On a fresh machine, follow [quick-start.md](quick-start.md) word for word, from install to a report in the dashboard, in under 10 minutes (SC12).
+- [ ] On a fresh machine, follow [quick-start.md](quick-start.md) word for word, from install to a first audit report, in under 10 minutes (SC12).
 - [ ] In a real Claude Code session, the generated hooks block a commit with a planted secret and a commit with a failing test (SC9; record it).
 - [ ] Publish the draft release with the CHANGELOG section as its notes.
 

@@ -5,7 +5,6 @@ useDefault = true
 [allowlist]
 description = "Intentional test fixtures and local-dev placeholders"
 paths = [
-  '''^\.env\.example$''',
   # Vulnerable fixture projects plant fake secrets on purpose (S3-T1).
   '''^testdata/fixtures/[^/]+-vuln/''',
   '''^cli/internal/secrets/testdata/''',

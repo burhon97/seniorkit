@@ -1,9 +1,0 @@
-# Dependency install scripts are denied by default. Only list a package here
-# after reading what its script does.
-allowBuilds:
-  # postinstall only re-downloads the native binding when the prebuilt
-  # optional dependency is missing; pnpm installs the prebuilt one.
-  unrs-resolver: false
-minimumReleaseAgeExclude:
-  - '@feature-sliced/steiger-plugin@0.8.1'
-  - steiger@0.8.1
