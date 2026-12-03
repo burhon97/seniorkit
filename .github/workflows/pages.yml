@@ -1,7 +1,7 @@
 name: pages
 
 # Publishes the docs site (frontend/) to GitHub Pages at
-# https://burhon97.github.io/senior-kit/ whenever the site or the docs change on main.
+# https://burhon97.github.io/<repository name>/ whenever the site or the docs change on main.
 # One-time setup: Settings -> Pages -> Source: GitHub Actions.
 
 on:
@@ -25,7 +25,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      BASE_PATH: /senior-kit/
+      BASE_PATH: /${{ github.event.repository.name }}/
     defaults:
       run:
         working-directory: frontend

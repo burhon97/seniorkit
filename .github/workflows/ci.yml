@@ -123,8 +123,8 @@ jobs:
     if: needs.changes.outputs.site == 'true'
     runs-on: ubuntu-latest
     env:
-      BASE_PATH: /senior-kit/
-      E2E_BASE_URL: http://localhost:4173/senior-kit/
+      BASE_PATH: /${{ github.event.repository.name }}/
+      E2E_BASE_URL: http://localhost:4173/${{ github.event.repository.name }}/
     defaults:
       run:
         working-directory: frontend
