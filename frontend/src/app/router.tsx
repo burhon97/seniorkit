@@ -25,7 +25,7 @@ export const routes: RouteObject[] = [
   },
 ]
 
-/** The site may be served under a path (GitHub Pages serves it at /senior-kit/). */
+/** The site may be served under a path (GitHub Pages serves it at /<repository name>/). */
 export const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/'
 
 export const createRouter = () => createBrowserRouter(routes, { basename })

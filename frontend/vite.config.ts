@@ -20,7 +20,7 @@ function cspMetaTag(): Plugin {
 }
 
 export default defineConfig({
-  // GitHub Pages serves the site under /senior-kit/; BASE_PATH sets it at build time.
+  // GitHub Pages serves the site under /<repository name>/; BASE_PATH sets it at build time.
   base: process.env.BASE_PATH ?? '/',
   plugins: [react(), cspMetaTag()],
   resolve: {

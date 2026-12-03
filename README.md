@@ -5,7 +5,7 @@
 
 Free and open source. No account, no sign-up, no server: install the CLI, add it to Claude Code or Codex, and use it from your AI assistant.
 
-**Docs:** [burhon97.github.io/senior-kit](https://burhon97.github.io/senior-kit/)
+**Docs:** [burhon97.github.io/seniorkit](https://burhon97.github.io/seniorkit/)
 
 Make AI coding assistants (Claude Code, OpenAI Codex) produce senior-level, secure code. Supports TypeScript (React, React Native and Expo apps, Next.js, Vue, Nuxt, Angular, Svelte, SvelteKit, Node with Express, Fastify, or NestJS), Go, Python (Django, FastAPI, Flask), Java (Spring Boot, Quarkus, Micronaut with Maven or Gradle), C and C++ (CMake, Make, or Meson), C# (.NET, ASP.NET Core), Rust (Cargo: axum, Actix Web, CLIs, libraries), PHP (Composer: Laravel, Symfony, Slim, WordPress plugins and themes), Kotlin (Spring Boot, Ktor, Android, Kotlin Multiplatform), Swift and Objective-C (SwiftPM packages, Vapor and Hummingbird servers, iOS and macOS apps), Dart (Flutter apps, Dart Frog, Shelf, and Serverpod servers), and Solidity (Foundry and Hardhat smart contracts, including upgradeable ones). Add-on packs cover GitHub Actions workflows, GraphQL schemas, servers, and clients, the HTML, CSS, SCSS, and Sass, the Bash, Zsh, and PowerShell scripts, and the SQL (PostgreSQL, MySQL, SQL Server, Oracle, SQLite: migrations, PL/pgSQL, T-SQL, PL/SQL, dbt) inside any of them. Code in other languages (Ruby, Elixir, Scala, Haskell, Clojure, Zig, Terraform, and more) gets a generic pack. Every project, in any language, gets the same universal engineering standard under its stack-specific rules, and an [agent team](docs/agent-team.md) built from the best agents and skills on the web for its stack.
 
@@ -43,7 +43,7 @@ Release archives for macOS, Linux, and Windows are signed; see [how to verify th
 
 ## Documentation
 
-The same docs are on the [docs site](https://burhon97.github.io/senior-kit/), built from these files.
+The same docs are on the [docs site](https://burhon97.github.io/seniorkit/), built from these files.
 
 | Doc | What |
 |---|---|
