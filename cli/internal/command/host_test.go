@@ -74,6 +74,10 @@ func TestInitInCodex(t *testing.T) {
 	if !strings.Contains(out, "Setting up for Codex (started by Codex)") {
 		t.Errorf("output:\n%s", out)
 	}
+	// Codex users type $seniorkit-skills; /seniorkit:skills is Claude Code's.
+	if !strings.Contains(out, "$seniorkit-skills searches") || strings.Contains(out, "/seniorkit:skills") {
+		t.Errorf("skills command not named for Codex:\n%s", out)
+	}
 	for _, f := range []string{"AGENTS.md", ".codex/hooks.json"} {
 		if !exists(dir, f) {
 			t.Errorf("%s missing", f)

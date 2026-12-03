@@ -29,6 +29,7 @@ func stub(t *testing.T, onPath map[string]bool, version string) {
 	toolinstall.Probe = func(context.Context, string, []string) error { return nil }
 	goos = "darwin"
 	pathVersion = func(context.Context, string) (string, error) { return version, nil }
+	withCodexConfig(t, "") // never read the developer's ~/.codex
 }
 
 func byID(cs []Check) map[string]Check {
