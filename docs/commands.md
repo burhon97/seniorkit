@@ -92,6 +92,56 @@ Flags:
   -y, --yes                     with --upload: do not ask for confirmation
 ```
 
+## `seniorkit config`
+
+Read or change your SeniorKit settings (audience: developer or non-developer)
+
+Reads or changes your personal SeniorKit settings. The only setting is audience:
+
+  developer      SeniorKit's commands ask the technical questions too (stack, database,
+                 architecture) and offer diffs and a review of each agent and skill.
+  non-developer  They ask only about the business, make technical choices for you with safe
+                 defaults (each named in one line), and ask one plain yes or no to apply.
+  auto           Not set: they start in everyday words and match your level (the default).
+
+In every mode they still ask before anything that costs money, cannot be undone, loses data,
+or weakens security.
+
+The setting is yours, not the project's: it is saved in your user config, or with --local in
+the project's .seniorkit/local.yaml, which is git-ignored and wins over the user config.
+SENIORKIT_AUDIENCE overrides both.
+
+### `seniorkit config get`
+
+Print a setting, where it comes from, and (with --json) the guidance the commands follow
+
+```text
+seniorkit config get audience [flags]
+```
+
+Flags:
+
+```text
+      --dir string   project root, for its .seniorkit/local.yaml (default ".")
+      --json         print JSON with the value, its source, and the guidance
+```
+
+### `seniorkit config set`
+
+Change a setting, in your user config or (--local) only for this project
+
+```text
+seniorkit config set audience <developer|non-developer|auto> [flags]
+```
+
+Flags:
+
+```text
+      --dir string   project root, for --local (default ".")
+      --local        save in this project's .seniorkit/local.yaml (git-ignored) instead of
+                     your user config
+```
+
 ## `seniorkit context`
 
 Find the files, symbols, and dependencies a task needs, from the project's code map

@@ -1,10 +1,12 @@
 ---
 description: Score this project's AI setup, security, and code quality with SeniorKit and fix the top issues one at a time
 argument-hint: "[--fail-under N]"
-allowed-tools: Bash(seniorkit version:*), Bash(seniorkit audit --format json:*), Bash(seniorkit optimize --suggest --json:*), WebSearch, WebFetch
+allowed-tools: Bash(seniorkit config get audience:*), Bash(seniorkit version:*), Bash(seniorkit audit --format json:*), Bash(seniorkit optimize --suggest --json:*), WebSearch, WebFetch
 ---
 
 Audit the project with SeniorKit. Follow these steps in order. Keep every message short and in plain words: lead with the result, explain technical terms in a few words, and skip anything the user does not need to decide or act.
+
+**Audience.** Before your first question, run `seniorkit config get audience --json` and follow its `guidance` in every question, summary, and approval in these steps. Where a step below asks something the guidance says to decide yourself, decide it with a safe default and name the choice and why in one plain line instead of asking. The guidance never removes a question about money, data loss, anything that cannot be undone, or security. If the command fails, start in everyday words and match the user's level.
 
 1. **Check the CLI.** Run `seniorkit version --min-version 0.1.0`. If it is missing or too old, show the install or upgrade instructions and stop.
 2. **Run the audit.** Run `seniorkit audit --format json $ARGUMENTS`. The JSON follows `schemas/audit-report.v1.json`.

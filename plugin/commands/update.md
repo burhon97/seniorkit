@@ -1,9 +1,11 @@
 ---
 description: Refresh SeniorKit's generated config after the project's stack changed (new ORM, framework, test runner, ...)
-allowed-tools: Bash(seniorkit version:*), Bash(seniorkit doctor:*), Bash(seniorkit update --json --dry-run:*)
+allowed-tools: Bash(seniorkit config get audience:*), Bash(seniorkit version:*), Bash(seniorkit doctor:*), Bash(seniorkit update --json --dry-run:*)
 ---
 
 Refresh the SeniorKit config. Follow these steps in order. Never edit the generated files yourself. Keep every message short and in plain words: lead with the result, explain technical terms in a few words, and skip anything the user does not need to decide or act.
+
+**Audience.** Before your first question, run `seniorkit config get audience --json` and follow its `guidance` in every question, summary, and approval in these steps. Where a step below asks something the guidance says to decide yourself, decide it with a safe default and name the choice and why in one plain line instead of asking. The guidance never removes a question about money, data loss, anything that cannot be undone, or security. If the command fails, start in everyday words and match the user's level.
 
 1. **Check the CLI.** Run `seniorkit version --min-version 0.1.0`. If it is missing or too old, show the install or upgrade instructions from its output and stop.
 2. **Preview.** Run `seniorkit update --json --dry-run`.

@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/burhon97/senior-kit/cli/internal/audience"
 	"github.com/burhon97/senior-kit/cli/internal/buildinfo"
 	"github.com/burhon97/senior-kit/cli/internal/generate"
 	"github.com/burhon97/senior-kit/cli/internal/hook"
@@ -147,6 +148,7 @@ func Run(ctx context.Context, root string, opts Options) []Check {
 		out = append(out, staleCheck(root))
 		out = append(out, toolChecks(ctx, root)...)
 	}
+	out = append(out, audienceCheck(root))
 	if _, err := lookPath("git"); err != nil {
 		add("tool:git", StatusFail, "git is not installed; commit checks cannot inspect changes", "install git")
 	}
@@ -333,4 +335,23 @@ func toolCheck(ctx context.Context, name string) Check {
 		c.Fix = "install " + name
 	}
 	return c
+}
+
+// audienceCheck shows who the commands talk to; an invalid stored value
+// warns, since the commands then fall back to matching the user's level.
+func audienceCheck(root string) Check {
+	s, err := audience.Resolve(root)
+	if err != nil {
+		return Check{ID: "audience", Status: StatusWarn, Message: err.Error(), Fix: "seniorkit config set audience developer|non-developer|auto"}
+	}
+	msg := "audience: " + s.Value
+	switch s.Source {
+	case audience.SourceDefault:
+		msg += " (not set; commands match your level as you go)"
+	case audience.SourceEnv:
+		msg += " (from " + audience.EnvVar + ")"
+	default:
+		msg += " (from " + s.Path + ")"
+	}
+	return Check{ID: "audience", Status: StatusOK, Message: msg}
 }
