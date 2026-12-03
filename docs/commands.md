@@ -62,10 +62,7 @@ fail only on findings the baseline does not have. Findings are matched by a fing
 check, file, and flagged line, so moving code does not make old findings new. The baseline
 holds check ids and fingerprints only.
 
-Uploading is opt-in: --upload sends the report (never code) to the SeniorKit API after showing
-exactly what it contains and asking you, or with --yes. --print-payload prints the JSON instead.
-
-Exit codes: 0 done, 1 error, 3 upload not confirmed, 4 a CI gate failed (score below
+Exit codes: 0 done, 1 error, 4 a CI gate failed (score below
 --fail-under, or a new finding at or above --fail-on-new).
 
 ```text
@@ -82,14 +79,8 @@ Flags:
       --fail-under int          exit 4 when the overall score is below this (for CI)
       --format string           output format: text, json, sarif, or markdown (default "text")
   -o, --output string           write the report to this file instead of stdout
-      --print-payload           print the exact upload payload as JSON and send nothing
-      --project-name string     project name shown in the dashboard (default: the directory name)
-      --redact-paths            replace file paths in the upload with hashes
-      --upload                  upload the report (metadata only) after confirmation (run
-                                seniorkit login first)
       --write-baseline string   record the current findings in this file, to commit as the
                                 accepted state
-  -y, --yes                     with --upload: do not ask for confirmation
 ```
 
 ## `seniorkit config`
@@ -319,34 +310,6 @@ Flags:
       --reset-block stringArray   overwrite hand edits: FILE:BLOCK for CLAUDE.md/AGENTS.md, or
                                   a generated FILE such as .claude/settings.json (repeatable)
   -y, --yes                       apply all changes without prompting
-```
-
-## `seniorkit login`
-
-Store a CLI API key for `audit --upload`
-
-Stores an API key created in the SeniorKit dashboard, in the OS keychain when available, otherwise
-in a 0600 file in your user config directory. The key is read from the terminal without echo, or
-from stdin when piped: seniorkit login --api-url https://api.example.com < key.txt
-
-The key can only upload audit reports. In CI, set SENIORKIT_API_KEY and SENIORKIT_API_URL instead.
-
-```text
-seniorkit login [flags]
-```
-
-Flags:
-
-```text
-      --api-url string   SeniorKit API base URL (required)
-```
-
-## `seniorkit logout`
-
-Remove the stored API key
-
-```text
-seniorkit logout
 ```
 
 ## `seniorkit optimize`

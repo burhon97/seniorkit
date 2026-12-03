@@ -36,9 +36,6 @@ type State struct {
 	// Hosts are the AI coding tools the project is set up for: claude,
 	// codex. Missing in older files, which were set up for Claude Code.
 	Hosts []string `json:"hosts,omitempty"`
-	// ProjectID identifies the project in uploaded reports. It is generated
-	// on the first `audit --upload`, so every clone uploads to one history.
-	ProjectID string `json:"projectId,omitempty"`
 	// BundledSkills are the fallback skills from SeniorKit's packs the user
 	// chose to install (--bundled-skills): names, or "*" for every one that
 	// fits the stack. Empty: none, skills come from the web only.

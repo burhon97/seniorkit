@@ -44,7 +44,7 @@ Each finding is matched by a fingerprint: a hash of the check id, the file, and 
 - The baseline holds check ids and fingerprints, never paths or code. It is safe to commit.
 - To accept the current state again, for example after a large refactor, rerun `--write-baseline` and review the diff.
 - A baseline with unknown fields or another `schemaVersion` is rejected rather than read as empty, so a broken file can't silently accept everything.
-- Fingerprints stay on your machine and in your CI. `--upload` leaves them out of the payload, because a hash of a guessable line (such as a weak password) could confirm it.
+- Fingerprints stay on your machine and in your CI.
 - A suppression (`.seniorkit/audit-ignore.yaml` or an inline `seniorkit-ignore`) is for a finding you have decided is acceptable, with a reason. A baseline entry is for one you will fix later.
 
 ## GitHub Actions

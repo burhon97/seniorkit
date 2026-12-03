@@ -33,7 +33,6 @@ archives:
       - LICENSE
       - README.md
       - docs/quick-start.md
-      - docs/privacy.md
 
 checksum:
   name_template: checksums.txt
