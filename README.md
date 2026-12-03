@@ -5,6 +5,8 @@
 
 Free and open source. No account, no sign-up, no server: install the CLI, add it to Claude Code or Codex, and use it from your AI assistant.
 
+**Docs:** [burhon97.github.io/senior-kit](https://burhon97.github.io/senior-kit/)
+
 Make AI coding assistants (Claude Code, OpenAI Codex) produce senior-level, secure code. Supports TypeScript (React, React Native and Expo apps, Next.js, Vue, Nuxt, Angular, Svelte, SvelteKit, Node with Express, Fastify, or NestJS), Go, Python (Django, FastAPI, Flask), Java (Spring Boot, Quarkus, Micronaut with Maven or Gradle), C and C++ (CMake, Make, or Meson), C# (.NET, ASP.NET Core), Rust (Cargo: axum, Actix Web, CLIs, libraries), PHP (Composer: Laravel, Symfony, Slim, WordPress plugins and themes), Kotlin (Spring Boot, Ktor, Android, Kotlin Multiplatform), Swift and Objective-C (SwiftPM packages, Vapor and Hummingbird servers, iOS and macOS apps), Dart (Flutter apps, Dart Frog, Shelf, and Serverpod servers), and Solidity (Foundry and Hardhat smart contracts, including upgradeable ones). Add-on packs cover GitHub Actions workflows, GraphQL schemas, servers, and clients, the HTML, CSS, SCSS, and Sass, the Bash, Zsh, and PowerShell scripts, and the SQL (PostgreSQL, MySQL, SQL Server, Oracle, SQLite: migrations, PL/pgSQL, T-SQL, PL/SQL, dbt) inside any of them. Code in other languages (Ruby, Elixir, Scala, Haskell, Clojure, Zig, Terraform, and more) gets a generic pack. Every project, in any language, gets the same universal engineering standard under its stack-specific rules, and an [agent team](docs/agent-team.md) built from the best agents and skills on the web for its stack.
 
 - `seniorkit init`: detects your stack, generates a lean `CLAUDE.md`, `AGENTS.md`, and hooks, always through a diff you approve, and writes a built-in senior agent for each member of the team the project needs. `/seniorkit:init` then searches the web for better agents and for the skills each one needs, compares what it finds, and installs the best ones after you approve. SeniorKit installs no skills by itself; for Go and TypeScript frontends it carries a reviewed fallback set for the topics where the search finds nothing better, or for use without web search (`--bundled-skills all`).
@@ -41,6 +43,8 @@ Release archives for macOS, Linux, and Windows are signed; see [how to verify th
 
 ## Documentation
 
+The same docs are on the [docs site](https://burhon97.github.io/senior-kit/), built from these files.
+
 | Doc | What |
 |---|---|
 | [Quick start](docs/quick-start.md) | Install, generate your AI setup, audit, and track scores |
@@ -59,16 +63,18 @@ Release archives for macOS, Linux, and Windows are signed; see [how to verify th
 | `cli/` | Go CLI (`seniorkit`), a single static binary |
 | `packs/` | Stack packs (detection, rules, templates, checks), embedded into the CLI |
 | `plugin/` | Claude Code plugin (slash commands that call the CLI) |
+| `frontend/` | The docs site: React + Vite, renders `docs/` and `plugin/README.md`, deployed to GitHub Pages |
 | `schemas/` | JSON Schemas shared between the CLI and plugin |
 | `docs/` | User docs and ADRs |
 
 ## Development quick start
 
-Requirements: Go 1.27.3+ and golangci-lint v2.
+Requirements: Go 1.27.3+ and golangci-lint v2. For the docs site: Node 24+ and pnpm 11.
 
 1. `make build-cli && ./bin/seniorkit version`.
 2. `make lint test` runs every linter and test suite (CI runs the same).
 3. `make verify-mvp` checks the success criteria against every fixture in `testdata/fixtures`.
+4. `make site` runs the docs site at http://localhost:5173. Edit the Markdown in `docs/`; the site picks it up.
 
 Run `make help` for all targets. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 

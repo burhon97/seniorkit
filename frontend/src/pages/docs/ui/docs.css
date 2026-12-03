@@ -1,0 +1,29 @@
+.sk-docs {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4) var(--space-7);
+  display: grid;
+  gap: var(--space-6);
+}
+
+.sk-docs__main {
+  min-width: 0;
+}
+
+.sk-docs__main .sk-prose {
+  max-width: 80ch;
+}
+
+.sk-docs__edit {
+  margin-top: var(--space-7);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+
+@media (min-width: 900px) {
+  .sk-docs {
+    grid-template-columns: 220px minmax(0, 1fr);
+    align-items: start;
+  }
+}
