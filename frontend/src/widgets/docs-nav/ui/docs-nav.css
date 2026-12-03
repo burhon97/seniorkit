@@ -1,0 +1,34 @@
+.sk-docs-nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.sk-docs-nav a {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sk-docs-nav a:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.sk-docs-nav a[aria-current='page'] {
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+@media (min-width: 900px) {
+  .sk-docs-nav {
+    position: sticky;
+    top: var(--space-4);
+  }
+}

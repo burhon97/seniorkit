@@ -10,13 +10,16 @@ Thanks for helping make SeniorKit better. Bug reports, new checks, and new stack
 
 ## Development
 
-Requirements: Go 1.27.3+ and golangci-lint v2.
+Requirements: Go 1.27.3+ and golangci-lint v2. For the docs site: Node 24+ and pnpm 11.
 
 ```sh
 make build-cli      # builds bin/seniorkit
 make lint test      # what CI runs
 make verify-mvp     # checks every fixture in testdata/fixtures
+make site           # the docs site at http://localhost:5173
 ```
+
+**Docs** live as Markdown in `docs/` and `plugin/README.md`. The docs site (`frontend/`) renders those same files, so fix the Markdown, not the site. To add a page to the site, add it to `frontend/src/entities/doc/model/registry.ts`.
 
 If you change a command or flag, regenerate the command reference: `cd cli && go test ./internal/command -update`.
 
@@ -30,6 +33,8 @@ If you change a command or flag, regenerate the command reference: `cd cli && go
 ## Conventions
 
 - **Go:** standard layout (`cmd/`, `internal/`), `log/slog`, errors wrapped with `%w`, table-driven tests, `-race` clean.
+- **Docs site:** Feature-Sliced Design. Layers import only downward (`app → pages → widgets → entities → shared`), and slices are imported only through their `index.ts`. `pnpm lint` and `pnpm lint:guards` enforce this. It never renders raw HTML: Markdown goes through `shared/ui/Markdown`.
+- **Dependency install scripts** are denied by default (`frontend/pnpm-workspace.yaml`). Allow one only after reading what it runs.
 - **Privacy:** SeniorKit runs locally and has no accounts. Do not add telemetry or network calls that send user code or reports anywhere.
 - **Secrets:** never in code, tests, or fixtures, except the fake ones in the allowlisted fixture paths of `.gitleaks.toml`.
 

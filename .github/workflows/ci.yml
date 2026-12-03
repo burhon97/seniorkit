@@ -25,6 +25,7 @@ jobs:
       pull-requests: read
     outputs:
       go: ${{ steps.filter.outputs.go }}
+      site: ${{ steps.filter.outputs.site }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: filter
@@ -39,6 +40,11 @@ jobs:
               - 'docs/checks.md'
               - 'go.work'
               - '.golangci.yml'
+              - '.github/workflows/ci.yml'
+            site:
+              - 'frontend/**'
+              - 'docs/**'
+              - 'plugin/README.md'
               - '.github/workflows/ci.yml'
 
   go:
@@ -110,15 +116,58 @@ jobs:
           cache-dependency-path: cli/go.sum
       - run: make verify-mvp
 
+  # The docs site: lint, types, unit tests, the production build under the
+  # GitHub Pages path, and Playwright (smoke, CSP, and axe) against that build.
+  site:
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    env:
+      BASE_PATH: /senior-kit/
+      E2E_BASE_URL: http://localhost:4173/senior-kit/
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm lint:guards
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - name: Bundle budget and CSP meta tag
+        run: pnpm check:dist
+      - name: e2e
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm preview > preview.log 2>&1 &
+          curl -fsS --retry 15 --retry-delay 1 --retry-all-errors -o /dev/null "$E2E_BASE_URL"
+          pnpm e2e
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-traces
+          path: frontend/test-results
+          retention-days: 7
+
   # Single required status for branch protection; passes when every job that
   # ran succeeded and path-skipped jobs are treated as success.
   ci-ok:
     if: always()
-    needs: [changes, go, cli-os, verify-mvp]
+    needs: [changes, go, cli-os, site, verify-mvp]
     runs-on: ubuntu-latest
     steps:
       - name: verify
         run: |
-          for r in "${{ needs.changes.result }}" "${{ needs.go.result }}" "${{ needs.cli-os.result }}" "${{ needs.verify-mvp.result }}"; do
+          for r in "${{ needs.changes.result }}" "${{ needs.go.result }}" "${{ needs.cli-os.result }}" "${{ needs.site.result }}" "${{ needs.verify-mvp.result }}"; do
             case "$r" in success|skipped) ;; *) echo "job result: $r"; exit 1 ;; esac
           done

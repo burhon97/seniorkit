@@ -13,21 +13,37 @@ help: ## Show available targets
 	@awk 'BEGIN{FS=":.*## "} /^[a-zA-Z_-]+:.*## /{printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 .PHONY: lint
-lint: lint-go ## Lint everything
+lint: lint-go lint-site ## Lint everything
 
 .PHONY: lint-go
 lint-go: ## golangci-lint every Go module
 	@set -e; for m in $(GO_MODULES); do echo "==> lint $$m"; (cd $$m && golangci-lint run --config ../.golangci.yml ./...); done
 
 .PHONY: test
-test: test-go ## Run all tests
+test: test-go test-site ## Run all tests
 
 .PHONY: test-go
 test-go: ## go test -race every Go module
 	@set -e; for m in $(GO_MODULES); do echo "==> test $$m"; (cd $$m && go test -race -count=1 ./...); done
 
+.PHONY: lint-site
+lint-site: ## Docs site: ESLint, steiger, FSD guard check, types
+	cd frontend && pnpm lint && pnpm lint:guards && pnpm typecheck
+
+.PHONY: test-site
+test-site: ## Docs site: Vitest
+	cd frontend && pnpm test
+
+.PHONY: site
+site: ## Run the docs site locally at http://localhost:5173
+	cd frontend && pnpm install && pnpm dev
+
+.PHONY: build-site
+build-site: ## Production docs site into frontend/dist, checked against the size budget
+	cd frontend && pnpm build && pnpm check:dist
+
 .PHONY: build
-build: build-cli ## Build all artifacts
+build: build-cli build-site ## Build all artifacts
 
 .PHONY: build-cli
 build-cli: ## Static seniorkit binary into bin/
@@ -50,8 +66,9 @@ release-dry: ## Build every release archive into dist/ without signing or publis
 	$(GORELEASER) release --snapshot --clean --skip=sign,sbom,publish
 
 .PHONY: vuln
-vuln: ## govulncheck every Go module
+vuln: ## govulncheck + pnpm audit
 	@set -e; for m in $(GO_MODULES); do echo "==> govulncheck $$m"; (cd $$m && govulncheck ./...); done
+	cd frontend && pnpm audit --audit-level=high
 
 .PHONY: verify-mvp
 verify-mvp: build-cli ## Check the success criteria (SC1-SC8, SC11, SC14, SC15, SC17-SC33) against every fixture
