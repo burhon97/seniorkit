@@ -154,7 +154,7 @@ func runPlan(cmd *cobra.Command, name string, f planFlags) error {
 			printDetection(out, plan.Detection)
 		}
 		if len(plan.Detection.Packs) > 0 {
-			printTeam(out, plan.Team)
+			printTeam(out, plan.Team, plan.Hosts)
 			fmt.Fprintf(out, "Setting up for %s (%s).\n\n", hostNames(plan.Hosts), plan.HostsWhy)
 		}
 		if len(plan.Detection.Packs) == 0 {
@@ -192,7 +192,7 @@ func runPlan(cmd *cobra.Command, name string, f planFlags) error {
 	}
 	if err != nil {
 		if errors.Is(err, fs.ErrPermission) && slices.Contains(plan.Hosts, host.Codex) {
-			err = fmt.Errorf("%w\nCodex's sandbox keeps .codex/, .agents/, and .git/ read-only. Run this command again with approval to leave the sandbox (Codex asks you), or run it in a terminal; do not apply it in a copy of the project", err)
+			err = fmt.Errorf("%w\nCodex's sandbox keeps .codex/, .agents/, and .git/ read-only. Run this command again with approval to leave the sandbox (Codex asks you), or run `seniorkit %s --yes --agent %s` in a terminal in this folder (--agent keeps the AI tools this plan sets up); do not apply it in a copy of the project", err, name, agentFlag(plan.Hosts))
 		}
 		return &ExitError{Code: ExitFailure, Err: err}
 	}
@@ -277,7 +277,7 @@ func parseResets(specs []string) (map[string][]string, error) {
 }
 
 // printTeam lists the agents the project needs and whose each one is.
-func printTeam(w io.Writer, team []render.Member) {
+func printTeam(w io.Writer, team []render.Member, hosts []string) {
 	names := make([]string, len(team))
 	for i, m := range team {
 		names[i] = m.Name
@@ -289,7 +289,7 @@ func printTeam(w io.Writer, team []render.Member) {
 		}
 	}
 	fmt.Fprintf(w, "Agent team: %s.\n", strings.Join(names, ", "))
-	fmt.Fprintln(w, "SeniorKit writes a built-in agent for each one that is not yours; /seniorkit:skills searches the web for the best agents and skills for each one and installs the ones you approve (without web search: --bundled-skills all installs SeniorKit's fallback skills, where the stack has them).")
+	fmt.Fprintln(w, "SeniorKit writes a built-in agent for each one that is not yours; "+skillsCommand(hosts)+" searches the web for the best agents and skills for each one and installs the ones you approve (without web search: --bundled-skills all installs SeniorKit's fallback skills, where the stack has them).")
 	fmt.Fprintln(w)
 }
 
@@ -582,4 +582,29 @@ func nonNil[T any](s []T) []T {
 
 func sortedKeys(m detect.Facets) []string {
 	return slices.Sorted(maps.Keys(m))
+}
+
+// agentFlag is the --agent value that sets up exactly hosts.
+func agentFlag(hosts []string) string {
+	switch {
+	case slices.Contains(hosts, host.Claude) && slices.Contains(hosts, host.Codex):
+		return "both"
+	case slices.Contains(hosts, host.Codex):
+		return host.Codex
+	default:
+		return host.Claude
+	}
+}
+
+// skillsCommand names the skills command the way the user types it in the
+// AI tools the plan sets up.
+func skillsCommand(hosts []string) string {
+	switch agentFlag(hosts) {
+	case "both":
+		return "/seniorkit:skills (Codex: $seniorkit-skills)"
+	case host.Codex:
+		return "$seniorkit-skills"
+	default:
+		return "/seniorkit:skills"
+	}
 }

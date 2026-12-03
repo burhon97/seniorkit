@@ -43,7 +43,7 @@ SeniorKit detects your stack (TypeScript with React, React Native or Expo, Next.
 
 **Claude Code or Codex: SeniorKit works it out.** Started from Claude Code, it writes `CLAUDE.md`, `AGENTS.md`, and `.claude/settings.json` (hooks). Started from Codex, it writes `AGENTS.md` and `.codex/hooks.json`. It also writes a built-in agent for each member of the team in `.claude/agents/` (Codex: `.codex/agents/`); `/seniorkit:init` (or `$seniorkit-init`) then looks on the web for better agents and for skills and installs the ones you approve (skills in `.claude/skills/`, Codex: `.agents/skills/`). A project set up for one tool keeps it when the other runs init, so a team can use both. From a plain terminal it uses the tools the project already has, else the ones installed. `--agent claude|codex|both` chooses yourself.
 
-In Codex, the hooks that block secrets and failing checks run once you trust them: type `/hooks` in Codex and approve SeniorKit's.
+In Codex, the hooks that block secrets and failing checks run only after two approvals. First, trust the project when Codex asks on opening the folder (or run `codex --trust` there once): Codex ignores an untrusted project's `.codex/` folder, hooks and agents included. Then type `/hooks` in Codex and approve SeniorKit's hooks. `seniorkit doctor` warns when the project is not trusted. If Codex's sandbox stops `seniorkit init`, run `seniorkit init --yes --agent codex` in a terminal: without `--agent`, a terminal sets up every AI tool installed.
 
 In a monorepo, run it once at the repository root. Packages declared in `go.work`, package.json `workspaces`, `pnpm-workspace.yaml`, or uv's `[tool.uv.workspace]` are detected one by one, and the rules file lists each package's commands.
 

@@ -141,7 +141,7 @@ func Run(ctx context.Context, root string, opts Options) []Check {
 		if c.Status == StatusOK {
 			c.Message += "; Codex runs them once you trust them (/hooks in Codex)"
 		}
-		out = append(out, c)
+		out = append(out, c, codexTrustCheck(root))
 	}
 	if st != nil && len(st.Packs) > 0 {
 		out = append(out, staleCheck(root))
