@@ -1,10 +1,12 @@
 ---
 description: Create the project's task plan - an MVP plan for a new project, the next phase when the current one is done, or a plan for existing code - and save it in the user's project-management tool (Jira, Notion, Trello, Linear, ...) if they agree, otherwise in plan/
 argument-hint: "[what to plan, e.g. next phase or a feature]"
-allowed-tools: Bash(seniorkit version:*), Bash(seniorkit update --json --dry-run:*), Bash(seniorkit update --yes:*), Bash(seniorkit context:*), Bash(git log:*), Bash(git remote:*), Read, Glob, Grep, Skill, WebSearch, WebFetch
+allowed-tools: Bash(seniorkit config get audience:*), Bash(seniorkit version:*), Bash(seniorkit update --json --dry-run:*), Bash(seniorkit update --yes:*), Bash(seniorkit context:*), Bash(git log:*), Bash(git remote:*), Read, Glob, Grep, Skill, WebSearch, WebFetch
 ---
 
 Create or continue this project's task plan, so the user and every agent know what to build next and in what order. Keep every message short and in plain words: lead with the result, explain technical terms in a few words, and skip anything the user does not need to decide or act. Use everyday words and explain any technical term you cannot avoid in a few words, so anyone can follow; once the user shows their level, match it (more technical detail for developers). Never comment on the user's skill level or say they need no technical knowledge, unless they ask. Follow these steps in order; each question ends the turn.
+
+**Audience.** Before your first question, run `seniorkit config get audience --json` and follow its `guidance` in every question, summary, and approval in these steps. Where a step below asks something the guidance says to decide yourself, decide it with a safe default and name the choice and why in one plain line instead of asking. The guidance never removes a question about money, data loss, anything that cannot be undone, or security. If the command fails, start in everyday words and match the user's level.
 
 1. **Check the CLI.** Run `seniorkit version --min-version 0.1.0`. If it is missing or too old, show its install or upgrade instructions and stop.
 2. **Learn where the project stands.**

@@ -47,6 +47,8 @@ In Codex, the hooks that block secrets and failing checks run only after two app
 
 In a monorepo, run it once at the repository root. Packages declared in `go.work`, package.json `workspaces`, `pnpm-workspace.yaml`, or uv's `[tool.uv.workspace]` are detected one by one, and the rules file lists each package's commands.
 
+**Developer or not?** The first time, init asks whether you write code, and every SeniorKit command remembers it. A developer is also asked the technical questions (stack, database, architecture) and can review each diff, agent, and skill. A non-developer is asked only about the business: SeniorKit makes the technical choices, names each one in a line, and asks one plain yes or no. Either way, it always asks before anything that costs money, cannot be undone, loses data, or weakens security. Change it any time with `seniorkit config set audience developer` (or `non-developer`, or `auto` to let it adapt); add `--local` to set it for one project only.
+
 ## 4. Audit your project
 
 ```sh
