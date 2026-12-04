@@ -6,7 +6,7 @@ Global exit codes: 0 success, 1 error. Commands list their own codes below.
 
 ## `seniorkit agent`
 
-Install an agent that was reviewed outside the project
+List, install, or remove the project's agents
 
 ### `seniorkit agent add`
 
@@ -15,7 +15,9 @@ Install a reviewed agent FILE as one of the project's team members
 Installs the agent in FILE (a Markdown agent with frontmatter, usually a temporary download
 that /seniorkit:skills reviewed and found clearly better than the built-in one) as the team
 member named by --as: .claude/agents/<member>.md for Claude Code, .codex/agents/<member>.toml
-for Codex, whichever the project is set up for.
+for Codex, whichever the project is set up for. With --custom, --as names a new agent of your
+own that is not one of the team members (for example payments-expert, usually one that
+/seniorkit:agent wrote with you); it preloads no skills.
 
 It keeps the agent's prompt and its description, tools, and color, names it after the member so
 the SeniorKit commands find it by role, sets model: inherit so it runs on the session's or the
@@ -37,9 +39,59 @@ Flags:
 ```text
       --as string       the team member it becomes, e.g. backend-dev (required)
       --commit string   the commit it was reviewed at
+      --custom          add an agent of your own that is not a team member
   -C, --dir string      project root (default ".")
       --replace         overwrite an agent you already made your own
       --source string   where it came from (a URL), noted at the end of the agent file
+```
+
+### `seniorkit agent list`
+
+List the project's agents: the team members and your own
+
+Lists the team members SeniorKit set up for this stack, each with whose agent file it has:
+builtin (SeniorKit's, kept current by seniorkit update), own (yours, or one installed from the
+web: update leaves it alone), or none (removed), and then the agents of your own in
+.claude/agents/ and .codex/agents/ that are not team members (custom).
+
+Exit codes: 0 listed, 1 error.
+
+```text
+seniorkit agent list [flags]
+```
+
+Flags:
+
+```text
+  -C, --dir string   project root (default ".")
+      --json         print JSON
+```
+
+### `seniorkit agent remove`
+
+Remove an agent: a team member's or one of your own
+
+Deletes the agent NAME: .claude/agents/<name>.md and .codex/agents/<name>.toml, whichever
+exist. Nothing else changes: skills stay installed, and CLAUDE.md and AGENTS.md keep their text.
+
+A team member removed this way stays removed: seniorkit update does not write its built-in
+agent again, and the other SeniorKit commands work without it. The built-in one comes back with
+seniorkit init --reset-block .claude/agents/<name>.md. An agent of your own is simply deleted.
+
+--dry-run shows what would be deleted; --yes deletes it.
+
+Exit codes: 0 removed (or nothing to remove), 1 error, 3 not confirmed (neither --yes nor --dry-run).
+
+```text
+seniorkit agent remove NAME [flags]
+```
+
+Flags:
+
+```text
+  -C, --dir string   project root (default ".")
+      --dry-run      show what would be deleted
+  -y, --yes          delete without asking
 ```
 
 ## `seniorkit audit`

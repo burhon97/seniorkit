@@ -540,3 +540,7 @@ func cleanAgentMD(data []byte, o AgentOptions) ([]byte, error) {
 	}
 	return []byte("---\n" + buf.String() + "---\n" + strings.TrimRight(body, "\n") + "\n" + note), nil
 }
+
+// ValidAgentName reports whether name can be an agent's file name: lowercase
+// letters, digits, and hyphens, starting with a letter.
+func ValidAgentName(name string) bool { return memberRe.MatchString(name) }

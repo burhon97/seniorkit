@@ -1,12 +1,38 @@
 package render
 
 import (
+	"regexp"
 	"strings"
 )
 
-// CodexAgent converts a Claude Code agent (Markdown with frontmatter) into
-// a Codex agent file.
-func CodexAgent(md string) []byte { return codexAgent(md) }
+// CodexAgent converts a Claude Code agent the user installed (Markdown with
+// frontmatter, from `seniorkit agent add`) into a Codex agent file, with
+// Claude Code's wording changed to Codex's: AGENTS.md for CLAUDE.md,
+// $seniorkit-<name> for /seniorkit:<name>, and skills read from
+// .agents/skills/ instead of loaded with the Skill tool.
+func CodexAgent(md string) []byte {
+	return codexAgentWith(codexWording(md), "# Your agent, installed by `seniorkit agent add`: SeniorKit leaves it alone.\n")
+}
+
+var (
+	claudeCmdRef = regexp.MustCompile(`/seniorkit:([a-z]+)\b`)
+	// codexReplacer changes the host-specific phrases of a Claude Code
+	// agent, longest first, so "CLAUDE.md (or AGENTS.md)" does not become
+	// "AGENTS.md (or AGENTS.md)".
+	codexReplacer = strings.NewReplacer(
+		"CLAUDE.md (or AGENTS.md)", Codex.Doc,
+		"CLAUDE.md or AGENTS.md", Codex.Doc,
+		"CLAUDE.md and AGENTS.md", Codex.Doc,
+		Claude.Doc, Codex.Doc,
+		Claude.SkillHow, Codex.SkillHow,
+		"They are preloaded into your context.", "Read each one's `SKILL.md` in `"+Codex.SkillDir+"/` before you start.",
+		Claude.SkillDir, Codex.SkillDir,
+	)
+)
+
+func codexWording(md string) string {
+	return claudeCmdRef.ReplaceAllString(codexReplacer.Replace(md), "$$seniorkit-$1")
+}
 
 // codexAgent turns a rendered Claude Code agent (frontmatter and Markdown
 // body) into a Codex custom agent: name, description, and the body as
@@ -14,6 +40,10 @@ func CodexAgent(md string) []byte { return codexAgent(md) }
 // the instructions carry that ("you do not edit files"), and the agent
 // inherits the session's sandbox.
 func codexAgent(md string) []byte {
+	return codexAgentWith(md, "# SeniorKit's built-in agent (`seniorkit update` keeps it current). Edit or replace it and it is yours: SeniorKit leaves it alone.\n")
+}
+
+func codexAgentWith(md, header string) []byte {
 	front, body := splitFrontmatter(md)
 	var name, desc string
 	for line := range strings.SplitSeq(front, "\n") {
@@ -29,7 +59,7 @@ func codexAgent(md string) []byte {
 		}
 	}
 	var b strings.Builder
-	b.WriteString("# SeniorKit's built-in agent (`seniorkit update` keeps it current). Edit or replace it and it is yours: SeniorKit leaves it alone.\n")
+	b.WriteString(header)
 	b.WriteString("name = " + tomlString(name) + "\n")
 	b.WriteString("description = " + tomlString(desc) + "\n")
 	b.WriteString("developer_instructions = " + tomlMultiline(strings.TrimLeft(body, "\n")) + "\n")

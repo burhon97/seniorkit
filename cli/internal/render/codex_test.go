@@ -90,3 +90,32 @@ func TestTomlMultiline(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// An agent installed with `seniorkit agent add` is written for Codex from
+// its Claude Code version: converting each built-in Claude Code agent must
+// give the Codex agent SeniorKit renders itself, apart from the header.
+func TestCodexAgentWording(t *testing.T) {
+	team := Team(Side{Stack: "Go (chi)"}, []Side{{Role: "backend", Stack: "Go (chi)"}}, true)
+	for _, business := range []bool{false, true} {
+		for _, skills := range []map[string]AgentSkills{nil, {"backend-dev": {Core: []string{"go-style"}, OnDemand: []string{"go-grpc"}}}} {
+			claude, err := Agents(team, Claude, business, skills)
+			if err != nil {
+				t.Fatal(err)
+			}
+			codex, err := Agents(team, Codex, business, skills)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i := range claude {
+				_, got, _ := strings.Cut(string(CodexAgent(string(claude[i].Content))), "\n")
+				_, want, _ := strings.Cut(string(codex[i].Content), "\n")
+				if got != want {
+					t.Errorf("%s (business %v, skills %v): converted agent differs from the Codex one\n--- got\n%s\n--- want\n%s", team[i].Name, business, skills != nil, got, want)
+				}
+			}
+		}
+	}
+	if got := string(CodexAgent("---\nname: x\ndescription: d\n---\nRead CLAUDE.md (or AGENTS.md) and suggest /seniorkit:plan.\n")); !strings.Contains(got, "Read AGENTS.md and suggest $seniorkit-plan.") || !strings.HasPrefix(got, "# Your agent") {
+		t.Fatalf("converted:\n%s", got)
+	}
+}

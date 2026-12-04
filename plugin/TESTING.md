@@ -127,6 +127,13 @@ In the `next-app-clean` copy after step 2:
 3. Run it in a project without `docs/business.md`. Expect: an offer to capture the business logic first.
 4. Pick "add the fixes to the plan". Expect: `/seniorkit:plan` starts with the findings as input.
 
+## 6b3. Your own agents
+
+1. In a set-up `go-api-clean` copy, run `/seniorkit:agent create a payments expert that reviews Stripe code`. Expect: a name such as `payments-expert`, a draft shown from a temporary folder (nothing in `.claude/agents/` yet), tools limited to reading for a reviewer, and a question. Answer "install". Expect: `.claude/agents/payments-expert.md` with `model: inherit`, `seniorkit agent list` showing it as `custom`, and a line in the "Agent team" section of CLAUDE.md.
+2. `/seniorkit:agent update backend-dev always use table-driven tests`. Expect: a warning that a changed built-in agent stops getting updates, a suggestion to put the rule in CLAUDE.md instead, and, after "apply", the change shown before it is written; `seniorkit agent list` then shows `backend-dev` as `own`.
+3. `/seniorkit:agent remove payments-expert`. Expect: the file to delete named, a question, and after "remove" the file and its "Agent team" line gone.
+4. `/seniorkit:agent remove backend-dev`, answer "remove", then `seniorkit update --yes`. Expect: the agent stays removed (`none`), and comes back with `seniorkit init --yes --reset-block .claude/agents/backend-dev.md`.
+
 ## 6c. Plan
 
 1. In a new project with `docs/business.md` (from 2b), run `/seniorkit:plan`. Expect: an MVP draft (one phase in detail, later phases as one line), tasks `T-1`... with Why, Done when citing `BR-n`, Depends on, and Size; nothing saved yet.
