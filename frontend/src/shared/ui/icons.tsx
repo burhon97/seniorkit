@@ -1,11 +1,17 @@
 // The few icons the site uses, drawn as inline SVG in one stroke weight.
 
-/** SeniorKit's mark: a check inside a shield-like rounded square. */
+/**
+ * SeniorKit's mark: rank chevrons pointing up, the top one lit green.
+ * The square takes currentColor; the lower chevrons are cut out in the page background.
+ */
 export function MarkIcon({ className }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <rect x="2" y="2" width="20" height="20" rx="6" fill="currentColor" />
-      <path d="m7.5 12.5 3 3 6-7" stroke="var(--bg)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    <svg className={className} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="currentColor" />
+      <g strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M8 14 16 7l8 7" stroke="#2fbf7a" />
+        <path d="M8 19.5 16 12.5l8 7M8 25 16 18l8 7" stroke="var(--bg)" />
+      </g>
     </svg>
   )
 }

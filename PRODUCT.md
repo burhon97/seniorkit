@@ -36,7 +36,7 @@ Used from inside Claude Code or Codex (slash commands / `$` skills) and from a t
 
 ## Brand Commitments
 
-Name: SeniorKit (CLI: `seniorkit`). No logo exists; the identity is typographic. Voice: plain, concrete, short sentences; states what happens and what it never does; no hype.
+Name: SeniorKit (CLI: `seniorkit`). Logo: rank chevrons (an ink rounded square with three upward chevrons, the top one green #2fbf7a), in `frontend/src/shared/ui/icons.tsx` (MarkIcon) and `frontend/public/favicon.svg`. Voice: plain, concrete, short sentences; states what happens and what it never does; no hype.
 
 ## Evidence on Hand
 
