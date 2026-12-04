@@ -7,7 +7,7 @@ function Fallback({ notFound = false }: { notFound?: boolean }) {
       <h1>{notFound ? 'Page not found' : 'Something went wrong'}</h1>
       <p>{notFound ? 'That address does not exist.' : 'This page hit an unexpected error. Reload to try again.'}</p>
       <p>
-        <a href="/">Go to the home page</a>
+        <a href={import.meta.env.BASE_URL}>Go to the home page</a>
       </p>
     </main>
   )

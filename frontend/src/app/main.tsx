@@ -1,11 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { getEnv } from '@/shared/config'
 import { App } from './App'
+import '@fontsource-variable/geist'
+import '@fontsource-variable/geist-mono'
 import './styles/tokens.css'
 import './styles/global.css'
-
-getEnv()
 
 const root = document.getElementById('root')
 if (!root) throw new Error('#root element missing from index.html')

@@ -8,7 +8,7 @@ const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`${colorScheme} theme`, () => {
     test.use({ bypassCSP: true, colorScheme })
-    for (const path of ['/', '/login', '/quick-start', '/nope']) {
+    for (const path of ['./', './docs/quick-start', './docs/checks', './nope']) {
       test(`${path} has no axe violations`, async ({ page }) => {
         await page.goto(path)
         await page.locator('main h1').first().waitFor()

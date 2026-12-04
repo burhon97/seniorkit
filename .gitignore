@@ -35,3 +35,6 @@ frontend/playwright-report/
 testdata/fixtures/**/.gradle/
 testdata/fixtures/**/.dart_tool/
 testdata/fixtures/**/.build/
+
+# Local design-tool state (impeccable)
+.impeccable/

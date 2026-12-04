@@ -1,0 +1,39 @@
+.sk-docs {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: var(--space-7) var(--space-5) 0;
+  display: grid;
+  /* minmax(0, 1fr): the sideways-scrolling doc list must not widen the column. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+
+.sk-docs__main {
+  min-width: 0;
+}
+
+.sk-docs__edit {
+  max-width: 72ch;
+  margin-top: var(--space-8);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+
+.sk-docs__edit a {
+  color: var(--text-muted);
+}
+
+@media (min-width: 900px) {
+  .sk-docs {
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: var(--space-8);
+    align-items: start;
+  }
+}
+
+@media (max-width: 640px) {
+  .sk-docs {
+    padding: var(--space-5) var(--space-4) 0;
+  }
+}

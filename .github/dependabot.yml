@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: gomod
-    directories: ["/cli", "/backend", "/packs"]
+    directories: ["/cli", "/packs"]
     schedule: { interval: weekly }
     groups:
       go-minor: { update-types: [minor, patch] }
@@ -12,7 +12,4 @@ updates:
       npm-minor: { update-types: [minor, patch] }
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: weekly }
-  - package-ecosystem: docker
-    directories: ["/backend", "/frontend"]
     schedule: { interval: weekly }

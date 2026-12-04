@@ -1,0 +1,35 @@
+name: Bug report
+description: Something in SeniorKit does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected, and what you got instead. Paste errors as text.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The smallest project or commands that show the problem. Do not paste secrets or private code.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: seniorkit version
+      description: Output of `seniorkit version`
+    validations:
+      required: true
+  - type: dropdown
+    id: host
+    attributes:
+      label: AI tool
+      options: [Claude Code, Codex, Both, None (CLI only)]
+  - type: input
+    id: os
+    attributes:
+      label: OS and stack
+      placeholder: macOS 26, Next.js 16

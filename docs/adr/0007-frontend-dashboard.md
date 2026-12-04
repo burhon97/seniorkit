@@ -1,6 +1,6 @@
 # ADR-0007: Frontend dashboard: FSD slices, in-memory tokens, no UI library
 
-- Status: accepted
+- Status: superseded by ADR-0034
 - Date: 2026-10-30
 
 ## Context
