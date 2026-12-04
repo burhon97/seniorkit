@@ -24,7 +24,7 @@ Already in place and re-checked: the `http.Server` read, write, header, and idle
 
 ### Fuzzing
 
-Seven targets: the managed-block merge, the `.claude/settings.json` merge, the facet-expression parser, the pack loader, the hook stdin parser, the commit-command parser, and backend report validation. Each ran 10 minutes without a crash (11 to 18 million executions each; the pack loader 23 thousand, because it compiles the schema per input). `make fuzz` runs them, and the weekly security workflow runs them for 2 minutes each. The seeds live in the `f.Add` calls.
+Seven targets: the managed-block merge, the `.claude/settings.json` merge, the facet-expression parser, the pack loader, the hook stdin parser, the commit-command parser, and backend report validation. Each ran 10 minutes without a crash (11 to 18 million executions each; the pack loader 23 thousand, because it compiles the schema per input). `make fuzz` runs them. (A weekly CI run of 2 minutes each was dropped later; fuzz locally before a release that changes a parser.) The seeds live in the `f.Add` calls.
 
 Fuzzing found two merge cases:
 
