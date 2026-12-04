@@ -24,8 +24,12 @@ type Block struct {
 func (b Block) Hash() string { return Hash(b.Body) }
 
 // Hash returns the 12-hex-digit SHA-256 prefix of body.
+//
+// Line endings are normalized first, so a file that only had LF turned into
+// CRLF (git's core.autocrlf on Windows) hashes the same and is not taken
+// for an edit.
 func Hash(body string) string {
-	sum := sha256.Sum256([]byte(body))
+	sum := sha256.Sum256([]byte(strings.ReplaceAll(body, "\r\n", "\n")))
 	return hex.EncodeToString(sum[:])[:12]
 }
 

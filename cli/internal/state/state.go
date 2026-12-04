@@ -48,6 +48,10 @@ type State struct {
 type FileInfo struct {
 	Blocks []string `json:"blocks,omitempty"`
 	Hash   string   `json:"hash,omitempty"`
+	// Removed marks a team member's agent file the user removed with
+	// `seniorkit agent remove`: it stays removed, even on a plain
+	// `seniorkit init`, until `--reset-block` brings it back.
+	Removed bool `json:"removed,omitempty"`
 }
 
 // Load reads the state under root. A missing file yields an empty state.

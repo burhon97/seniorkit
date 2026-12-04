@@ -172,3 +172,89 @@ func TestAgentAdditions(t *testing.T) {
 		t.Fatalf("frontmatter accepted: %v\n%s", err, out)
 	}
 }
+
+// A built-in agent whose line endings git turned into CRLF is still
+// SeniorKit's: CRLF alone is not an edit.
+func TestAgentCRLFStaysBuiltin(t *testing.T) {
+	dir, _ := agentProject(t)
+	p := filepath.Join(dir, ".claude/agents/developer.md")
+	data, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(strings.ReplaceAll(string(data), "\n", "\r\n")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runAgent(t, "update", "--yes", "--dir", dir)
+	if err != nil || strings.Contains(out, "yours, left alone") {
+		t.Fatalf("update took the CRLF agent for the user's: %v\n%s", err, out)
+	}
+	if out, err := runAgent(t, "agent", "list", "--json", "--dir", dir); err != nil || strings.Contains(out, `"agent": "own"`) {
+		t.Fatalf("list: %v\n%s", err, out)
+	}
+}
+
+// An agent removed with `agent remove` stays removed on a plain init (which
+// otherwise restores missing files), until --reset-block.
+func TestAgentRemoveSurvivesInit(t *testing.T) {
+	dir, _ := agentProject(t)
+	member := filepath.Join(dir, ".claude/agents/developer.md")
+	other := filepath.Join(dir, ".claude/agents/test-writer.md")
+	if out, err := runAgent(t, "agent", "remove", "developer", "--yes", "--dir", dir); err != nil {
+		t.Fatalf("remove: %v\n%s", err, out)
+	}
+	if err := os.Remove(other); err != nil { // merely missing, not removed on purpose
+		t.Fatal(err)
+	}
+	if out, err := runAgent(t, "init", "--yes", "--dir", dir); err != nil {
+		t.Fatalf("init: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(member); !os.IsNotExist(err) {
+		t.Fatal("plain init brought back an agent removed with agent remove")
+	}
+	if _, err := os.Stat(other); err != nil {
+		t.Fatal("plain init no longer restores a missing file")
+	}
+	if out, err := runAgent(t, "init", "--yes", "--reset-block", ".claude/agents/developer.md", "--dir", dir); err != nil {
+		t.Fatalf("reset: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(member); err != nil {
+		t.Fatal("--reset-block did not bring it back")
+	}
+	if out, _ := runAgent(t, "agent", "list", "--dir", dir); !strings.Contains(out, "developer") || strings.Contains(out, "none") {
+		t.Fatalf("list after reset:\n%s", out)
+	}
+	// Once back, it is an ordinary built-in agent again: a later plain
+	// init restores it if it goes missing.
+	if err := os.Remove(member); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runAgent(t, "init", "--yes", "--dir", dir); err != nil {
+		t.Fatalf("init: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(member); err != nil {
+		t.Fatal("the removed mark outlived --reset-block")
+	}
+}
+
+// An additions file that is a symlink is refused, so it cannot pull a
+// git-ignored file such as .env into a committed agent file.
+func TestAgentAdditionsRefusesSymlink(t *testing.T) {
+	dir, _ := agentProject(t)
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("SECRET_TOKEN=abc123\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, ".seniorkit/agents"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../../.env", filepath.Join(dir, ".seniorkit/agents/developer.md")); err != nil {
+		t.Skip("symlinks not supported:", err)
+	}
+	out, err := runAgent(t, "update", "--yes", "--dir", dir)
+	if err == nil || !strings.Contains(out, "must be a regular file") {
+		t.Fatalf("symlinked additions accepted: %v\n%s", err, out)
+	}
+	if data, _ := os.ReadFile(filepath.Join(dir, ".claude/agents/developer.md")); strings.Contains(string(data), "SECRET_TOKEN") {
+		t.Fatal(".env copied into the agent file")
+	}
+}
