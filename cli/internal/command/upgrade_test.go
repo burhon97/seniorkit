@@ -4,8 +4,10 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -33,7 +35,7 @@ func fakeUpgrade(t *testing.T, current string) string {
 	archive := buf.Bytes()
 	h := sha256.Sum256(archive)
 	name := "seniorkit_0.2.0_linux_amd64.tar.gz"
-	files := map[string][]byte{name: archive, "checksums.txt": []byte(hex.EncodeToString(h[:]) + "  " + name + "\n")}
+	files := map[string][]byte{name: archive, "checksums.txt": []byte(hex.EncodeToString(h[:]) + "  " + name + "\n"), "checksums.txt.sigstore.json": []byte("signed")}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/releases/latest" {
 			http.Redirect(w, r, "/releases/tag/v0.2.0", http.StatusFound)
@@ -54,7 +56,13 @@ func fakeUpgrade(t *testing.T, current string) string {
 	origU, origE, origV := newUpdater, executable, buildinfo.Version
 	t.Cleanup(func() { newUpdater, executable, buildinfo.Version = origU, origE, origV })
 	newUpdater = func() *selfupdate.Updater {
-		return &selfupdate.Updater{Base: srv.URL, Client: srv.Client(), GOOS: "linux", GOARCH: "amd64"}
+		return &selfupdate.Updater{Base: srv.URL, Client: srv.Client(), GOOS: "linux", GOARCH: "amd64",
+			Verify: func(_ context.Context, _, bundle []byte, version string) error {
+				if string(bundle) != "signed" || version != "v0.2.0" {
+					return errors.New("bad signature")
+				}
+				return nil
+			}}
 	}
 	executable = func() (string, error) { return exe, nil }
 	buildinfo.Version = current
@@ -74,7 +82,7 @@ func TestUpgrade(t *testing.T) {
 		t.Fatal("--check changed the binary")
 	}
 	out, err = runAgent(t, "upgrade")
-	if err != nil || !strings.Contains(out, "Upgraded seniorkit 0.1.0 to v0.2.0") || !strings.Contains(out, "Checksum OK") {
+	if err != nil || !strings.Contains(out, "Upgraded seniorkit 0.1.0 to v0.2.0") || !strings.Contains(out, "Signature and checksum OK") {
 		t.Fatalf("upgrade: %v\n%s", err, out)
 	}
 	if got, _ := os.ReadFile(exe); string(got) != "seniorkit v0.2.0" {

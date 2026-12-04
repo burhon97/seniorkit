@@ -1,8 +1,10 @@
 // Package selfupdate replaces the running seniorkit binary with a release
 // from GitHub: it finds the release, downloads the archive for this system,
-// checks it against the release's checksums.txt (and the keyless cosign
-// signature when cosign is installed), and swaps the binary in place. It
-// talks to the network only when the user runs `seniorkit upgrade`.
+// verifies the keyless Sigstore signature of the release's checksums.txt
+// in-process (no cosign needed), checks the archive against it, and swaps
+// the binary in place. Nothing is installed without a valid signature from
+// the repository's release workflow. It talks to the network only when the
+// user runs `seniorkit upgrade`.
 package selfupdate
 
 import (
@@ -19,7 +21,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -27,6 +28,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sigstore/sigstore-go/pkg/bundle"
+	"github.com/sigstore/sigstore-go/pkg/root"
+	"github.com/sigstore/sigstore-go/pkg/tuf"
+	"github.com/sigstore/sigstore-go/pkg/verify"
 	"golang.org/x/mod/semver"
 )
 
@@ -40,8 +45,12 @@ const (
 )
 
 // identity is the certificate identity of the release workflow that signs
-// checksums.txt; the tag is appended.
-const identity = `^https://github\.com/burhon97/(seniorkit|senior-kit)/\.github/workflows/release\.yml@refs/tags/`
+// checksums.txt (the tag is appended), and issuer the OIDC issuer of
+// GitHub Actions.
+const (
+	identity = `^https://github\.com/burhon97/(seniorkit|senior-kit)/\.github/workflows/release\.yml@refs/tags/`
+	issuer   = "https://token.actions.githubusercontent.com"
+)
 
 var versionRe = regexp.MustCompile(`^v\d+\.\d+\.\d+([-+][0-9A-Za-z.+-]*)?$`)
 
@@ -51,20 +60,20 @@ type Updater struct {
 	Client *http.Client
 	GOOS   string
 	GOARCH string
-	// Cosign is the cosign binary to verify the release signature with;
-	// empty skips that check (the checksum is always checked).
-	Cosign string
+	// Verify checks the Sigstore bundle of checksums.txt for release
+	// version; New sets VerifySigstore. It is required: nothing is
+	// installed without a verified signature.
+	Verify func(ctx context.Context, sums, bundle []byte, version string) error
 }
 
 // New returns an Updater for this system and the real releases.
 func New() *Updater {
-	cosign, _ := exec.LookPath("cosign")
 	return &Updater{
 		Base:   Releases,
 		Client: &http.Client{Timeout: 5 * time.Minute},
 		GOOS:   runtime.GOOS,
 		GOARCH: runtime.GOARCH,
-		Cosign: cosign,
+		Verify: VerifySigstore,
 	}
 }
 
@@ -126,11 +135,10 @@ func (u *Updater) Archive(version string) string {
 	return "seniorkit_" + strings.TrimPrefix(version, "v") + "_" + u.GOOS + "_" + u.GOARCH + ext
 }
 
-// Result says what Install checked.
+// Result says what Install installed.
 type Result struct {
-	Version   string
-	Archive   string
-	Signature bool // the cosign signature was verified
+	Version string
+	Archive string
 }
 
 // Install downloads release version, verifies it, and replaces the binary
@@ -147,17 +155,17 @@ func (u *Updater) Install(ctx context.Context, version, exe string) (*Result, er
 	if err != nil {
 		return nil, err
 	}
-	res := &Result{Version: version, Archive: archive}
-	if u.Cosign != "" {
-		bundle, err := u.get(ctx, dl+"checksums.txt.sigstore.json", maxChecksums)
-		if err != nil {
-			return nil, err
-		}
-		if err := u.verifySignature(ctx, sums, bundle, version); err != nil {
-			return nil, err
-		}
-		res.Signature = true
+	if u.Verify == nil {
+		return nil, errors.New("no signature verifier: nothing was installed")
 	}
+	sig, err := u.get(ctx, dl+"checksums.txt.sigstore.json", maxChecksums)
+	if err != nil {
+		return nil, err
+	}
+	if err := u.Verify(ctx, sums, sig, version); err != nil {
+		return nil, fmt.Errorf("the release signature could not be verified, so nothing was installed: %w", err)
+	}
+	res := &Result{Version: version, Archive: archive}
 	want, err := checksumFor(sums, archive)
 	if err != nil {
 		return nil, err
@@ -203,28 +211,41 @@ func (u *Updater) get(ctx context.Context, url string, limit int64) ([]byte, err
 	return data, nil
 }
 
-// verifySignature checks checksums.txt against the release workflow's
-// keyless cosign signature.
-func (u *Updater) verifySignature(ctx context.Context, sums, bundle []byte, version string) error {
-	dir, err := os.MkdirTemp("", "seniorkit-upgrade-")
+// VerifySigstore checks that bundle is a valid keyless Sigstore signature
+// of sums, made by this repository's release workflow for tag version: the
+// Fulcio certificate chain, its identity and issuer, the certificate
+// transparency proof, and the Rekor transparency log entry. Sigstore's
+// trusted keys come from its TUF repository, kept in memory only.
+func VerifySigstore(_ context.Context, sums, data []byte, version string) error {
+	return verifyBundle(sums, data, identity+regexp.QuoteMeta(version)+"$")
+}
+
+// verifyBundle verifies a keyless Sigstore bundle of sums whose
+// certificate identity matches sanRegex and whose issuer is GitHub Actions.
+func verifyBundle(sums, data []byte, sanRegex string) error {
+	var b bundle.Bundle
+	if err := b.UnmarshalJSON(data); err != nil {
+		return fmt.Errorf("reading the signature bundle: %w", err)
+	}
+	opts := tuf.DefaultOptions()
+	opts.DisableLocalCache = true // nothing written to the user's home folder
+	trusted, err := root.FetchTrustedRootWithOptions(opts)
+	if err != nil {
+		return fmt.Errorf("fetching Sigstore's trusted keys: %w", err)
+	}
+	v, err := verify.NewVerifier(trusted,
+		verify.WithSignedCertificateTimestamps(1),
+		verify.WithTransparencyLog(1),
+		verify.WithObserverTimestamps(1))
 	if err != nil {
 		return err
 	}
-	defer func() { _ = os.RemoveAll(dir) }()
-	sumsPath, bundlePath := filepath.Join(dir, "checksums.txt"), filepath.Join(dir, "checksums.txt.sigstore.json")
-	if err := os.WriteFile(sumsPath, sums, 0o600); err != nil {
+	id, err := verify.NewShortCertificateIdentity(issuer, "", "", sanRegex)
+	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(bundlePath, bundle, 0o600); err != nil {
+	if _, err := v.Verify(&b, verify.NewPolicy(verify.WithArtifact(bytes.NewReader(sums)), verify.WithCertificateIdentity(id))); err != nil {
 		return err
-	}
-	//nolint:gosec // G204: cosign from PATH with fixed arguments and our own temp files
-	cmd := exec.CommandContext(ctx, u.Cosign, "verify-blob", sumsPath,
-		"--bundle", bundlePath,
-		"--certificate-identity-regexp", identity+regexp.QuoteMeta(version)+"$",
-		"--certificate-oidc-issuer", "https://token.actions.githubusercontent.com")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("the release signature does not match; nothing was installed: %s", strings.TrimSpace(string(out)))
 	}
 	return nil
 }

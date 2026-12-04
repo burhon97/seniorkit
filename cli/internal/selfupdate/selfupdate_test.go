@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -31,6 +32,11 @@ func release(t *testing.T, tag string, files map[string][]byte) *Updater {
 		}
 		name, ok := strings.CutPrefix(r.URL.Path, "/releases/download/"+tag+"/")
 		data, found := files[name]
+		if name == "checksums.txt.sigstore.json" && !found && files != nil {
+			if _, unsigned := files["unsigned"]; !unsigned {
+				data, found = []byte("signed"), true
+			}
+		}
 		if !ok || !found {
 			http.NotFound(w, r)
 			return
@@ -38,7 +44,15 @@ func release(t *testing.T, tag string, files map[string][]byte) *Updater {
 		_, _ = w.Write(data)
 	}))
 	t.Cleanup(srv.Close)
-	return &Updater{Base: srv.URL, Client: srv.Client(), GOOS: "linux", GOARCH: "amd64"}
+	return &Updater{Base: srv.URL, Client: srv.Client(), GOOS: "linux", GOARCH: "amd64", Verify: acceptSigned}
+}
+
+// acceptSigned stands in for VerifySigstore: it accepts the bundle "signed".
+func acceptSigned(_ context.Context, _, bundle []byte, _ string) error {
+	if string(bundle) != "signed" {
+		return errors.New("bad signature")
+	}
+	return nil
 }
 
 func tarGz(t *testing.T, name string, content []byte) []byte {
@@ -97,7 +111,7 @@ func TestInstall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := os.ReadFile(exe); string(got) != "new binary" || res.Archive != name || res.Signature {
+	if got, _ := os.ReadFile(exe); string(got) != "new binary" || res.Archive != name {
 		t.Fatalf("binary %q, result %+v", got, res)
 	}
 	if info, _ := os.Stat(exe); info.Mode().Perm()&0o100 == 0 {
@@ -120,6 +134,8 @@ func TestInstallRefusesBadDownloads(t *testing.T) {
 		{"tampered", map[string][]byte{name: archive, "checksums.txt": []byte(sum([]byte("x")) + "  " + name + "\n")}, "checksum mismatch"},
 		{"not listed", map[string][]byte{name: archive, "checksums.txt": []byte(sum(archive) + "  other.tar.gz\n")}, "not listed"},
 		{"no checksums", map[string][]byte{name: archive}, "HTTP 404"},
+		{"bad signature", map[string][]byte{name: archive, "checksums.txt": []byte(sum(archive) + "  " + name + "\n"), "checksums.txt.sigstore.json": []byte("forged")}, "signature could not be verified"},
+		{"unsigned", map[string][]byte{name: archive, "checksums.txt": []byte(sum(archive) + "  " + name + "\n"), "unsigned": nil}, "HTTP 404"},
 		{"no binary", map[string][]byte{name: other, "checksums.txt": []byte(sum(other) + "  " + name + "\n")}, "no seniorkit binary"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -153,6 +169,26 @@ func TestInstallWindows(t *testing.T) {
 	}
 	if old, _ := os.ReadFile(exe + ".old"); string(old) != "old" {
 		t.Fatalf("old binary not kept aside: %q", old)
+	}
+}
+
+func TestInstallNeedsVerifier(t *testing.T) {
+	archive := tarGz(t, "seniorkit", []byte("new binary"))
+	name := "seniorkit_0.2.0_linux_amd64.tar.gz"
+	u := release(t, "v0.2.0", map[string][]byte{name: archive, "checksums.txt": []byte(sum(archive) + "  " + name + "\n")})
+	u.Verify = nil
+	exe := oldBinary(t)
+	if _, err := u.Install(context.Background(), "v0.2.0", exe); err == nil || !strings.Contains(err.Error(), "no signature verifier") {
+		t.Fatalf("err = %v", err)
+	}
+	if got, _ := os.ReadFile(exe); string(got) != "old" {
+		t.Fatal("installed without a verifier")
+	}
+}
+
+func TestVerifySigstoreRejectsJunk(t *testing.T) {
+	if err := VerifySigstore(context.Background(), []byte("sums"), []byte("not a bundle"), "v0.1.0"); err == nil {
+		t.Fatal("junk bundle accepted")
 	}
 }
 

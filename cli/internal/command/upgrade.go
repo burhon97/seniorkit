@@ -28,9 +28,9 @@ func newUpgradeCmd() *cobra.Command {
 		Use:   "upgrade",
 		Short: "Upgrade seniorkit to the latest release",
 		Long: `Downloads the latest seniorkit release (or --version) for this computer from GitHub,
-checks it against the release's checksums.txt, and, when cosign is installed, verifies the
-release signature too. Then it replaces this binary. Nothing is changed unless every check
-passes. This is the only command that uses the network on its own, and only when you run it.
+verifies the release's Sigstore signature (made by this repository's release workflow;
+no cosign needed), checks the archive against the signed checksums.txt, and replaces this
+binary. Nothing is changed unless every check passes. This is the only command that uses the network on its own, and only when you run it.
 
 A seniorkit installed with Homebrew is upgraded with brew upgrade seniorkit instead. A
 development build (go install from a branch, or make build) has no release to compare:
@@ -86,15 +86,10 @@ Exit codes: 0 upgraded or already up to date, 1 error, 3 a newer release exists 
 			}
 
 			fmt.Fprintf(out, "Downloading seniorkit %s for %s/%s...\n", target, u.GOOS, u.GOARCH)
-			res, err := u.Install(ctx, target, exe)
-			if err != nil {
+			if _, err := u.Install(ctx, target, exe); err != nil {
 				return &ExitError{Code: ExitFailure, Err: err}
 			}
-			if res.Signature {
-				fmt.Fprintln(out, "Signature and checksum OK.")
-			} else {
-				fmt.Fprintln(out, "Checksum OK (install cosign to also verify the release signature).")
-			}
+			fmt.Fprintln(out, "Signature and checksum OK.")
 			fmt.Fprintf(out, "Upgraded seniorkit %s to %s: %s.\n", current, target, exe)
 			fmt.Fprintln(out, "Run `seniorkit setup` to refresh SeniorKit's commands in Codex, and `seniorkit update` in each project for the new agents and rules.")
 			return nil
