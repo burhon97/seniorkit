@@ -7,7 +7,7 @@ Keep every message short and in plain words: lead with the result, explain techn
 
 **Audience.** Before your first question, run `seniorkit config get audience --json` and follow its `guidance` in every question, summary, and approval in these steps. Where a step below asks something the guidance says to decide yourself, decide it with a safe default and name the choice and why in one plain line instead of asking. The guidance never removes a question about money, data loss, anything that cannot be undone, or security. If the command fails, start in everyday words and match the user's level.
 
-1. Run `seniorkit doctor --json --min-version 0.1.0`. If `seniorkit` is not found, tell the user to install it with `brew install burhon97/tap/seniorkit` or `go install github.com/burhon97/senior-kit/cli/cmd/seniorkit@latest`, and stop.
+1. Run `seniorkit doctor --json --min-version 0.1.0`. If `seniorkit` is not found, tell the user to install it with `curl -fsSL https://burhon97.github.io/seniorkit/install.sh | sh` (macOS and Linux) or `go install github.com/burhon97/seniorkit/cli/cmd/seniorkit@latest`, and stop.
 2. Report `healthy`, then each check whose `status` is `fail` or `warn`, with its `message` and `fix`. Group failures first. Keep passing checks to a one-line count.
 3. Offer to run the fixes that are SeniorKit commands (for example `seniorkit update`). Run nothing else without asking.
 4. **Missing tools.** For each check with an `install` command, ask the user once, in one question, which to install: list each tool with what it is for in a few words (for example "Maven: builds and tests this Java project") and its exact command. Install nothing they did not approve.

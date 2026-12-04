@@ -23,8 +23,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/burhon97/senior-kit/cli/internal/fsx"
-	"github.com/burhon97/senior-kit/cli/internal/secrets"
+	"github.com/burhon97/seniorkit/cli/internal/fsx"
+	"github.com/burhon97/seniorkit/cli/internal/secrets"
 )
 
 // TeamPath is where each member's skills are recorded (see generate.TeamPath).

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/burhon97/senior-kit/cli/internal/buildinfo"
-	"github.com/burhon97/senior-kit/cli/internal/generate"
-	"github.com/burhon97/senior-kit/cli/internal/toolinstall"
+	"github.com/burhon97/seniorkit/cli/internal/buildinfo"
+	"github.com/burhon97/seniorkit/cli/internal/generate"
+	"github.com/burhon97/seniorkit/cli/internal/toolinstall"
 )
 
 func stub(t *testing.T, onPath map[string]bool, version string) {

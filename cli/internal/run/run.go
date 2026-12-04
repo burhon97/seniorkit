@@ -17,10 +17,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/burhon97/senior-kit/cli/internal/codemap"
-	"github.com/burhon97/senior-kit/cli/internal/detect"
-	"github.com/burhon97/senior-kit/cli/internal/hook"
-	"github.com/burhon97/senior-kit/cli/internal/state"
+	"github.com/burhon97/seniorkit/cli/internal/codemap"
+	"github.com/burhon97/seniorkit/cli/internal/detect"
+	"github.com/burhon97/seniorkit/cli/internal/hook"
+	"github.com/burhon97/seniorkit/cli/internal/state"
 )
 
 // TaskStatus is where one task of a run stands.

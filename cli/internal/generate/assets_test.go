@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/burhon97/senior-kit/cli/internal/merge"
-	"github.com/burhon97/senior-kit/cli/internal/render"
-	"github.com/burhon97/senior-kit/cli/internal/state"
+	"github.com/burhon97/seniorkit/cli/internal/merge"
+	"github.com/burhon97/seniorkit/cli/internal/render"
+	"github.com/burhon97/seniorkit/cli/internal/state"
 )
 
 func wholeState(rel, content string) *state.State {

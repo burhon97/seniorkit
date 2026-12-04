@@ -95,7 +95,7 @@ Contracts shared across components live in `/schemas` (JSON Schema). The backend
 ## 4. Repository structure
 
 ```text
-senior-kit/
+seniorkit/
 ├── .claude/                      # SeniorKit's OWN dev tooling (exists today; dogfooded in S6)
 ├── .claude-plugin/
 │   └── marketplace.json          # Claude Code marketplace manifest → points to /plugin
@@ -394,7 +394,7 @@ Planned capacity assumes 1–2 developers working with AI assistants (see OQ1). 
 |---|---|---|---|---|---|
 | S6-T1 | infra | M | – | goreleaser: darwin, linux, and windows × amd64 and arm64, `CGO_ENABLED=0`, checksums, an SBOM (syft), cosign keyless signing, and a Homebrew tap formula. `release.yml` runs on tag. | A test tag produces a release. `brew install <org>/tap/seniorkit` works on macOS arm64. `cosign verify-blob` passes. |
 | S6-T2 | infra | S | T1 | `go install github.com/<org>/seniorkit/cli/cmd/seniorkit@vX` works (module path and embedded packs resolve). | Verified in a clean `golang` container. |
-| S6-T3 | plugin | S | T1 | Marketplace release: versioned `marketplace.json`, a plugin `minCliVersion` check, and install docs. | On a fresh Claude Code, `/plugin marketplace add <org>/senior-kit` plus install makes all commands work. |
+| S6-T3 | plugin | S | T1 | Marketplace release: versioned `marketplace.json`, a plugin `minCliVersion` check, and install docs. | On a fresh Claude Code, `/plugin marketplace add <org>/seniorkit` plus install makes all commands work. |
 | S6-T4 | docs | M | – | `/docs`: quick start, a command reference generated from cobra, a pack-authoring guide, a check catalog generated from the packs, scoring, and privacy. | The generated docs are diff-checked in CI. The quick start is followed verbatim on a fresh machine (SC12). |
 | S6-T5 | cli | M | – | Go fuzz tests for the managed-block parser, pack loader, facet-expression parser, and hook stdin parser. Fuzzing of the report validation on the backend. | Each target fuzzes for 10 minutes with no crash. The seed corpus is committed. |
 | S6-T6 | backend | M | – | Backend hardening: an http.Server timeout audit, DB pool limits, query timeouts via context, migrations at deploy, and a run of the `security-review` + `golang-security` skills. Fix the findings. | No high or critical gosec/govulncheck findings. The findings and resolutions are written up in an ADR. |
@@ -542,7 +542,7 @@ Planned capacity assumes 1–2 developers working with AI assistants (see OQ1). 
 8. ~~**Codex enforcement.**~~ **Resolved (2026-10-30):** keep opt-in `--git-hooks`; it never overwrites a foreign hook and refuses when `core.hooksPath` is set. See ADR-0004.
 9. **Monorepo support in user projects.** Root-only plus one workspace level (the plan), or full support for pnpm/Turbo/Go workspaces with per-package config? *Update (2026-10-30, S6 dogfooding):* only root detection exists. On this repository (`go.work` plus `frontend/`), `init` detects nothing at the root, and per-module runs report the root-level `.env.example` and `.golangci.yml` as missing. Per-module runs work today; documented as a known limitation for v0.1.0. See ADR-0008. *Resolved (2026-10-31):* root plus one workspace level, as planned (ADR-0009). `init` on this repository detects all four packages.
 10. ~~**Frontend UI kit.**~~ **Resolved (2026-10-30):** hand-written components on CSS design tokens, with a native `<dialog>` instead of Radix (Radix injects `<style>` tags, which the CSP blocks). No brand yet. See ADR-0007.
-11. **Naming and distribution.** GitHub org and module path (`github.com/<org>/seniorkit`), the Homebrew tap name, and the license (MIT/Apache-2.0 for the CLI and packs? Is the backend open source?). *Defaults in place (2026-10-30), pending confirmation:* `github.com/burhon97/senior-kit`, Homebrew cask in `burhon97/homebrew-tap`, and Apache-2.0 for the whole repository (backend included). A release needs the repository to be public.
+11. **Naming and distribution.** GitHub org and module path (`github.com/<org>/seniorkit`), the Homebrew tap name, and the license (MIT/Apache-2.0 for the CLI and packs? Is the backend open source?). *Defaults in place (2026-10-30), pending confirmation:* `github.com/burhon97/seniorkit`, Homebrew cask in `burhon97/homebrew-tap`, and Apache-2.0 for the whole repository (backend included). A release needs the repository to be public.
 12. ~~**Relationship between `CLAUDE.md` and `AGENTS.md`.**~~ **Resolved (2026-10-29):** two fully rendered, self-contained files from the one rule model. No `@AGENTS.md` import.
 13. **Minimum supported versions.** Go (1.23+?), Node (20 LTS+?), Next.js (14+?). *Partly resolved (2026-10-30):* the plugin and generated files target Claude Code 2.1.314, pinned as test schemas; project language/framework minimums are still open.
 14. ~~**Router choice for the backend.**~~ **Resolved (2026-10-30):** stdlib `net/http` ServeMux with the oapi-codegen strict server. See ADR-0006.

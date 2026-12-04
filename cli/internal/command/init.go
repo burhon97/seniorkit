@@ -16,13 +16,13 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	"github.com/burhon97/senior-kit/cli/internal/buildinfo"
-	"github.com/burhon97/senior-kit/cli/internal/detect"
-	"github.com/burhon97/senior-kit/cli/internal/diff"
-	"github.com/burhon97/senior-kit/cli/internal/generate"
-	"github.com/burhon97/senior-kit/cli/internal/host"
-	"github.com/burhon97/senior-kit/cli/internal/merge"
-	"github.com/burhon97/senior-kit/cli/internal/render"
+	"github.com/burhon97/seniorkit/cli/internal/buildinfo"
+	"github.com/burhon97/seniorkit/cli/internal/detect"
+	"github.com/burhon97/seniorkit/cli/internal/diff"
+	"github.com/burhon97/seniorkit/cli/internal/generate"
+	"github.com/burhon97/seniorkit/cli/internal/host"
+	"github.com/burhon97/seniorkit/cli/internal/merge"
+	"github.com/burhon97/seniorkit/cli/internal/render"
 )
 
 // isInteractive reports whether we can prompt: stdin and stdout are terminals.

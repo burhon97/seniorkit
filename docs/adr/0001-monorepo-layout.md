@@ -13,11 +13,11 @@ outside the embedding package's module directory, so `/cli` cannot embed `../pac
 ## Decision
 
 - One repository, with three Go modules tied together by `go.work`:
-  - `github.com/burhon97/senior-kit/cli`: the `seniorkit` binary.
-  - `github.com/burhon97/senior-kit/packs`: pack definitions plus `embed.go`, which exports `packs.FS`.
-  - `github.com/burhon97/senior-kit/backend`: the API server and migrations.
+  - `github.com/burhon97/seniorkit/cli`: the `seniorkit` binary.
+  - `github.com/burhon97/seniorkit/packs`: pack definitions plus `embed.go`, which exports `packs.FS`.
+  - `github.com/burhon97/seniorkit/backend`: the API server and migrations.
 - The CLI requires the packs module. Until the packs module is tagged, `cli/go.mod`
-  carries `replace github.com/burhon97/senior-kit/packs => ../packs`.
+  carries `replace github.com/burhon97/seniorkit/packs => ../packs`.
 - The backend never imports the CLI or the packs. Shared contracts live in `/schemas`
   as JSON Schema, and each side validates against them.
 - The frontend is a standalone pnpm project in `/frontend`, with no JS workspace,

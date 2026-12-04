@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/burhon97/senior-kit/cli/internal/model"
+	"github.com/burhon97/seniorkit/cli/internal/model"
 )
 
 func TestTime(t *testing.T) {

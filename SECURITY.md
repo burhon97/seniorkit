@@ -7,7 +7,7 @@ Security fixes go into the latest release. Please upgrade before reporting.
 ## Reporting a vulnerability
 
 Please do not open a public issue. Report it privately through
-[GitHub's private vulnerability reporting](https://github.com/burhon97/senior-kit/security/advisories/new).
+[GitHub's private vulnerability reporting](https://github.com/burhon97/seniorkit/security/advisories/new).
 
 Include what you found, how to reproduce it, and the impact you expect. You will get a reply within 7 days, and we will agree on a disclosure date once a fix is ready.
 

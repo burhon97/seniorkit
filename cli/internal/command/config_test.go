@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/burhon97/senior-kit/cli/internal/audience"
+	"github.com/burhon97/seniorkit/cli/internal/audience"
 )
 
 func runConfig(t *testing.T, args ...string) (string, error) {

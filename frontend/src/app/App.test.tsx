@@ -23,7 +23,7 @@ describe('site', () => {
     expect(within(nav).getByRole('link', { name: 'Quick start', current: 'page' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Edit this page on GitHub' })).toHaveAttribute(
       'href',
-      'https://github.com/burhon97/senior-kit/blob/main/docs/quick-start.md',
+      'https://github.com/burhon97/seniorkit/blob/main/docs/quick-start.md',
     )
     await expectNoA11yViolations()
   })

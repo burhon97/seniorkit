@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/burhon97/senior-kit/cli/internal/pack"
-	"github.com/burhon97/senior-kit/cli/internal/scan"
+	"github.com/burhon97/seniorkit/cli/internal/pack"
+	"github.com/burhon97/seniorkit/cli/internal/scan"
 )
 
 const (

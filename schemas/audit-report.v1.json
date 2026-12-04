@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/burhon97/senior-kit/schemas/audit-report.v1.json",
+  "$id": "https://github.com/burhon97/seniorkit/schemas/audit-report.v1.json",
   "title": "seniorkit audit report v1",
   "description": "Written by `seniorkit audit --format json`; the backend accepts uploads only in this shape. Metadata only: no source code, snippets, or secret values. Unknown fields are rejected everywhere.",
   "type": "object",

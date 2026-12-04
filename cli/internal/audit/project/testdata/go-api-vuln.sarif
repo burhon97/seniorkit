@@ -7,7 +7,7 @@
         "driver": {
           "name": "SeniorKit",
           "version": "test",
-          "informationUri": "https://github.com/burhon97/senior-kit",
+          "informationUri": "https://github.com/burhon97/seniorkit",
           "rules": [
             {
               "id": "ai.bloated-config",
@@ -17,7 +17,7 @@
               "help": {
                 "text": "Keep CLAUDE.md and AGENTS.md short and specific; move reference material into skills or docs the agent can open on demand."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "warning"
               },
@@ -36,7 +36,7 @@
               "help": {
                 "text": "Move its rules into AGENTS.md, which Cursor, Codex, and Claude Code users share, or into .cursor/rules/; then delete .cursorrules."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "note"
               },
@@ -55,7 +55,7 @@
               "help": {
                 "text": "Run `seniorkit init` to generate AGENTS.md from the same rules."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "note"
               },
@@ -74,7 +74,7 @@
               "help": {
                 "text": "Run `seniorkit init` to generate a stack-specific CLAUDE.md. A project set up for Codex only needs AGENTS.md."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "error"
               },
@@ -93,7 +93,7 @@
               "help": {
                 "text": "Run `seniorkit init` to add hooks that block secrets and failing checks before a commit."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "error"
               },
@@ -112,7 +112,7 @@
               "help": {
                 "text": "Switch to github.com/golang-jwt/jwt/v5 and pin the accepted signing methods when parsing."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "error"
               },
@@ -132,7 +132,7 @@
               "help": {
                 "text": "Remove InsecureSkipVerify; for a private CA, add its certificate to tls.Config.RootCAs."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "error"
               },
@@ -152,7 +152,7 @@
               "help": {
                 "text": "Add a .golangci.yml with gosec, errcheck, and staticcheck enabled, and run it in CI."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "note"
               },
@@ -171,7 +171,7 @@
               "help": {
                 "text": "Use an http.Server with ReadHeaderTimeout, ReadTimeout, WriteTimeout, and IdleTimeout instead of http.ListenAndServe."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "warning"
               },
@@ -191,7 +191,7 @@
               "help": {
                 "text": "Call the program directly with exec.Command(name, args...) and validate the arguments; never pass input to `sh -c`."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "error"
               },
@@ -211,7 +211,7 @@
               "help": {
                 "text": "Pass values as query parameters ($1, ?) instead; for identifiers, choose from a fixed allowlist."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "error"
               },
@@ -231,7 +231,7 @@
               "help": {
                 "text": "Check rows.Err() after the loop; an iteration error otherwise looks like an empty result."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "note"
               },
@@ -250,7 +250,7 @@
               "help": {
                 "text": "Use crypto/rand (rand.Read or rand.Text) for tokens, keys, salts, and session ids."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "warning"
               },
@@ -270,7 +270,7 @@
               "help": {
                 "text": "Add tests alongside the untested packages or modules; aim for at least one test file per ten source files."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "note"
               },
@@ -289,7 +289,7 @@
               "help": {
                 "text": "Add a CI workflow that runs lint, typecheck, tests, and a dependency audit on every pull request."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "note"
               },
@@ -308,7 +308,7 @@
               "help": {
                 "text": "Add tests for the main behaviors, starting with input validation and authorization paths."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "warning"
               },
@@ -327,7 +327,7 @@
               "help": {
                 "text": "Allow an explicit list of origins from configuration; never combine `*` (or a reflected origin) with credentials."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "error"
               },
@@ -347,7 +347,7 @@
               "help": {
                 "text": "Add `.env*` (with `!.env.example`) to .gitignore, remove the file from git history, and rotate its secrets."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "error"
               },
@@ -367,7 +367,7 @@
               "help": {
                 "text": "Move the value to an environment variable, add the name to .env.example, and rotate the exposed credential."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "error"
               },
@@ -387,7 +387,7 @@
               "help": {
                 "text": "Commit a .env.example that lists every variable with a placeholder value, never a real one."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "note"
               },
@@ -407,7 +407,7 @@
               "help": {
                 "text": "Commit the lockfile (package-lock.json, pnpm-lock.yaml, yarn.lock, go.sum, uv.lock, or poetry.lock, or pinned requirements) so every install gets the audited versions."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "warning"
               },
@@ -427,7 +427,7 @@
               "help": {
                 "text": "Load a long random signing key from the environment and pin the accepted algorithms (e.g. HS256 only)."
               },
-              "helpUri": "https://github.com/burhon97/senior-kit/blob/main/docs/checks.md",
+              "helpUri": "https://github.com/burhon97/seniorkit/blob/main/docs/checks.md",
               "defaultConfiguration": {
                 "level": "error"
               },

@@ -3,7 +3,7 @@ GO_MODULES := cli packs
 VERSION    ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT     ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
 DATE       ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
-BUILDINFO  := github.com/burhon97/senior-kit/cli/internal/buildinfo
+BUILDINFO  := github.com/burhon97/seniorkit/cli/internal/buildinfo
 LDFLAGS    := -s -w -X $(BUILDINFO).Version=$(VERSION) -X $(BUILDINFO).Commit=$(COMMIT) -X $(BUILDINFO).Date=$(DATE)
 
 .DEFAULT_GOAL := help

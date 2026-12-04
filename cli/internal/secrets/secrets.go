@@ -19,7 +19,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/burhon97/senior-kit/cli/internal/scan"
+	"github.com/burhon97/seniorkit/cli/internal/scan"
 )
 
 // AllowFile is the allowlist location relative to the project root.

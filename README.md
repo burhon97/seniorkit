@@ -1,6 +1,6 @@
 # SeniorKit
 
-[![CI](https://github.com/burhon97/senior-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/burhon97/senior-kit/actions/workflows/ci.yml)
+[![CI](https://github.com/burhon97/seniorkit/actions/workflows/ci.yml/badge.svg)](https://github.com/burhon97/seniorkit/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 Free and open source. No account, no sign-up, no server: install the CLI, add it to Claude Code or Codex, and use it from your AI assistant.
@@ -20,10 +20,8 @@ Make AI coding assistants (Claude Code, OpenAI Codex) produce senior-level, secu
 
 ```sh
 curl -fsSL https://burhon97.github.io/seniorkit/install.sh | sh
-# or with Homebrew:
-brew install burhon97/tap/seniorkit
 # or, with Go 1.27+:
-go install github.com/burhon97/senior-kit/cli/cmd/seniorkit@latest
+go install github.com/burhon97/seniorkit/cli/cmd/seniorkit@latest
 ```
 
 The install script (macOS and Linux) downloads the release for your computer, checks it against the release's checksums (and its signature when [cosign](https://docs.sigstore.dev/) is installed), and puts `seniorkit` in `~/.local/bin` without sudo. `SENIORKIT_VERSION=v0.1.0` picks a release, `SENIORKIT_INSTALL_DIR` another folder. Read it first if you like: [install.sh](frontend/public/install.sh).
@@ -39,7 +37,7 @@ This adds SeniorKit's commands to Claude Code and Codex. Open your project in ei
 Claude Code users can also install the plugin directly from this repository:
 
 ```
-/plugin marketplace add burhon97/senior-kit
+/plugin marketplace add burhon97/seniorkit
 /plugin install seniorkit@seniorkit
 ```
 

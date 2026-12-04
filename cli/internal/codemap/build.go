@@ -20,8 +20,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/burhon97/senior-kit/cli/internal/fsx"
-	"github.com/burhon97/senior-kit/cli/internal/secrets"
+	"github.com/burhon97/seniorkit/cli/internal/fsx"
+	"github.com/burhon97/seniorkit/cli/internal/secrets"
 )
 
 // Map is a code map ready to query, and where it came from.

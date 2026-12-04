@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/burhon97/senior-kit/cli/internal/toolinstall"
+	"github.com/burhon97/seniorkit/cli/internal/toolinstall"
 )
 
 // tailSize is how much command output is kept for the block message.

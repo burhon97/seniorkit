@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/burhon97/senior-kit/cli/internal/pack"
-	"github.com/burhon97/senior-kit/cli/internal/scan"
+	"github.com/burhon97/seniorkit/cli/internal/pack"
+	"github.com/burhon97/seniorkit/cli/internal/scan"
 )
 
 func project(t *testing.T, files map[string]string) *scan.FileIndex {

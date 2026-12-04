@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/burhon97/senior-kit/cli/internal/host"
+	"github.com/burhon97/seniorkit/cli/internal/host"
 )
 
 // The tests run inside whatever tool the developer uses; fix what detection

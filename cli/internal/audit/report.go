@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/burhon97/senior-kit/cli/internal/detect"
-	"github.com/burhon97/senior-kit/cli/internal/scan"
+	"github.com/burhon97/seniorkit/cli/internal/detect"
+	"github.com/burhon97/seniorkit/cli/internal/scan"
 )
 
 // ReportSchemaVersion is the audit-report schema (schemas/audit-report.v1.json).

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/burhon97/senior-kit/cli/internal/detect"
+	"github.com/burhon97/seniorkit/cli/internal/detect"
 )
 
 // errConflict means a task's changes do not apply on top of the work merged
