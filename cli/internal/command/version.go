@@ -10,7 +10,7 @@ import (
 )
 
 // upgradeHint tells users how to get a current binary.
-const upgradeHint = "upgrade with `brew upgrade seniorkit` or `go install github.com/burhon97/seniorkit/cli/cmd/seniorkit@latest`"
+const upgradeHint = "upgrade with `seniorkit upgrade` (`brew upgrade seniorkit` for a Homebrew install, `go install github.com/burhon97/seniorkit/cli/cmd/seniorkit@latest` for one built with Go)"
 
 func newVersionCmd() *cobra.Command {
 	var (

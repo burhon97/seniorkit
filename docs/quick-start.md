@@ -64,6 +64,15 @@ seniorkit audit
 
 You get a score for security, AI setup, and quality, plus the fixes to make first. Use `--fail-under 80` to fail a CI job below a score.
 
+## Upgrading
+
+```sh
+seniorkit upgrade --check   # is there a newer release?
+seniorkit upgrade           # install it
+```
+
+`seniorkit upgrade` downloads the latest release for your computer from GitHub, checks its checksum (and its signature when cosign is installed), and replaces the binary; nothing changes unless every check passes. `--version v0.1.0` installs a specific release, also to go back. It is the only command that uses the network on its own, and only when you run it; it sends nothing about your code. Then run `seniorkit setup` to refresh SeniorKit's commands in Codex, and `seniorkit update` in each project. A Homebrew install upgrades with `brew upgrade seniorkit`, a Go one with `go install …@latest`.
+
 ## Missing tools
 
 The commit checks call your stack's tools (for example Maven, govulncheck, or pip-audit). When one is missing, the check is skipped with a warning. To install it:

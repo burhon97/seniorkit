@@ -26,6 +26,8 @@ go install github.com/burhon97/seniorkit/cli/cmd/seniorkit@latest
 
 The install script (macOS and Linux) downloads the release for your computer, checks it against the release's checksums (and its signature when [cosign](https://docs.sigstore.dev/) is installed), and puts `seniorkit` in `~/.local/bin` without sudo. `SENIORKIT_VERSION=v0.1.0` picks a release, `SENIORKIT_INSTALL_DIR` another folder. Read it first if you like: [install.sh](frontend/public/install.sh).
 
+Later, `seniorkit upgrade` installs the newest release the same way (checksum checked, nothing changed unless it passes).
+
 Then add it to your AI assistant:
 
 ```sh

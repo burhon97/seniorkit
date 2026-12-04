@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+### Added
+
+- **`seniorkit upgrade`:** upgrades the CLI in place. It finds the latest release (or `--version`), downloads the archive for this computer, checks it against the release's `checksums.txt`, verifies the release signature when cosign is installed, and replaces the binary only when every check passes (atomically; on Windows the old one is kept as `seniorkit.exe.old`). `--check` only reports whether a newer release exists (exit code 3 when one does). A Homebrew install is pointed to `brew upgrade seniorkit`, and a development build needs `--version`. It uses the network only when run. The "CLI too old" message of the plugin commands now suggests it.
+
 ## [0.1.0] - 2026-12-04
 
 The first release.
