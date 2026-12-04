@@ -155,6 +155,9 @@ type agentInfo struct {
 	// Agent is the member's render.Agent* value; "custom" for the user's own.
 	Agent string   `json:"agent"`
 	Files []string `json:"files"`
+	// Additions is the member's additions file (render.AdditionsPath) when
+	// it exists: the user's own instructions appended to the built-in agent.
+	Additions string `json:"additions,omitempty"`
 }
 
 const agentCustom = "custom"
@@ -166,7 +169,11 @@ func listAgents(root string, plan *generate.Plan) ([]agentInfo, error) {
 	seen := map[string]bool{}
 	for _, m := range plan.Team {
 		seen[m.Name] = true
-		out = append(out, agentInfo{Name: m.Name, Team: true, Kind: m.Kind, Agent: m.Agent, Files: agentFiles(root, m.Name)})
+		a := agentInfo{Name: m.Name, Team: true, Kind: m.Kind, Agent: m.Agent, Files: agentFiles(root, m.Name)}
+		if info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(render.AdditionsPath(m.Name)))); err == nil && info.Mode().IsRegular() {
+			a.Additions = render.AdditionsPath(m.Name)
+		}
+		out = append(out, a)
 	}
 	var custom []string
 	for _, h := range []render.Host{render.Claude, render.Codex} {
@@ -214,7 +221,8 @@ func newAgentListCmd() *cobra.Command {
 		Use:   "list",
 		Short: "List the project's agents: the team members and your own",
 		Long: `Lists the team members SeniorKit set up for this stack, each with whose agent file it has:
-builtin (SeniorKit's, kept current by seniorkit update), own (yours, or one installed from the
+builtin (SeniorKit's, kept current by seniorkit update, with your additions from
+.seniorkit/agents/<name>.md when that file exists), own (yours, or one installed from the
 web: update leaves it alone), or none (removed), and then the agents of your own in
 .claude/agents/ and .codex/agents/ that are not team members (custom).
 
@@ -239,6 +247,9 @@ Exit codes: 0 listed, 1 error.`,
 				files := strings.Join(a.Files, ", ")
 				if files == "" {
 					files = "no file"
+				}
+				if a.Additions != "" {
+					files += " (+ " + a.Additions + ")"
 				}
 				fmt.Fprintf(out, "%-22s %-8s %s\n", a.Name, a.Agent, files)
 			}

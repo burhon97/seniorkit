@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+### Added
+
+- **Additions to built-in agents:** write a member's extra rules in `.seniorkit/agents/<member>.md` and `seniorkit update` appends them to its built-in agent under "Project additions", for Claude Code and Codex (in Codex's wording). The agent stays SeniorKit's and keeps getting its improvements, instead of becoming the user's when edited. `/seniorkit:agent update` now changes built-in agents this way, and replaces one whole only to delete or rewrite its built-in text or change its tools. `seniorkit agent list` shows each member's additions file. A file with frontmatter or over 32 KB is refused with a clear message.
+
 ## [0.1.0] - 2026-12-04
 
 The first release.

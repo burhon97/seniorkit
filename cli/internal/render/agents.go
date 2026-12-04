@@ -77,6 +77,20 @@ type AgentSkills struct {
 // the model of the session that starts it (model: inherit), so the team
 // works on any model and `seniorkit run` chooses it per task.
 func Agents(team []Member, h Host, business bool, skills map[string]AgentSkills) ([]File, error) {
+	return AgentsWith(team, h, business, skills, nil)
+}
+
+// AdditionsPath is where the user keeps their own instructions for a team
+// member's built-in agent. One file serves every host; it is not in
+// .claude/agents/, where Claude Code would load it as an agent of its own.
+func AdditionsPath(member string) string { return path.Join(".seniorkit/agents", member+".md") }
+
+// AgentsWith is Agents with each member's additions (the content of
+// AdditionsPath, by member name) appended under "Project additions", so a
+// built-in agent can carry the project's own rules and still be kept
+// current by `seniorkit update`. For Codex, the additions get Codex's
+// wording (AGENTS.md, $seniorkit-<name>).
+func AgentsWith(team []Member, h Host, business bool, skills map[string]AgentSkills, additions map[string]string) ([]File, error) {
 	peers := map[string]string{}
 	for _, m := range team {
 		if m.Kind == pack.AgentDev || m.Kind == pack.AgentReviewer {
@@ -96,9 +110,19 @@ func Agents(team []Member, h Host, business bool, skills map[string]AgentSkills)
 		if err := agentTemplates.ExecuteTemplate(&b, agentTemplate[m.Kind], d); err != nil {
 			return nil, fmt.Errorf("agent %s: %w", m.Name, err)
 		}
-		content := []byte(b.String())
+		md := b.String()
+		if add := strings.TrimSpace(additions[m.Name]); add != "" {
+			block := "## Project additions\n\n" +
+				"These rules were added for this project in `" + AdditionsPath(m.Name) + "`. Follow them; where they differ from the rules above, they win.\n\n" +
+				add + "\n"
+			if h.Name == Codex.Name {
+				block = codexWording(block)
+			}
+			md = strings.TrimRight(md, "\n") + "\n\n" + block
+		}
+		content := []byte(md)
 		if h.Name == Codex.Name {
-			content = codexAgent(b.String())
+			content = codexAgent(md)
 		}
 		out = append(out, File{Path: AgentPath(h, m.Name), Content: content})
 	}
