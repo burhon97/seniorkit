@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/burhon97/senior-kit/cli/internal/render"
+	"github.com/burhon97/seniorkit/cli/internal/render"
 )
 
 func blk(id, body string) render.Block { return render.Block{ID: id, Body: body} }

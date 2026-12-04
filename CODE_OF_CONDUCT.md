@@ -6,4 +6,4 @@ In short: be respectful and constructive, assume good intent, and keep discussio
 
 ## Reporting
 
-Report unacceptable behavior privately to the maintainers through a [private security advisory](https://github.com/burhon97/senior-kit/security/advisories/new) or by contacting the maintainer on GitHub ([@burhon97](https://github.com/burhon97)). Reports are kept confidential. Maintainers may remove comments, commits, or contributions that break this code, and may ban repeat offenders.
+Report unacceptable behavior privately to the maintainers through a [private security advisory](https://github.com/burhon97/seniorkit/security/advisories/new) or by contacting the maintainer on GitHub ([@burhon97](https://github.com/burhon97)). Reports are kept confidential. Maintainers may remove comments, commits, or contributions that break this code, and may ban repeat offenders.

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/burhon97/senior-kit/cli/internal/buildinfo"
-	"github.com/burhon97/senior-kit/cli/internal/hook"
+	"github.com/burhon97/seniorkit/cli/internal/buildinfo"
+	"github.com/burhon97/seniorkit/cli/internal/hook"
 )
 
 func execute(t *testing.T, stdin string, args ...string) (string, error) {

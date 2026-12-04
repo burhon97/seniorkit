@@ -9,7 +9,7 @@ seniorkit setup`
 const steps = [
   {
     title: 'Install the CLI',
-    text: 'One command on macOS and Linux, or Homebrew or go install. Free, open source, no account.',
+    text: 'One command on macOS and Linux, or go install anywhere. Free, open source, no account.',
   },
   {
     title: 'Add it to your AI',

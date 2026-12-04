@@ -18,16 +18,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/burhon97/senior-kit/cli/internal/audience"
-	"github.com/burhon97/senior-kit/cli/internal/buildinfo"
-	"github.com/burhon97/senior-kit/cli/internal/generate"
-	"github.com/burhon97/senior-kit/cli/internal/hook"
-	"github.com/burhon97/senior-kit/cli/internal/host"
-	"github.com/burhon97/senior-kit/cli/internal/model"
-	"github.com/burhon97/senior-kit/cli/internal/render"
-	"github.com/burhon97/senior-kit/cli/internal/settings"
-	"github.com/burhon97/senior-kit/cli/internal/state"
-	"github.com/burhon97/senior-kit/cli/internal/toolinstall"
+	"github.com/burhon97/seniorkit/cli/internal/audience"
+	"github.com/burhon97/seniorkit/cli/internal/buildinfo"
+	"github.com/burhon97/seniorkit/cli/internal/generate"
+	"github.com/burhon97/seniorkit/cli/internal/hook"
+	"github.com/burhon97/seniorkit/cli/internal/host"
+	"github.com/burhon97/seniorkit/cli/internal/model"
+	"github.com/burhon97/seniorkit/cli/internal/render"
+	"github.com/burhon97/seniorkit/cli/internal/settings"
+	"github.com/burhon97/seniorkit/cli/internal/state"
+	"github.com/burhon97/seniorkit/cli/internal/toolinstall"
 )
 
 // Status of one check.
@@ -84,7 +84,7 @@ func Run(ctx context.Context, root string, opts Options) []Check {
 	switch {
 	case opts.MinVersion != "" && !buildinfo.AtLeast(v, opts.MinVersion):
 		add("cli-version", StatusFail, fmt.Sprintf("seniorkit %s is older than the required %s", v, opts.MinVersion),
-			"brew upgrade seniorkit, or go install github.com/burhon97/senior-kit/cli/cmd/seniorkit@latest")
+			"brew upgrade seniorkit, or go install github.com/burhon97/seniorkit/cli/cmd/seniorkit@latest")
 	case opts.MinVersion != "" && buildinfo.Development(v):
 		add("cli-version", StatusOK, fmt.Sprintf("seniorkit %s (a development build: not compared with the required %s)", v, opts.MinVersion), "")
 	default:

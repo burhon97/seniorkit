@@ -6,12 +6,12 @@ permission for `seniorkit … --yes`, so nothing changes without two confirmatio
 
 ## Install
 
-1. Install the CLI: `brew install burhon97/tap/seniorkit` or
-   `go install github.com/burhon97/senior-kit/cli/cmd/seniorkit@latest`.
+1. Install the CLI: `curl -fsSL https://burhon97.github.io/seniorkit/install.sh | sh` (macOS and Linux) or
+   `go install github.com/burhon97/seniorkit/cli/cmd/seniorkit@latest`.
 2. Install the plugin in Claude Code:
 
    ```text
-   /plugin marketplace add burhon97/senior-kit
+   /plugin marketplace add burhon97/seniorkit
    /plugin install seniorkit@seniorkit
    ```
 

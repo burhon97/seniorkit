@@ -9,7 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/burhon97/senior-kit/cli/internal/hook"
+	"github.com/burhon97/seniorkit/cli/internal/hook"
 )
 
 func newHookCmd() *cobra.Command {

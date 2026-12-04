@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/burhon97/senior-kit/cli/internal/render"
+	"github.com/burhon97/seniorkit/cli/internal/render"
 )
 
 // FuzzMerge feeds arbitrary existing files to the managed-block parser. A

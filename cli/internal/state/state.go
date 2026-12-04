@@ -13,8 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/burhon97/senior-kit/cli/internal/detect"
-	"github.com/burhon97/senior-kit/cli/internal/fsx"
+	"github.com/burhon97/seniorkit/cli/internal/detect"
+	"github.com/burhon97/seniorkit/cli/internal/fsx"
 )
 
 // Path is the state file location relative to the project root.

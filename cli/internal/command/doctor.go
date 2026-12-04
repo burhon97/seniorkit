@@ -10,8 +10,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/burhon97/senior-kit/cli/internal/buildinfo"
-	"github.com/burhon97/senior-kit/cli/internal/doctor"
+	"github.com/burhon97/seniorkit/cli/internal/buildinfo"
+	"github.com/burhon97/seniorkit/cli/internal/doctor"
 )
 
 // installResult is one --fix install in the JSON output.

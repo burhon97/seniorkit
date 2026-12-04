@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/burhon97/senior-kit/cli/internal/scan"
+	"github.com/burhon97/seniorkit/cli/internal/scan"
 )
 
 // IsTestFile reports test code and fixtures, where checks are noisier and

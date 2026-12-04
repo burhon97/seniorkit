@@ -8,7 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/burhon97/senior-kit/cli/internal/audience"
+	"github.com/burhon97/seniorkit/cli/internal/audience"
 )
 
 const configKeyAudience = "audience"

@@ -11,10 +11,10 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/burhon97/senior-kit/cli/internal/audit"
-	"github.com/burhon97/senior-kit/cli/internal/detect"
-	"github.com/burhon97/senior-kit/cli/internal/pack"
-	"github.com/burhon97/senior-kit/cli/internal/scan"
+	"github.com/burhon97/seniorkit/cli/internal/audit"
+	"github.com/burhon97/seniorkit/cli/internal/detect"
+	"github.com/burhon97/seniorkit/cli/internal/pack"
+	"github.com/burhon97/seniorkit/cli/internal/scan"
 )
 
 // demoPack is a test-only pack: its checks run with no Go code (S3-T3).

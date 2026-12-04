@@ -11,10 +11,10 @@ curl -fsSL https://burhon97.github.io/seniorkit/install.sh | sh
 seniorkit version
 ```
 
-It installs the latest release in `~/.local/bin` after checking its checksum, and says how to add that folder to your `PATH` if it is not there yet. Homebrew works too: `brew install burhon97/tap/seniorkit`. Until the first release is published, or on Windows, install from source (Go 1.27 or newer):
+It installs the latest release in `~/.local/bin` after checking its checksum, and says how to add that folder to your `PATH` if it is not there yet. On Windows, or to build it yourself, install from source (Go 1.27 or newer):
 
 ```sh
-go install github.com/burhon97/senior-kit/cli/cmd/seniorkit@latest
+go install github.com/burhon97/seniorkit/cli/cmd/seniorkit@latest
 seniorkit version
 ```
 
@@ -30,7 +30,7 @@ It sets up the tools installed on your computer:
 - **Claude Code:** prints the two commands that add the plugin. Type them in Claude Code:
 
   ```text
-  /plugin marketplace add burhon97/senior-kit
+  /plugin marketplace add burhon97/seniorkit
   /plugin install seniorkit@seniorkit
   ```
 

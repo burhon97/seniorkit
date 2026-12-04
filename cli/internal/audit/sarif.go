@@ -17,7 +17,7 @@ import (
 
 const (
 	sarifSchema  = "https://json.schemastore.org/sarif-2.1.0.json"
-	toolURI      = "https://github.com/burhon97/senior-kit"
+	toolURI      = "https://github.com/burhon97/seniorkit"
 	checksDocURI = toolURI + "/blob/main/docs/checks.md"
 	// FingerprintKey names SeniorKit's fingerprint in partialFingerprints.
 	FingerprintKey = "seniorkit/v1"

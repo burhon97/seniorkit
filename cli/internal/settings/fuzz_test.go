@@ -3,7 +3,7 @@ package settings
 import (
 	"testing"
 
-	"github.com/burhon97/senior-kit/cli/internal/merge"
+	"github.com/burhon97/seniorkit/cli/internal/merge"
 )
 
 // FuzzMerge feeds arbitrary .claude/settings.json content to the JSON merge.

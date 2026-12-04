@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/burhon97/senior-kit/cli/internal/host"
+	"github.com/burhon97/seniorkit/cli/internal/host"
 )
 
 // In Codex's sandbox .codex/ is read-only: init writes nothing and names the

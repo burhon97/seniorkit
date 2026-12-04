@@ -43,4 +43,4 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/burhon97/senior-kit
+        - github.com/burhon97/seniorkit

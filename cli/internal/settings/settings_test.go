@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/burhon97/senior-kit/cli/internal/merge"
+	"github.com/burhon97/seniorkit/cli/internal/merge"
 )
 
 const userSettings = `{

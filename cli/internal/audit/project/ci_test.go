@@ -11,7 +11,7 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"github.com/burhon97/senior-kit/cli/internal/audit"
+	"github.com/burhon97/seniorkit/cli/internal/audit"
 )
 
 const sarifSchema = "../testdata/sarif-schema-2.1.0.json"

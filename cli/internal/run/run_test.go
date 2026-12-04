@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/burhon97/senior-kit/cli/internal/detect"
-	"github.com/burhon97/senior-kit/cli/internal/hook"
-	skstate "github.com/burhon97/senior-kit/cli/internal/state"
+	"github.com/burhon97/seniorkit/cli/internal/detect"
+	"github.com/burhon97/seniorkit/cli/internal/hook"
+	skstate "github.com/burhon97/seniorkit/cli/internal/state"
 )
 
 // fakeClaude stands in for Claude Code. The probe reports the usage in

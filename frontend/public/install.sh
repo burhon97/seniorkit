@@ -30,14 +30,14 @@ main() {
     Linux) os=linux ;;
     MINGW* | MSYS* | CYGWIN*)
       fail "on Windows, download seniorkit_<version>_windows_amd64.zip from https://github.com/$REPO/releases/latest" ;;
-    *) fail "no seniorkit build for $os: install from source with Go: go install github.com/burhon97/senior-kit/cli/cmd/seniorkit@latest" ;;
+    *) fail "no seniorkit build for $os: install from source with Go: go install github.com/burhon97/seniorkit/cli/cmd/seniorkit@latest" ;;
   esac
 
   arch=$(uname -m)
   case "$arch" in
     x86_64 | amd64) arch=amd64 ;;
     arm64 | aarch64) arch=arm64 ;;
-    *) fail "no seniorkit build for $arch: install from source with Go: go install github.com/burhon97/senior-kit/cli/cmd/seniorkit@latest" ;;
+    *) fail "no seniorkit build for $arch: install from source with Go: go install github.com/burhon97/seniorkit/cli/cmd/seniorkit@latest" ;;
   esac
   # An Intel shell (Rosetta) on an Apple silicon Mac gets the native build.
   if [ "$os" = darwin ] && [ "$arch" = amd64 ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = 1 ]; then

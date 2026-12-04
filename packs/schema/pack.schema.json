@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/burhon97/senior-kit/packs/schema/pack.schema.json",
+  "$id": "https://github.com/burhon97/seniorkit/packs/schema/pack.schema.json",
   "title": "SeniorKit stack pack v1",
   "type": "object",
   "additionalProperties": false,

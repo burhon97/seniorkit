@@ -9,7 +9,7 @@ import (
 	"golang.org/x/mod/semver"
 )
 
-// Set with: -ldflags "-X github.com/burhon97/senior-kit/cli/internal/buildinfo.Version=v0.1.0 ..."
+// Set with: -ldflags "-X github.com/burhon97/seniorkit/cli/internal/buildinfo.Version=v0.1.0 ..."
 var (
 	Version = "dev"
 	Commit  = "none"

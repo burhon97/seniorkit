@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/burhon97/senior-kit/cli/internal/detect"
-	"github.com/burhon97/senior-kit/cli/internal/scan"
+	"github.com/burhon97/seniorkit/cli/internal/detect"
+	"github.com/burhon97/seniorkit/cli/internal/scan"
 )
 
 func check(id string, sev Severity, n int) *Check {

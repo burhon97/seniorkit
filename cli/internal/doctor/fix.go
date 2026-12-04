@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/burhon97/senior-kit/cli/internal/toolinstall"
+	"github.com/burhon97/seniorkit/cli/internal/toolinstall"
 )
 
 // installTimeout bounds one install; a JDK download can take minutes.
