@@ -10,6 +10,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - **Additions to built-in agents:** write a member's extra rules in `.seniorkit/agents/<member>.md` and `seniorkit update` appends them to its built-in agent under "Project additions", for Claude Code and Codex (in Codex's wording). The agent stays SeniorKit's and keeps getting its improvements, instead of becoming the user's when edited. `/seniorkit:agent update` now changes built-in agents this way, and replaces one whole only to delete or rewrite its built-in text or change its tools. `seniorkit agent list` shows each member's additions file. A file with frontmatter or over 32 KB is refused with a clear message.
 - **`seniorkit upgrade`:** upgrades the CLI in place. It finds the latest release (or `--version`), downloads the archive for this computer, verifies the keyless Sigstore signature of the release's `checksums.txt` inside SeniorKit (no cosign needed: the certificate must come from this repository's release workflow for that tag, with its transparency log entry), checks the archive against it, and replaces the binary only when every check passes (atomically; on Windows the old one is kept as `seniorkit.exe.old`). It refuses an unsigned or wrongly signed release. `--check` only reports whether a newer release exists (exit code 3 when one does). A Homebrew install is pointed to `brew upgrade seniorkit`, and a development build needs `--version`. It uses the network only when run (GitHub, and Sigstore for its trusted keys). The "CLI too old" message of the plugin commands now suggests it.
 
+### Fixed
+
+- **Line endings no longer release agents:** a built-in agent or skill whose line endings git turned into CRLF (`core.autocrlf` on Windows) was taken for a hand edit, so one `seniorkit update` released every agent and skill from SeniorKit for the whole team. Files are now compared with line endings normalized.
+- **Removed agents stay removed on `init`:** an agent removed with `seniorkit agent remove` came back on a plain `seniorkit init`, which restores missing files. Removals are now recorded in `.seniorkit/state.json` and kept until `--reset-block`; other missing files are still restored.
+- **Additions files must be regular files:** a `.seniorkit/agents/<member>.md` that was a symlink (for example to `.env`) had its target copied into the committed agent file and the agent's prompt. A symlink, or a file in a symlinked folder, is now refused with a clear message.
+
 ## [0.1.0] - 2026-12-04
 
 The first release.

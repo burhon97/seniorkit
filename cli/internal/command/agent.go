@@ -318,14 +318,19 @@ Exit codes: 0 removed (or nothing to remove), 1 error, 3 not confirmed (neither 
 				if err := fsx.RemoveIn(root, rel); err != nil {
 					return &ExitError{Code: ExitFailure, Err: err}
 				}
-				// A team member's file SeniorKit no longer tracks (the user's own)
-				// would be written again by update; tracking it marks it deleted
-				// on purpose, so it stays removed.
-				if _, ok := st.Files[rel]; member && !ok {
+				// A team member's agent is marked removed on purpose, so update
+				// and a plain init both keep it removed (an untracked file, the
+				// user's own, would otherwise be written again).
+				if member {
 					if st.Files == nil {
 						st.Files = map[string]state.FileInfo{}
 					}
-					st.Files[rel] = state.FileInfo{Hash: render.Hash(string(data))}
+					info := st.Files[rel]
+					if info.Hash == "" {
+						info.Hash = render.Hash(string(data))
+					}
+					info.Removed = true
+					st.Files[rel] = info
 					tracked = true
 				}
 			}

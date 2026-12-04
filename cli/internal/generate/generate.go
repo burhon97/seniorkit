@@ -490,15 +490,17 @@ var toolDirs = []string{".claude", ".codex", ".agents"}
 // instead of being kept deleted. With all false it does so only when a
 // whole tool directory (.claude/, .codex/, .agents/) is gone, which is a
 // reset, not a choice about one file; a single deleted file stays deleted.
+// A file removed with `seniorkit agent remove` (FileInfo.Removed) is never
+// forgotten: only --reset-block brings it back.
 func forgetMissing(root string, st *state.State, all bool) {
 	gone := map[string]bool{}
 	for _, d := range toolDirs {
 		_, err := os.Stat(filepath.Join(root, d))
 		gone[d] = errors.Is(err, fs.ErrNotExist)
 	}
-	for p := range st.Files {
+	for p, info := range st.Files {
 		dir, _, _ := strings.Cut(p, "/")
-		if reset := all || gone[dir]; !reset {
+		if reset := all || gone[dir]; !reset || info.Removed {
 			continue
 		}
 		if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(p))); errors.Is(err, fs.ErrNotExist) {
@@ -1066,10 +1068,19 @@ func agentAdditions(root string, team []render.Member) (map[string]string, error
 	out := map[string]string{}
 	for _, m := range team {
 		rel := render.AdditionsPath(m.Name)
-		data, err := fsx.ReadFileIn(root, rel)
+		info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(rel)))
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		} else if err != nil {
+			return nil, fmt.Errorf("%s: %w", rel, err)
+		}
+		// A symlink could pull another file, such as a git-ignored .env,
+		// into the agent file that is committed and sent to the model.
+		if !info.Mode().IsRegular() || fsx.SymlinkedParent(root, rel) != "" {
+			return nil, fmt.Errorf("%s must be a regular file, not a symlink or inside a symlinked folder: its text goes into a committed agent file", rel)
+		}
+		data, err := fsx.ReadFileIn(root, rel)
+		if err != nil {
 			return nil, fmt.Errorf("%s: %w", rel, err)
 		}
 		text := strings.ReplaceAll(string(data), "\r\n", "\n")
