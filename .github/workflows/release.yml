@@ -10,7 +10,31 @@ permissions:
   contents: read
 
 jobs:
+  # The CLI runs on users' laptops: test it on Windows and macOS, where memory,
+  # CPU, and process handling use each system's own code. Only here, before a
+  # release, since those runners' minutes cost 2x and 10x Linux's.
+  cli-os:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: cli/go.mod
+          cache-dependency-path: cli/go.sum
+      - name: test
+        run: go test -count=1 ./...
+      - name: build
+        run: go build ./...
+
   release:
+    needs: cli-os
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the draft release
