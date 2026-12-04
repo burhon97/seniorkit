@@ -17,7 +17,8 @@ SeniorKit generates parts of this project's AI configuration and refreshes them 
 ## .claude/agents and .claude/skills
 
 - SeniorKit writes a built-in agent for each member of the team (`team` in `seniorkit init --json --dry-run`) as `.claude/agents/<name>.md` (Codex: `.codex/agents/<name>.toml`), so the SeniorKit commands find them by role (`backend-dev`, `qa-engineer`, ...), and keeps them current on `seniorkit update`. It ships no skills. `/seniorkit:skills` replaces a built-in agent with a better one from the web and adds skills, after review and the user's approval.
-- Edit an agent in place when you need to: an agent the user edits or replaces is theirs from then on, and SeniorKit leaves it alone (`agent: own` in `team`). Skills from the web belong to the user too. Each has a line in the "Agent team" section of CLAUDE.md and AGENTS.md (outside the managed blocks) with its source commit and the skills each agent uses. Change that line together with the file, and review any new upstream version before updating.
+- To add a rule, check, or step to a built-in agent, write it in `.seniorkit/agents/<name>.md` (plain Markdown, no frontmatter) and run `seniorkit update`: SeniorKit appends it to the agent under "Project additions" for every AI tool, and the agent keeps getting SeniorKit's improvements. A rule for every agent belongs in CLAUDE.md and AGENTS.md instead.
+- Edit an agent in place only when you must delete or rewrite its built-in text: an agent the user edits or replaces is theirs from then on, and SeniorKit leaves it alone (`agent: own` in `team`). Skills from the web belong to the user too. Each has a line in the "Agent team" section of CLAUDE.md and AGENTS.md (outside the managed blocks) with its source commit and the skills each agent uses. Change that line together with the file, and review any new upstream version before updating.
 
 ## .claude/settings.json
 

@@ -118,3 +118,57 @@ func TestAgentRemove(t *testing.T) {
 		t.Fatal("--reset-block did not bring the built-in agent back")
 	}
 }
+
+// Additions in .seniorkit/agents/<member>.md go into the member's built-in
+// agent for every host, and the agent stays SeniorKit's: update keeps it
+// current instead of leaving it alone as the user's.
+func TestAgentAdditions(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module x\n\ngo 1.27\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runAgent(t, "init", "--yes", "--agent", "both", "--dir", dir); err != nil {
+		t.Fatalf("init: %v\n%s", err, out)
+	}
+	add := filepath.Join(dir, ".seniorkit/agents/developer.md")
+	if err := os.MkdirAll(filepath.Dir(add), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(add, []byte("- Money is stored in integer cents. Check CLAUDE.md and run /seniorkit:business when a rule is unclear.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runAgent(t, "update", "--yes", "--dir", dir); err != nil {
+		t.Fatalf("update: %v\n%s", err, out)
+	}
+	claude, _ := os.ReadFile(filepath.Join(dir, ".claude/agents/developer.md"))
+	codex, _ := os.ReadFile(filepath.Join(dir, ".codex/agents/developer.toml"))
+	if !strings.Contains(string(claude), "## Project additions") || !strings.Contains(string(claude), "integer cents. Check CLAUDE.md and run /seniorkit:business") {
+		t.Fatalf("Claude agent without the additions:\n%s", claude)
+	}
+	if !strings.Contains(string(codex), "integer cents. Check AGENTS.md and run $seniorkit-business") || !strings.HasPrefix(string(codex), "# SeniorKit's built-in agent") {
+		t.Fatalf("Codex agent without the additions in Codex wording:\n%s", codex)
+	}
+	out, err := runAgent(t, "agent", "list", "--json", "--dir", dir)
+	if err != nil || !strings.Contains(out, `"additions": ".seniorkit/agents/developer.md"`) || strings.Contains(out, `"agent": "own"`) {
+		t.Fatalf("list: %v\n%s", err, out)
+	}
+
+	// Removing the additions gives back the plain built-in agent.
+	if err := os.Remove(add); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runAgent(t, "update", "--yes", "--dir", dir); err != nil {
+		t.Fatalf("update: %v\n%s", err, out)
+	}
+	if claude, _ := os.ReadFile(filepath.Join(dir, ".claude/agents/developer.md")); strings.Contains(string(claude), "Project additions") {
+		t.Fatal("additions kept after the file was removed")
+	}
+
+	// A file with frontmatter is refused with a clear message.
+	if err := os.WriteFile(add, []byte("---\nname: x\n---\nrule\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runAgent(t, "update", "--yes", "--dir", dir); err == nil || !strings.Contains(out, "frontmatter") {
+		t.Fatalf("frontmatter accepted: %v\n%s", err, out)
+	}
+}
