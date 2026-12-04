@@ -3,13 +3,13 @@ import { paths, repo } from '@/shared/routes'
 import { ArrowIcon, buttonClass, CopyButton } from '@/shared/ui'
 import './landing.css'
 
-const install = `brew install burhon97/tap/seniorkit
+const install = `curl -fsSL https://burhon97.github.io/seniorkit/install.sh | sh
 seniorkit setup`
 
 const steps = [
   {
     title: 'Install the CLI',
-    text: 'With Homebrew or go install. Free, open source, no account.',
+    text: 'One command on macOS and Linux, or Homebrew or go install. Free, open source, no account.',
   },
   {
     title: 'Add it to your AI',
