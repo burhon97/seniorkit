@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/burhon97/senior-kit/cli/internal/model"
+	"github.com/burhon97/seniorkit/cli/internal/model"
 )
 
 // Block is one managed section: its id and body (the lines between markers,

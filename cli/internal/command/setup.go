@@ -12,9 +12,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/burhon97/senior-kit/cli/internal/codexskills"
-	"github.com/burhon97/senior-kit/cli/internal/fsx"
-	"github.com/burhon97/senior-kit/cli/internal/host"
+	"github.com/burhon97/seniorkit/cli/internal/codexskills"
+	"github.com/burhon97/seniorkit/cli/internal/fsx"
+	"github.com/burhon97/seniorkit/cli/internal/host"
 )
 
 // codexSkillsDir is where Codex reads a user's own skills.
@@ -66,7 +66,7 @@ By default it sets up the tools that are installed; --agent chooses.`,
 					}
 				case host.Claude:
 					fmt.Fprintln(out, "Claude Code: add the SeniorKit plugin by typing these two commands in Claude Code:")
-					fmt.Fprintln(out, "  /plugin marketplace add burhon97/senior-kit")
+					fmt.Fprintln(out, "  /plugin marketplace add burhon97/seniorkit")
 					fmt.Fprintln(out, "  /plugin install seniorkit@seniorkit")
 					fmt.Fprintln(out, "Then run /seniorkit:init in your project.")
 				}

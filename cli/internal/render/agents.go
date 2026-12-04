@@ -7,7 +7,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/burhon97/senior-kit/cli/internal/pack"
+	"github.com/burhon97/seniorkit/cli/internal/pack"
 )
 
 //go:embed agents/*.md agents/*.tmpl

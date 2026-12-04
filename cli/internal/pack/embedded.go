@@ -7,7 +7,7 @@ import (
 	"path"
 	"sort"
 
-	"github.com/burhon97/senior-kit/packs"
+	"github.com/burhon97/seniorkit/packs"
 )
 
 // manifestName is the file every pack directory must contain.

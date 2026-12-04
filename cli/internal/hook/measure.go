@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/burhon97/senior-kit/cli/internal/model"
+	"github.com/burhon97/seniorkit/cli/internal/model"
 )
 
 // Timing is one timed run of a project command.

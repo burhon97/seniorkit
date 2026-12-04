@@ -16,8 +16,8 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/burhon97/senior-kit/cli/internal/audit"
-	"github.com/burhon97/senior-kit/cli/internal/generate"
+	"github.com/burhon97/seniorkit/cli/internal/audit"
+	"github.com/burhon97/seniorkit/cli/internal/generate"
 )
 
 const (

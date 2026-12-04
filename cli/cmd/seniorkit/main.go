@@ -8,7 +8,7 @@ import (
 	"os"
 	"os/signal"
 
-	"github.com/burhon97/senior-kit/cli/internal/command"
+	"github.com/burhon97/seniorkit/cli/internal/command"
 )
 
 func main() {

@@ -10,13 +10,13 @@ describe('resolveDocHref', () => {
 
   it('sends other repository files and folders to GitHub', () => {
     expect(resolveDocHref('docs/releasing.md', 'releasing.md#verifying-a-release')).toEqual({
-      href: 'https://github.com/burhon97/senior-kit/blob/main/docs/releasing.md#verifying-a-release',
+      href: 'https://github.com/burhon97/seniorkit/blob/main/docs/releasing.md#verifying-a-release',
     })
     expect(resolveDocHref('docs/pack-authoring.md', '../packs/')).toEqual({
-      href: 'https://github.com/burhon97/senior-kit/tree/main/packs/',
+      href: 'https://github.com/burhon97/seniorkit/tree/main/packs/',
     })
     expect(resolveDocHref('plugin/README.md', 'TESTING.md')).toEqual({
-      href: 'https://github.com/burhon97/senior-kit/blob/main/plugin/TESTING.md',
+      href: 'https://github.com/burhon97/seniorkit/blob/main/plugin/TESTING.md',
     })
   })
 

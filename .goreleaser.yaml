@@ -17,9 +17,9 @@ builds:
       - -trimpath
     ldflags:
       - -s -w
-      - -X github.com/burhon97/senior-kit/cli/internal/buildinfo.Version={{ .Version }}
-      - -X github.com/burhon97/senior-kit/cli/internal/buildinfo.Commit={{ .ShortCommit }}
-      - -X github.com/burhon97/senior-kit/cli/internal/buildinfo.Date={{ .CommitDate }}
+      - -X github.com/burhon97/seniorkit/cli/internal/buildinfo.Version={{ .Version }}
+      - -X github.com/burhon97/seniorkit/cli/internal/buildinfo.Commit={{ .ShortCommit }}
+      - -X github.com/burhon97/seniorkit/cli/internal/buildinfo.Date={{ .CommitDate }}
     # Reproducible: the same commit gives byte-identical binaries.
     mod_timestamp: "{{ .CommitTimestamp }}"
 
@@ -57,7 +57,7 @@ homebrew_casks:
       name: homebrew-tap
       token: '{{ envOrDefault "HOMEBREW_TAP_TOKEN" "" }}'
     directory: Casks
-    homepage: https://github.com/burhon97/senior-kit
+    homepage: https://github.com/burhon97/seniorkit
     description: Make AI coding assistants produce senior-level, secure code
     license: Apache-2.0
     skip_upload: '{{ if isEnvSet "HOMEBREW_TAP_TOKEN" }}false{{ else }}true{{ end }}'
@@ -76,4 +76,4 @@ changelog:
 release:
   draft: true # published by hand after the release checklist (docs/releasing.md)
   footer: |
-    Verify the download: see https://github.com/burhon97/senior-kit/blob/main/docs/releasing.md#verifying-a-release
+    Verify the download: see https://github.com/burhon97/seniorkit/blob/main/docs/releasing.md#verifying-a-release

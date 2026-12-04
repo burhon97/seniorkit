@@ -62,7 +62,7 @@ jobs:
       - uses: actions/checkout@<sha> # pin actions by commit SHA
       - uses: actions/setup-go@<sha>
         with: { go-version: stable }
-      - run: go install github.com/burhon97/senior-kit/cli/cmd/seniorkit@<version>
+      - run: go install github.com/burhon97/seniorkit/cli/cmd/seniorkit@<version>
       - run: seniorkit audit --format sarif -o seniorkit.sarif
       - run: seniorkit audit --format markdown >> "$GITHUB_STEP_SUMMARY"
       - uses: github/codeql-action/upload-sarif@<sha>

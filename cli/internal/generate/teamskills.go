@@ -9,11 +9,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/burhon97/senior-kit/cli/internal/fsx"
-	"github.com/burhon97/senior-kit/cli/internal/model"
-	"github.com/burhon97/senior-kit/cli/internal/pack"
-	"github.com/burhon97/senior-kit/cli/internal/render"
-	"github.com/burhon97/senior-kit/cli/internal/state"
+	"github.com/burhon97/seniorkit/cli/internal/fsx"
+	"github.com/burhon97/seniorkit/cli/internal/model"
+	"github.com/burhon97/seniorkit/cli/internal/pack"
+	"github.com/burhon97/seniorkit/cli/internal/render"
+	"github.com/burhon97/seniorkit/cli/internal/state"
 )
 
 // TeamPath records which installed skills belong to which team member.

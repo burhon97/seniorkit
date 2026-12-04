@@ -7,7 +7,7 @@ export const paths = {
 
 /** The repository, for "view source" and "edit this page" links. */
 export const repo = {
-  url: 'https://github.com/burhon97/senior-kit',
+  url: 'https://github.com/burhon97/seniorkit',
   /** A file or folder in the repository on GitHub, at main. */
-  file: (path: string) => `https://github.com/burhon97/senior-kit/${path.endsWith('/') ? 'tree' : 'blob'}/main/${path}`,
+  file: (path: string) => `https://github.com/burhon97/seniorkit/${path.endsWith('/') ? 'tree' : 'blob'}/main/${path}`,
 } as const

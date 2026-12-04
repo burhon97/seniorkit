@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/burhon97/senior-kit/cli/internal/audit"
-	"github.com/burhon97/senior-kit/cli/internal/detect"
-	"github.com/burhon97/senior-kit/cli/internal/scan"
-	"github.com/burhon97/senior-kit/cli/internal/state"
+	"github.com/burhon97/seniorkit/cli/internal/audit"
+	"github.com/burhon97/seniorkit/cli/internal/detect"
+	"github.com/burhon97/seniorkit/cli/internal/scan"
+	"github.com/burhon97/seniorkit/cli/internal/state"
 )
 
 func input(t *testing.T, packs []string, files map[string]string) *audit.Input {

@@ -199,7 +199,7 @@ const buildSlashCommand = "seniorkit:build"
 // session would then read "/seniorkit:build T-1" as plain text and build
 // without the agent team, or be blocked on permissions.
 var errNoPlugin = errors.New("Claude Code does not have SeniorKit's commands (/seniorkit:build), so the tasks cannot run: " + //nolint:staticcheck // ST1005: starts with a product name
-	"in Claude Code, type `/plugin marketplace add burhon97/senior-kit` and then `/plugin install seniorkit@seniorkit`")
+	"in Claude Code, type `/plugin marketplace add burhon97/seniorkit` and then `/plugin install seniorkit@seniorkit`")
 
 // initCommands reads the slash commands a session lists when it starts
 // (the stream's system init event). ok is false for any other line, and for

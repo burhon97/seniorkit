@@ -5,10 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-04
+
+The first release.
+
 ### Added
 
-Everything below is the first release.
-
+- **Repository and Go modules renamed to `seniorkit`:** the repository is `github.com/burhon97/seniorkit` and the modules are `github.com/burhon97/seniorkit/cli` and `github.com/burhon97/seniorkit/packs`, so `go install github.com/burhon97/seniorkit/cli/cmd/seniorkit@latest` installs the CLI. The docs site is at https://burhon97.github.io/seniorkit/.
 - **Install with curl:** `curl -fsSL https://burhon97.github.io/seniorkit/install.sh | sh` installs the CLI on macOS and Linux without Homebrew or Go. It downloads the latest release (or `SENIORKIT_VERSION`) for the computer's system and processor, checks it against the release's `checksums.txt`, verifies the release signature when cosign is installed, and installs to `~/.local/bin` (or `SENIORKIT_INSTALL_DIR`) without sudo, saying how to add it to `PATH` when needed.
 - **Your own agents:** `/seniorkit:agent` (Codex: `$seniorkit-agent`) creates, updates, or removes one agent. `create` asks what the agent should do, suggests changing an existing team member when one already does that job, writes a draft in a temporary folder with only the tools it needs and SeniorKit's safety rules (CLAUDE.md first, no commits or pushes, no secrets), shows it, and installs it after you agree. `update` changes one agent, several, or all of them, and shows each change first. With no agent named, it asks which ones, with "All agents" as the first choice. A change for several agents can be the same for all or different for each, and it can be applied to all or approved agent by agent. It warns that a changed built-in agent stops getting SeniorKit's updates, and suggests a rule in CLAUDE.md instead when every agent should follow it. `remove` says what is deleted and asks first. Three new CLI commands back it: `seniorkit agent list [--json]` shows each team member as `builtin`, `own`, or `none`, and the agents of your own as `custom`. `seniorkit agent add FILE --as NAME --custom` installs an agent that is not a team member and never overwrites one without `--replace`. `seniorkit agent remove NAME --dry-run|--yes` deletes an agent's Claude Code and Codex files. A removed team member stays removed after `seniorkit update`, even one you had made your own, until `seniorkit init --reset-block`. `seniorkit agent add` now writes the Codex agent with Codex's wording: AGENTS.md, `$seniorkit-<name>`, and skills read from `.agents/skills/`. Before, it copied Claude Code's wording (CLAUDE.md, `/seniorkit:<name>`, the Skill tool), including for web agents installed by `/seniorkit:skills`. The file's header no longer calls such an agent built-in.
 - **Open source and local-only:** SeniorKit is free under Apache 2.0, with no account, sign-up, or server. Install the CLI, run `seniorkit setup`, and use it from Claude Code or Codex. Nothing leaves your machine ([ADR-0034](docs/adr/0034-local-only-open-source.md)).
@@ -117,3 +120,6 @@ Everything below is the first release.
 
 - Monorepo support covers one workspace level, and rules outside the commands section apply to the whole repository.
 - TypeScript and Python checks are pattern-based, not type-aware; heuristic checks carry a lower confidence.
+
+[Unreleased]: https://github.com/burhon97/seniorkit/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/burhon97/seniorkit/releases/tag/v0.1.0

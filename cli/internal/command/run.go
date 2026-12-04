@@ -14,11 +14,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/burhon97/senior-kit/cli/internal/buildinfo"
-	"github.com/burhon97/senior-kit/cli/internal/generate"
-	"github.com/burhon97/senior-kit/cli/internal/host"
-	"github.com/burhon97/senior-kit/cli/internal/run"
-	"github.com/burhon97/senior-kit/cli/internal/state"
+	"github.com/burhon97/seniorkit/cli/internal/buildinfo"
+	"github.com/burhon97/seniorkit/cli/internal/generate"
+	"github.com/burhon97/seniorkit/cli/internal/host"
+	"github.com/burhon97/seniorkit/cli/internal/run"
+	"github.com/burhon97/seniorkit/cli/internal/state"
 )
 
 type runFlags struct {

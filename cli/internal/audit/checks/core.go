@@ -12,8 +12,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/burhon97/senior-kit/cli/internal/audit"
-	"github.com/burhon97/senior-kit/cli/internal/secrets"
+	"github.com/burhon97/seniorkit/cli/internal/audit"
+	"github.com/burhon97/seniorkit/cli/internal/secrets"
 )
 
 // MaxConfigLines is where CLAUDE.md or AGENTS.md starts to dilute itself.

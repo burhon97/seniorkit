@@ -1,6 +1,6 @@
 package render
 
-import "github.com/burhon97/senior-kit/cli/internal/pack"
+import "github.com/burhon97/seniorkit/cli/internal/pack"
 
 // File is a whole generated file.
 type File struct {

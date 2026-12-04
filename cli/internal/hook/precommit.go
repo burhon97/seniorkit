@@ -13,11 +13,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/burhon97/senior-kit/cli/internal/detect"
-	"github.com/burhon97/senior-kit/cli/internal/model"
-	"github.com/burhon97/senior-kit/cli/internal/pack"
-	"github.com/burhon97/senior-kit/cli/internal/scan"
-	"github.com/burhon97/senior-kit/cli/internal/state"
+	"github.com/burhon97/seniorkit/cli/internal/detect"
+	"github.com/burhon97/seniorkit/cli/internal/model"
+	"github.com/burhon97/seniorkit/cli/internal/pack"
+	"github.com/burhon97/seniorkit/cli/internal/scan"
+	"github.com/burhon97/seniorkit/cli/internal/state"
 )
 
 // DefaultTimeout bounds all verify commands of one pre-commit run together.
