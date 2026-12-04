@@ -4,7 +4,14 @@ SeniorKit runs entirely on your machine. There is no account, sign-up, or server
 
 ## 1. Install the CLI
 
-Until the first release is tagged, install from source (Go 1.27 or newer):
+On macOS or Linux:
+
+```sh
+curl -fsSL https://burhon97.github.io/seniorkit/install.sh | sh
+seniorkit version
+```
+
+It installs the latest release in `~/.local/bin` after checking its checksum, and says how to add that folder to your `PATH` if it is not there yet. Homebrew works too: `brew install burhon97/tap/seniorkit`. Until the first release is published, or on Windows, install from source (Go 1.27 or newer):
 
 ```sh
 go install github.com/burhon97/senior-kit/cli/cmd/seniorkit@latest
