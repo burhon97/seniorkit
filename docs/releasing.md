@@ -2,12 +2,13 @@
 
 A release is a `vX.Y.Z` tag. `.github/workflows/release.yml` then:
 
-1. Checks that `cli/go.mod` requires a tagged packs module, and that `cli/vX.Y.Z` points at the same commit.
-2. Runs `make verify-mvp`.
-3. Builds the CLI with goreleaser for macOS, Linux, and Windows on amd64 and arm64, statically (`CGO_ENABLED=0`, `-trimpath`) and reproducibly (`mod_timestamp`).
-4. Writes an SPDX SBOM per archive (syft) and `checksums.txt`, signs the checksums keylessly with cosign, and verifies that signature.
-5. Creates a **draft** GitHub release and, when the `HOMEBREW_TAP_TOKEN` secret is set, pushes the cask to `burhon97/homebrew-tap`.
-6. Runs `go install …@vX.Y.Z` in a clean `golang` container.
+1. Tests the CLI on Windows and macOS; the release stops if either fails.
+2. Checks that `cli/go.mod` requires a tagged packs module, and that `cli/vX.Y.Z` points at the same commit.
+3. Runs `make verify-mvp`.
+4. Builds the CLI with goreleaser for macOS, Linux, and Windows on amd64 and arm64, statically (`CGO_ENABLED=0`, `-trimpath`) and reproducibly (`mod_timestamp`).
+5. Writes an SPDX SBOM per archive (syft) and `checksums.txt`, signs the checksums keylessly with cosign, and verifies that signature.
+6. Creates a **draft** GitHub release and, when the `HOMEBREW_TAP_TOKEN` secret is set, pushes the cask to `burhon97/homebrew-tap`.
+7. Runs `go install …@vX.Y.Z` in a clean `golang` container.
 
 Try the build locally first with `make release-dry`, which writes every archive to `dist/` without signing or publishing.
 
@@ -33,8 +34,8 @@ Copy this into the release issue and tick each line.
 
 **Before tagging**
 
-- [ ] `main` is green, including the `e2e` and `verify-mvp` jobs.
-- [ ] `make fuzz` (10 minutes per target) passed on this commit, or the weekly fuzz run since the last parser change was green.
+- [ ] `main` is green (`ci-ok`, which includes the e2e tests and `make verify-mvp`).
+- [ ] If a parser changed since the last release, `make fuzz` (10 minutes per target) passed on this commit. CI no longer fuzzes.
 - [ ] `CHANGELOG.md` has a section for this version with today's date.
 - [ ] `plugin/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` carry the version; the plugin's `--min-version` is the oldest CLI it works with (`go test ./test/plugin` checks they agree).
 - [ ] Pack versions are bumped in any `packs/*/pack.yaml` that changed.

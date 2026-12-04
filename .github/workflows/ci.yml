@@ -4,8 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
-  # Runs everything, including the Windows and macOS tests, on any branch:
-  # gh workflow run ci --ref <branch>
+  # Runs every job on any branch: gh workflow run ci --ref <branch>
   workflow_dispatch:
 
 permissions:
@@ -74,47 +73,11 @@ jobs:
         run: go test -race -coverprofile=coverage.out ./...
       - name: build
         run: CGO_ENABLED=0 go build ./...
-
-  # The CLI runs on users' laptops: test it on Windows and macOS too, where
-  # memory, CPU, and process handling use each system's own code. Their
-  # minutes cost 2x and 10x Linux's, so they run after merging to main, or on
-  # a manual run, not on every pull request.
-  cli-os:
-    needs: changes
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' && needs.changes.outputs.go == 'true')
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        working-directory: cli
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: cli/go.mod
-          cache-dependency-path: cli/go.sum
-      - name: test
-        run: go test -count=1 ./...
-      - name: build
-        run: go build ./...
-
-  # The MVP success criteria (SC1-SC8, SC11) against the built binary.
-  verify-mvp:
-    needs: changes
-    if: needs.changes.outputs.go == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: cli/go.mod
-          cache-dependency-path: cli/go.sum
-      - run: make verify-mvp
+      # The success criteria against the built binary and every fixture.
+      - name: verify-mvp
+        if: matrix.module == 'cli'
+        working-directory: .
+        run: make verify-mvp
 
   # The docs site: lint, types, unit tests, the production build under the
   # GitHub Pages path, and Playwright (smoke, CSP, and axe) against that build.
@@ -163,11 +126,11 @@ jobs:
   # ran succeeded and path-skipped jobs are treated as success.
   ci-ok:
     if: always()
-    needs: [changes, go, cli-os, site, verify-mvp]
+    needs: [changes, go, site]
     runs-on: ubuntu-latest
     steps:
       - name: verify
         run: |
-          for r in "${{ needs.changes.result }}" "${{ needs.go.result }}" "${{ needs.cli-os.result }}" "${{ needs.site.result }}" "${{ needs.verify-mvp.result }}"; do
+          for r in "${{ needs.changes.result }}" "${{ needs.go.result }}" "${{ needs.site.result }}"; do
             case "$r" in success|skipped) ;; *) echo "job result: $r"; exit 1 ;; esac
           done
