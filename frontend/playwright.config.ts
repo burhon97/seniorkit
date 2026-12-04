@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
-// Smoke test against a running stack: the built SPA served with its security
-// headers (vite preview) and the API from docker compose. See e2e/README.md.
+// Tests against the built site served with its security headers
+// (vite preview). See e2e/README.md.
 export default defineConfig({
   testDir: 'e2e',
   timeout: 30_000,

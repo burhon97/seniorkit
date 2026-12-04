@@ -1,0 +1,16 @@
+name: Feature or stack request
+description: Suggest a feature, a new check, or support for a new stack
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What you would like SeniorKit to do. For a new stack, link its usual tools (linter, test runner, audit tool).

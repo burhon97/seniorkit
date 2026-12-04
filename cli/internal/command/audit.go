@@ -26,7 +26,6 @@ func newAuditCmd() *cobra.Command {
 		baselinePath  string
 		writeBaseline string
 		failOnNew     string
-		up            uploadFlags
 	)
 	cmd := &cobra.Command{
 		Use:   "audit",
@@ -47,10 +46,7 @@ fail only on findings the baseline does not have. Findings are matched by a fing
 check, file, and flagged line, so moving code does not make old findings new. The baseline
 holds check ids and fingerprints only.
 
-Uploading is opt-in: --upload sends the report (never code) to the SeniorKit API after showing
-exactly what it contains and asking you, or with --yes. --print-payload prints the JSON instead.
-
-Exit codes: 0 done, 1 error, 3 upload not confirmed, 4 a CI gate failed (score below
+Exit codes: 0 done, 1 error, 4 a CI gate failed (score below
 --fail-under, or a new finding at or above --fail-on-new).`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -81,9 +77,6 @@ Exit codes: 0 done, 1 error, 3 upload not confirmed, 4 a CI gate failed (score b
 			if err != nil {
 				return &ExitError{Code: ExitFailure, Err: err}
 			}
-			if up.printPayload {
-				return printPayload(cmd, dir, rep, up)
-			}
 			if base != nil {
 				base.Apply(rep)
 			}
@@ -109,11 +102,6 @@ Exit codes: 0 done, 1 error, 3 upload not confirmed, 4 a CI gate failed (score b
 						fmt.Fprintln(cmd.OutOrStdout())
 						s.Write(cmd.OutOrStdout())
 					}
-				}
-			}
-			if up.upload {
-				if err := runUpload(cmd, dir, rep, up, format != "text" && output == ""); err != nil {
-					return err
 				}
 			}
 
@@ -146,12 +134,6 @@ Exit codes: 0 done, 1 error, 3 upload not confirmed, 4 a CI gate failed (score b
 	cmd.Flags().StringVar(&writeBaseline, "write-baseline", "", "record the current findings in this file, to commit as the accepted state")
 	cmd.Flags().StringVar(&baselinePath, "baseline", "", "mark findings recorded in this baseline file as existing")
 	cmd.Flags().StringVar(&failOnNew, "fail-on-new", "", "exit 4 when a finding at or above this severity (critical, high, medium, low) is not in the baseline")
-	cmd.Flags().BoolVar(&up.upload, "upload", false, "upload the report (metadata only) after confirmation (run seniorkit login first)")
-	cmd.Flags().BoolVarP(&up.yes, "yes", "y", false, "with --upload: do not ask for confirmation")
-	cmd.Flags().BoolVar(&up.printPayload, "print-payload", false, "print the exact upload payload as JSON and send nothing")
-	cmd.Flags().BoolVar(&up.redactPaths, "redact-paths", false, "replace file paths in the upload with hashes")
-	cmd.Flags().StringVar(&up.projectName, "project-name", "", "project name shown in the dashboard (default: the directory name)")
-	cmd.MarkFlagsMutuallyExclusive("upload", "print-payload")
 	cmd.MarkFlagsMutuallyExclusive("baseline", "write-baseline")
 	return cmd
 }

@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [cli, backend, packs]
+        module: [cli, packs]
     defaults:
       run:
         working-directory: ${{ matrix.module }}

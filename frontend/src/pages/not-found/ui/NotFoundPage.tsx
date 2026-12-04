@@ -7,7 +7,8 @@ export function NotFoundPage() {
       <title>Page not found · SeniorKit</title>
       <h1>Page not found</h1>
       <p>
-        That address does not exist. <Link to={paths.landing}>Go to the home page</Link>.
+        That address does not exist. Try the <Link to={paths.doc('quick-start')}>quick start</Link> or the{' '}
+        <Link to={paths.landing}>home page</Link>.
       </p>
     </main>
   )

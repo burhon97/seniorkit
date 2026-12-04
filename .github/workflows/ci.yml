@@ -25,7 +25,7 @@ jobs:
       pull-requests: read
     outputs:
       go: ${{ steps.filter.outputs.go }}
-      frontend: ${{ steps.filter.outputs.frontend }}
+      site: ${{ steps.filter.outputs.site }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: filter
@@ -34,7 +34,6 @@ jobs:
           filters: |
             go:
               - 'cli/**'
-              - 'backend/**'
               - 'packs/**'
               - 'testdata/**'
               - 'schemas/**'
@@ -42,10 +41,10 @@ jobs:
               - 'go.work'
               - '.golangci.yml'
               - '.github/workflows/ci.yml'
-            frontend:
+            site:
               - 'frontend/**'
-              - 'backend/api/openapi.yaml'
-              - 'docs/quick-start.md'
+              - 'docs/**'
+              - 'plugin/README.md'
               - '.github/workflows/ci.yml'
 
   go:
@@ -55,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [cli, backend, packs]
+        module: [cli, packs]
     defaults:
       run:
         working-directory: ${{ matrix.module }}
@@ -104,7 +103,8 @@ jobs:
       - name: build
         run: go build ./...
 
-  backend-api:
+  # The MVP success criteria (SC1-SC8, SC11) against the built binary.
+  verify-mvp:
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
@@ -112,29 +112,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-      - name: generated code is current
-        run: make gen-check
-      - name: lint OpenAPI spec
-        run: make lint-api
-      - name: integration tests (Postgres via testcontainers)
-        working-directory: backend
-        run: go test -tags=integration -count=1 -race -coverpkg=./internal/service/... -coverprofile=integration.out ./test/integration/...
-      - name: service coverage >= 70%
-        working-directory: backend
-        run: |
-          pct=$(go tool cover -func=integration.out | awk '/^total:/ {sub("%","",$3); print $3}')
-          echo "service-layer coverage: ${pct}%"
-          awk -v p="$pct" 'BEGIN { exit (p >= 70) ? 0 : 1 }'
+          go-version-file: cli/go.mod
+          cache-dependency-path: cli/go.sum
+      - run: make verify-mvp
 
-  frontend:
+  # The docs site: lint, types, unit tests, the production build under the
+  # GitHub Pages path, and Playwright (smoke, CSP, and axe) against that build.
+  site:
     needs: changes
-    if: needs.changes.outputs.frontend == 'true'
+    if: needs.changes.outputs.site == 'true'
     runs-on: ubuntu-latest
+    env:
+      BASE_PATH: /${{ github.event.repository.name }}/
+      E2E_BASE_URL: http://localhost:4173/${{ github.event.repository.name }}/
     defaults:
       run:
         working-directory: frontend
@@ -149,71 +139,19 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - name: API types match the OpenAPI spec
-        run: |
-          pnpm gen:api
-          git diff --exit-code -- src/shared/api/schema.gen.ts
       - run: pnpm lint
       - run: pnpm lint:guards
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-        env:
-          VITE_API_BASE_URL: https://api.example.invalid
-      - name: Bundle budget and CSP-safe index.html
+      - name: Bundle budget and CSP meta tag
         run: pnpm check:dist
-
-  # The MVP success criteria (SC1-SC8, SC11) against the built binary.
-  verify-mvp:
-    needs: changes
-    if: needs.changes.outputs.go == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: cli/go.mod
-          cache-dependency-path: cli/go.sum
-      - run: make verify-mvp
-
-  # Playwright against the real stack: the API from docker compose and the
-  # built SPA served with its production security headers (vite preview).
-  e2e:
-    needs: changes
-    if: needs.changes.outputs.go == 'true' || needs.changes.outputs.frontend == 'true'
-    runs-on: ubuntu-latest
-    env:
-      BACKEND_HOST_PORT: 8080
-      FRONTEND_HOST_PORT: 4173
-      VITE_API_BASE_URL: http://localhost:8080
-      E2E_API_URL: http://localhost:8080
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          package_json_file: frontend/package.json
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: frontend/pnpm-lock.yaml
-      - name: start the API
-        run: |
-          JWT_SECRET=$(openssl rand -hex 32) docker compose up -d --build postgres backend
-          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors localhost:8080/readyz
-      - working-directory: frontend
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium
-          pnpm build
       - name: e2e
-        working-directory: frontend
         run: |
+          pnpm exec playwright install --with-deps chromium
           pnpm preview > preview.log 2>&1 &
-          curl -fsS --retry 15 --retry-delay 1 --retry-all-errors -o /dev/null localhost:4173
+          curl -fsS --retry 15 --retry-delay 1 --retry-all-errors -o /dev/null "$E2E_BASE_URL"
           pnpm e2e
-      - if: failure()
-        run: docker compose logs backend | tail -100
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -225,11 +163,11 @@ jobs:
   # ran succeeded and path-skipped jobs are treated as success.
   ci-ok:
     if: always()
-    needs: [changes, go, cli-os, backend-api, frontend, verify-mvp, e2e]
+    needs: [changes, go, cli-os, site, verify-mvp]
     runs-on: ubuntu-latest
     steps:
       - name: verify
         run: |
-          for r in "${{ needs.changes.result }}" "${{ needs.go.result }}" "${{ needs.cli-os.result }}" "${{ needs.backend-api.result }}" "${{ needs.frontend.result }}" "${{ needs.verify-mvp.result }}" "${{ needs.e2e.result }}"; do
+          for r in "${{ needs.changes.result }}" "${{ needs.go.result }}" "${{ needs.cli-os.result }}" "${{ needs.site.result }}" "${{ needs.verify-mvp.result }}"; do
             case "$r" in success|skipped) ;; *) echo "job result: $r"; exit 1 ;; esac
           done

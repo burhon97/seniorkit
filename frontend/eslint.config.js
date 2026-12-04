@@ -10,7 +10,7 @@ import tseslint from 'typescript-eslint'
 const layers = ['app', 'pages', 'widgets', 'features', 'entities', 'shared']
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'eslint-fixtures', 'src/shared/api/schema.gen.ts'] },
+  { ignores: ['dist', 'coverage', 'eslint-fixtures'] },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.strictTypeChecked],
@@ -22,13 +22,13 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
-      // Tokens and user data never go to web storage (readable by any script on
+      // Nothing goes to web storage (readable by any script on
       // the origin), and nothing renders raw HTML.
       'no-restricted-globals': [
         'error',
         ...['localStorage', 'sessionStorage', 'indexedDB'].map((name) => ({
           name,
-          message: 'Do not use web storage: keep tokens in memory and state in the URL or React Query.',
+          message: 'Do not use web storage: keep state in the URL.',
         })),
       ],
       'no-restricted-properties': [
@@ -37,7 +37,7 @@ export default tseslint.config(
           ['window', 'globalThis', 'self'].map((object) => ({
             object,
             property,
-            message: 'Do not use web storage: keep tokens in memory and state in the URL or React Query.',
+            message: 'Do not use web storage: keep state in the URL.',
           })),
         ),
       ],

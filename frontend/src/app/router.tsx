@@ -1,30 +1,31 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import { LandingPage } from '@/pages/landing'
 import { paths } from '@/shared/routes'
+import { Loading } from '@/shared/ui'
 import { RouteError } from './ErrorBoundary'
-import { RequireAuth, RootLayout } from './RootLayout'
+import { RootLayout } from './RootLayout'
 
-// Every page but the landing page is code-split.
+// Every page but the landing page is code-split, and each doc is its own chunk.
 export const routes: RouteObject[] = [
   {
     element: <RootLayout />,
     errorElement: <RouteError />,
+    hydrateFallbackElement: <Loading />,
     children: [
       { path: paths.landing, element: <LandingPage /> },
-      { path: paths.quickStart, lazy: async () => ({ Component: (await import('@/pages/quick-start')).QuickStartPage }) },
-      { path: paths.login, lazy: async () => ({ Component: (await import('@/pages/login')).LoginPage }) },
-      { path: paths.authCallback, lazy: async () => ({ Component: (await import('@/pages/auth-callback')).AuthCallbackPage }) },
       {
-        element: <RequireAuth />,
-        children: [
-          { path: paths.dashboard, lazy: async () => ({ Component: (await import('@/pages/dashboard')).DashboardPage }) },
-          { path: paths.reportPattern, lazy: async () => ({ Component: (await import('@/pages/report-detail')).ReportDetailPage }) },
-          { path: paths.apiKeys, lazy: async () => ({ Component: (await import('@/pages/api-keys')).ApiKeysPage }) },
-        ],
+        path: paths.docPattern,
+        lazy: async () => {
+          const { DocPage, docLoader } = await import('@/pages/docs')
+          return { Component: DocPage, loader: docLoader }
+        },
       },
       { path: '*', lazy: async () => ({ Component: (await import('@/pages/not-found')).NotFoundPage }) },
     ],
   },
 ]
 
-export const createRouter = () => createBrowserRouter(routes)
+/** The site may be served under a path (GitHub Pages serves it at /<repository name>/). */
+export const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/'
+
+export const createRouter = () => createBrowserRouter(routes, { basename })

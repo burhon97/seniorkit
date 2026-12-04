@@ -1,6 +1,6 @@
 # ADR-0006: Backend API: spec-first, stdlib router, opaque refresh tokens
 
-- Status: accepted
+- Status: superseded by ADR-0034
 - Date: 2026-10-30
 
 ## Context
