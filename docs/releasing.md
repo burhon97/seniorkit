@@ -7,15 +7,15 @@ A release is a `vX.Y.Z` tag. `.github/workflows/release.yml` then:
 3. Runs `make verify-mvp`.
 4. Builds the CLI with goreleaser for macOS, Linux, and Windows on amd64 and arm64, statically (`CGO_ENABLED=0`, `-trimpath`) and reproducibly (`mod_timestamp`).
 5. Writes an SPDX SBOM per archive (syft) and `checksums.txt`, signs the checksums keylessly with cosign, and verifies that signature.
-6. Creates a **draft** GitHub release and, when the `HOMEBREW_TAP_TOKEN` secret is set, pushes the cask to `burhon97/homebrew-tap`.
+6. Creates a **draft** GitHub release. Homebrew is optional: only when the `HOMEBREW_TAP_TOKEN` secret is set does it push the cask to `burhon97/homebrew-tap` (not set up yet, so releases skip it).
 7. Runs `go install …@vX.Y.Z` in a clean `golang` container.
 
 Try the build locally first with `make release-dry`, which writes every archive to `dist/` without signing or publishing.
 
 ## One-time setup
 
-- [ ] The repository is public. `go install`, the plugin marketplace, and Homebrew all fetch from GitHub without credentials.
-- [ ] The `burhon97/homebrew-tap` repository exists, plus a fine-grained token with `contents: write` on it only, saved as the `HOMEBREW_TAP_TOKEN` Actions secret.
+- [ ] The repository is public. `go install`, the curl installer, and the plugin marketplace all fetch from GitHub without credentials.
+- [ ] Optional, for Homebrew: the `burhon97/homebrew-tap` repository exists, plus a fine-grained token with `contents: write` on it only, saved as the `HOMEBREW_TAP_TOKEN` Actions secret.
 - [ ] Branch protection on `main` requires `ci-ok` and `security`.
 
 ## Why there are three tags
@@ -25,8 +25,8 @@ The CLI and the packs are separate Go modules (ADR-0001). `go install` ignores `
 | Tag | Used by |
 |---|---|
 | `packs/vX.Y.Z` | `go install` resolving the packs module the CLI requires |
-| `cli/vX.Y.Z` | `go install github.com/burhon97/senior-kit/cli/cmd/seniorkit@vX.Y.Z` |
-| `vX.Y.Z` | the release workflow, the GitHub release, and Homebrew |
+| `cli/vX.Y.Z` | `go install github.com/burhon97/seniorkit/cli/cmd/seniorkit@vX.Y.Z` |
+| `vX.Y.Z` | the release workflow, the GitHub release, the curl installer, and Homebrew when set up |
 
 ## Checklist
 
@@ -48,7 +48,7 @@ git tag "packs/$V" && git push origin "packs/$V"
 
 # Require the tagged packs module instead of the local copy.
 cd cli
-go mod edit -dropreplace=github.com/burhon97/senior-kit/packs -require="github.com/burhon97/senior-kit/packs@$V"
+go mod edit -dropreplace=github.com/burhon97/seniorkit/packs -require="github.com/burhon97/seniorkit/packs@$V"
 GOWORK=off GOPROXY=direct go mod tidy
 GOWORK=off go build ./...
 cd ..
@@ -62,7 +62,7 @@ After the release, local development keeps working unchanged, because `go.work` 
 **After the workflow**
 
 - [ ] The release job verified the cosign signature, and the `go-install` job passed.
-- [ ] On a Mac: `brew install burhon97/tap/seniorkit && seniorkit version` prints `vX.Y.Z`.
+- [ ] If Homebrew is set up, on a Mac: `brew install burhon97/tap/seniorkit && seniorkit version` prints `vX.Y.Z`.
 - [ ] On a fresh machine, follow [quick-start.md](quick-start.md) word for word, from install to a first audit report, in under 10 minutes (SC12).
 - [ ] In a real Claude Code session, the generated hooks block a commit with a planted secret and a commit with a failing test (SC9; record it).
 - [ ] Publish the draft release with the CHANGELOG section as its notes.
@@ -75,7 +75,7 @@ Every archive is listed in `checksums.txt`, which is signed by this repository's
 ```sh
 cosign verify-blob checksums.txt \
   --bundle checksums.txt.sigstore.json \
-  --certificate-identity "https://github.com/burhon97/senior-kit/.github/workflows/release.yml@refs/tags/v0.1.0" \
+  --certificate-identity "https://github.com/burhon97/seniorkit/.github/workflows/release.yml@refs/tags/v0.1.0" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 sha256sum --check --ignore-missing checksums.txt
 ```

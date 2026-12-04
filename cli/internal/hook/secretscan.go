@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/burhon97/senior-kit/cli/internal/scan"
-	"github.com/burhon97/senior-kit/cli/internal/secrets"
+	"github.com/burhon97/seniorkit/cli/internal/scan"
+	"github.com/burhon97/seniorkit/cli/internal/secrets"
 )
 
 // maxUntracked bounds how many untracked files a `git add && git commit`

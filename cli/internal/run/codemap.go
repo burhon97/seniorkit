@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/burhon97/senior-kit/cli/internal/codemap"
+	"github.com/burhon97/seniorkit/cli/internal/codemap"
 )
 
 // MapReport says whether this run had a code map, and from where. Nothing

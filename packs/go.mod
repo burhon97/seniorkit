@@ -1,4 +1,4 @@
-module github.com/burhon97/senior-kit/packs
+module github.com/burhon97/seniorkit/packs
 
 go 1.27.0
 

@@ -3,7 +3,7 @@ package generate
 import (
 	"testing"
 
-	"github.com/burhon97/senior-kit/cli/internal/pack"
+	"github.com/burhon97/seniorkit/cli/internal/pack"
 )
 
 func TestStackLabelNamesDetectedFrameworks(t *testing.T) {

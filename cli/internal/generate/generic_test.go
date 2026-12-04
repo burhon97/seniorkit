@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/burhon97/senior-kit/cli/internal/render"
+	"github.com/burhon97/seniorkit/cli/internal/render"
 )
 
 func projectWith(t *testing.T, files map[string]string) string {

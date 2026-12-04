@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/burhon97/senior-kit/cli/internal/codemap/codemaptest"
+	"github.com/burhon97/seniorkit/cli/internal/codemap/codemaptest"
 )
 
 type repoFixture struct {

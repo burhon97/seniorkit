@@ -1,4 +1,4 @@
-module github.com/burhon97/senior-kit/cli
+module github.com/burhon97/seniorkit/cli
 
 go 1.27.0
 
@@ -13,7 +13,7 @@ require (
 require (
 	github.com/BurntSushi/toml v1.6.0
 	github.com/aymanbagabas/go-udiff v0.4.1
-	github.com/burhon97/senior-kit/packs v0.0.0
+	github.com/burhon97/seniorkit/packs v0.0.0
 	github.com/sabhiram/go-gitignore v0.0.0-20210923224102-525f6e181f06
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/spf13/cobra v1.10.2
@@ -25,4 +25,4 @@ require (
 )
 
 // Local until the packs module is tagged; see docs/adr/0001-monorepo-layout.md.
-replace github.com/burhon97/senior-kit/packs => ../packs
+replace github.com/burhon97/seniorkit/packs => ../packs

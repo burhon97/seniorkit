@@ -6,11 +6,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/burhon97/senior-kit/cli/internal/buildinfo"
+	"github.com/burhon97/seniorkit/cli/internal/buildinfo"
 )
 
 // upgradeHint tells users how to get a current binary.
-const upgradeHint = "upgrade with `brew upgrade seniorkit` or `go install github.com/burhon97/senior-kit/cli/cmd/seniorkit@latest`"
+const upgradeHint = "upgrade with `brew upgrade seniorkit` or `go install github.com/burhon97/seniorkit/cli/cmd/seniorkit@latest`"
 
 func newVersionCmd() *cobra.Command {
 	var (

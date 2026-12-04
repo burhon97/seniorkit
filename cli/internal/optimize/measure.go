@@ -18,12 +18,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/burhon97/senior-kit/cli/internal/fsx"
-	"github.com/burhon97/senior-kit/cli/internal/generate"
-	"github.com/burhon97/senior-kit/cli/internal/hook"
-	"github.com/burhon97/senior-kit/cli/internal/model"
-	"github.com/burhon97/senior-kit/cli/internal/run"
-	"github.com/burhon97/senior-kit/cli/internal/scan"
+	"github.com/burhon97/seniorkit/cli/internal/fsx"
+	"github.com/burhon97/seniorkit/cli/internal/generate"
+	"github.com/burhon97/seniorkit/cli/internal/hook"
+	"github.com/burhon97/seniorkit/cli/internal/model"
+	"github.com/burhon97/seniorkit/cli/internal/run"
+	"github.com/burhon97/seniorkit/cli/internal/scan"
 )
 
 // Metric kinds.

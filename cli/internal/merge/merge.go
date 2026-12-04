@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/burhon97/senior-kit/cli/internal/render"
+	"github.com/burhon97/seniorkit/cli/internal/render"
 )
 
 // Action is what happened to one block.

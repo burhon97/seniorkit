@@ -29,8 +29,8 @@ Used from inside Claude Code or Codex (slash commands / `$` skills) and from a t
 ## Capabilities and Constraints
 
 - Free and open source, Apache 2.0. No accounts, sign-up, server, telemetry, or uploads; code and reports never leave the machine.
-- Install: `brew install burhon97/tap/seniorkit` or `go install github.com/burhon97/senior-kit/cli/cmd/seniorkit@latest`, then `seniorkit setup`.
-- The docs site is static (React + Vite, `frontend/`), deployed to GitHub Pages under `/senior-kit/`. It renders the repository's own Markdown (`docs/*.md`, `plugin/README.md`) at build time; docs content is edited in Markdown, not in the site.
+- Install: `curl -fsSL https://burhon97.github.io/seniorkit/install.sh | sh` or `go install github.com/burhon97/seniorkit/cli/cmd/seniorkit@latest`, then `seniorkit setup`.
+- The docs site is static (React + Vite, `frontend/`), deployed to GitHub Pages under `/seniorkit/`. It renders the repository's own Markdown (`docs/*.md`, `plugin/README.md`) at build time; docs content is edited in Markdown, not in the site.
 - Strict CSP (no inline script or style, no third-party origins, Trusted Types); assets must be self-hosted.
 - Status: v0.1.0 being prepared; no release tagged yet.
 

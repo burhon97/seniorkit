@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/burhon97/senior-kit/schemas/doctor-output.v1.json",
+  "$id": "https://github.com/burhon97/seniorkit/schemas/doctor-output.v1.json",
   "title": "seniorkit doctor --json output v1",
   "type": "object",
   "additionalProperties": false,

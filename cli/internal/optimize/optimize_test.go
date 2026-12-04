@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/burhon97/senior-kit/cli/internal/hook"
-	"github.com/burhon97/senior-kit/cli/internal/model"
-	"github.com/burhon97/senior-kit/cli/internal/scan"
+	"github.com/burhon97/seniorkit/cli/internal/hook"
+	"github.com/burhon97/seniorkit/cli/internal/model"
+	"github.com/burhon97/seniorkit/cli/internal/scan"
 )
 
 const fixtures = "../../../testdata/fixtures"

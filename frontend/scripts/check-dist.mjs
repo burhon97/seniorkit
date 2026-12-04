@@ -11,7 +11,7 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist')
 const html = readFileSync(join(dist, 'index.html'), 'utf8')
 const failures = []
 
-// BASE_PATH (e.g. /senior-kit/ on GitHub Pages) prefixes every asset URL.
+// BASE_PATH (e.g. /seniorkit/ on GitHub Pages) prefixes every asset URL.
 const base = process.env.BASE_PATH ?? '/'
 const assets = [...html.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="([^"]+\.(?:js|css))"/g)]
   .map((m) => m[1])

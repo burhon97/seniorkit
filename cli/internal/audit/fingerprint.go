@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/burhon97/senior-kit/cli/internal/scan"
+	"github.com/burhon97/seniorkit/cli/internal/scan"
 )
 
 // Fingerprint sets each finding's fingerprint: a hash of the check id, the

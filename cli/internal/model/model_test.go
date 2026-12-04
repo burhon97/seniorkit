@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/burhon97/senior-kit/cli/internal/pack"
+	"github.com/burhon97/seniorkit/cli/internal/pack"
 )
 
 func testPack(id string, facets []string, rules ...pack.Rule) *pack.Pack {

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/burhon97/senior-kit/cli/internal/detect"
+	"github.com/burhon97/seniorkit/cli/internal/detect"
 )
 
 func TestRoundTrip(t *testing.T) {
