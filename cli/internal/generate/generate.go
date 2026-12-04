@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/burhon97/seniorkit/cli/internal/detect"
 	"github.com/burhon97/seniorkit/cli/internal/fsx"
@@ -315,6 +316,10 @@ func Build(root string, opts Options) (*Plan, error) {
 	st.BundledSkills = selection
 	plan.Bundled = bundledFor(plan.Team, fits, selection)
 	wanted := map[string]bool{}
+	additions, err := agentAdditions(abs, plan.Team)
+	if err != nil {
+		return nil, err
+	}
 	for _, h := range plan.Hosts {
 		rh := render.Claude
 		if h == host.Codex {
@@ -329,7 +334,7 @@ func Build(root string, opts Options) (*Plan, error) {
 			return nil, err
 		}
 		plan.Skills = memberSkills(plan.Team, plan.Bundled, installed, own)
-		agents, err := render.Agents(plan.Team, rh, docs.business, plan.Skills)
+		agents, err := render.AgentsWith(plan.Team, rh, docs.business, plan.Skills, additions)
 		if err != nil {
 			return nil, err
 		}
@@ -1048,4 +1053,35 @@ func owned(changes []merge.Change) []string {
 // LineCount returns the number of lines in content.
 func LineCount(content []byte) int {
 	return strings.Count(string(content), "\n")
+}
+
+// maxAdditions bounds an additions file: it is read into the agent's prompt
+// every time the agent starts.
+const maxAdditions = 32 << 10
+
+// agentAdditions reads each team member's additions file
+// (render.AdditionsPath), the user's own instructions that SeniorKit appends
+// to the member's built-in agent. A missing file means none.
+func agentAdditions(root string, team []render.Member) (map[string]string, error) {
+	out := map[string]string{}
+	for _, m := range team {
+		rel := render.AdditionsPath(m.Name)
+		data, err := fsx.ReadFileIn(root, rel)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		} else if err != nil {
+			return nil, fmt.Errorf("%s: %w", rel, err)
+		}
+		text := strings.ReplaceAll(string(data), "\r\n", "\n")
+		switch {
+		case len(data) > maxAdditions:
+			return nil, fmt.Errorf("%s is larger than %d KB: keep an agent's additions short, it reads them every time it starts", rel, maxAdditions>>10)
+		case !utf8.ValidString(text):
+			return nil, fmt.Errorf("%s is not UTF-8 text", rel)
+		case strings.HasPrefix(text, "---\n"):
+			return nil, fmt.Errorf("%s starts with frontmatter: write only the instructions to add to the %s agent, no --- block", rel, m.Name)
+		}
+		out[m.Name] = text
+	}
+	return out, nil
 }

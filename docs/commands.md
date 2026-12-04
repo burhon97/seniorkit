@@ -50,7 +50,8 @@ Flags:
 List the project's agents: the team members and your own
 
 Lists the team members SeniorKit set up for this stack, each with whose agent file it has:
-builtin (SeniorKit's, kept current by seniorkit update), own (yours, or one installed from the
+builtin (SeniorKit's, kept current by seniorkit update, with your additions from
+.seniorkit/agents/<name>.md when that file exists), own (yours, or one installed from the
 web: update leaves it alone), or none (removed), and then the agents of your own in
 .claude/agents/ and .codex/agents/ that are not team members (custom).
 
