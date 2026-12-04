@@ -596,6 +596,35 @@ Flags:
   -y, --yes                       apply all changes without prompting
 ```
 
+## `seniorkit upgrade`
+
+Upgrade seniorkit to the latest release
+
+Downloads the latest seniorkit release (or --version) for this computer from GitHub,
+verifies the release's Sigstore signature (made by this repository's release workflow;
+no cosign needed), checks the archive against the signed checksums.txt, and replaces this
+binary. Nothing is changed unless every check passes. This is the only command that uses the network on its own, and only when you run it.
+
+A seniorkit installed with Homebrew is upgraded with brew upgrade seniorkit instead. A
+development build (go install from a branch, or make build) has no release to compare:
+pass --version to replace it with a release.
+
+--check only reports whether a newer release exists.
+
+Exit codes: 0 upgraded or already up to date, 1 error, 3 a newer release exists (--check).
+
+```text
+seniorkit upgrade [flags]
+```
+
+Flags:
+
+```text
+      --check            only report whether a newer release exists
+      --version string   install this release (e.g. v0.2.0) instead of the latest, also to go
+                         back to an older one
+```
+
 ## `seniorkit version`
 
 Print the seniorkit version
