@@ -66,6 +66,7 @@ After the release, local development keeps working unchanged, because `go.work` 
 - [ ] On a fresh machine, follow [quick-start.md](quick-start.md) word for word, from install to a first audit report, in under 10 minutes (SC12).
 - [ ] In a real Claude Code session, the generated hooks block a commit with a planted secret and a commit with a failing test (SC9; record it).
 - [ ] Publish the draft release with the CHANGELOG section as its notes.
+- [ ] On macOS and on Linux, `curl -fsSL https://burhon97.github.io/seniorkit/install.sh | sh` installs the new version (`seniorkit version`); with cosign installed it prints "Signature OK."
 
 ## Verifying a release
 
