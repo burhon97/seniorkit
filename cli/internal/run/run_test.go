@@ -73,6 +73,7 @@ echo '{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":100,"outp
 sleep "${FAKE_SLEEP:-1}"
 mkdir -p .seniorkit-tmp && echo log > .seniorkit-tmp/dev.log
 file="work-$id.txt"; [ "$mode" = conflict ] && file=shared.txt
+[ "$mode" = symref ] && trap 'git symbolic-ref "refs/heads/seniorkit/run/$id" refs/heads/feature' EXIT
 echo "$id" > "$file"
 perl -pi -e "s/^- \\[ \\] \\*\\*$id\\*\\*/- [x] **$id**/" plan/01-mvp.md
 git add -A && git commit -qm "$id: done"
@@ -611,6 +612,31 @@ func TestRollbackRefusesToDiscardWork(t *testing.T) {
 				t.Error("the user's work was discarded")
 			}
 		})
+	}
+}
+
+// A session that turns its task's branch into a symbolic ref to another of
+// the user's branches gets nothing merged, and neither branch moves.
+func TestSymbolicTaskRefIsRefused(t *testing.T) {
+	f := newFixture(t, oneTask)
+	f.git(t, "switch", "-qc", "feature")
+	if err := os.WriteFile(filepath.Join(f.dir, "feature.txt"), []byte("mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f.git(t, "add", "-A")
+	f.git(t, "commit", "-qm", "my feature")
+	f.git(t, "switch", "-q", "main")
+	main, feature := f.git(t, "rev-parse", "main"), f.git(t, "rev-parse", "feature")
+	t.Setenv("FAKE_T_1", "symref")
+	rep := f.run(t)
+	if s := statuses(rep); s["T-1"] != StatusFailed || !strings.Contains(rep.Tasks[0].Message, "symbolic ref") {
+		t.Fatalf("statuses %v: %s\n%s", s, rep.Tasks[0].Message, f.progress.String())
+	}
+	if got := f.git(t, "rev-parse", "main"); got != main {
+		t.Errorf("main moved:\n%s", f.git(t, "log", "--format=%s", "main"))
+	}
+	if got := f.git(t, "rev-parse", "feature"); got != feature {
+		t.Errorf("feature moved:\n%s", f.git(t, "log", "--format=%s", "feature"))
 	}
 }
 

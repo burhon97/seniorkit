@@ -60,8 +60,9 @@ and the task's own worktree folder; never its config, its hooks, or your branche
 package caches, and to use the network. Claude Code tasks may run only the SeniorKit commands
 the build reads, and test the running app with seniorkit fetch --local instead of curl. When a
 task ends, whatever it left running is stopped. SeniorKit rebases its commit in a worktree of
-its own, without hooks, and merges nothing more if your branch moved during the run in a way
-the run did not make.
+its own, without hooks, only if its branch is a plain branch of commits on top of where the
+task started, and merges nothing more if your branch moved during the run in a way the run
+did not make.
 
 How many run at once follows your plan and the usage left in its five-hour and weekly windows,
 which Claude Code reports in its sessions and Codex in its session logs. SeniorKit learns what

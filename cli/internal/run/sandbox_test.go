@@ -40,7 +40,7 @@ func sandboxRepo(t *testing.T) (r repo, common, wt string) {
 	gitT(t, root, "commit", "-qm", "start")
 	r = repo{Root: root, Branch: "main"}
 	wt = filepath.Join(tmp, "worktrees", "T-1")
-	if err := r.addWorktree(context.Background(), wt, "seniorkit/run/T-1"); err != nil {
+	if _, err := r.addWorktree(context.Background(), wt, "seniorkit/run/T-1"); err != nil {
 		t.Fatal(err)
 	}
 	common, err := r.gitDir(context.Background())
@@ -186,6 +186,7 @@ func TestRebaseTaskIgnoresTheSessionsGitMetadata(t *testing.T) {
 		t.Skip("the hook is a shell script")
 	}
 	r, common, wt := sandboxRepo(t)
+	start := gitT(t, r.Root, "rev-parse", "main")
 	write(t, filepath.Join(wt, "contact.go"), "package main\n")
 	gitT(t, wt, "add", "-A")
 	gitT(t, wt, "commit", "-qm", "T-1: contact page")
@@ -217,7 +218,11 @@ func TestRebaseTaskIgnoresTheSessionsGitMetadata(t *testing.T) {
 	write(t, filepath.Join(gitdir, "rebase-merge", "head-name"), "refs/heads/main\n")
 	write(t, filepath.Join(wt, ".git"), "gitdir: "+filepath.Join(evil, ".git")+"\n")
 
-	tip, err := r.rebaseTask(context.Background(), "seniorkit/run/T-1", t.TempDir())
+	proposal, err := r.taskCommit(context.Background(), "seniorkit/run/T-1", start)
+	if err != nil || proposal != task {
+		t.Fatalf("proposal %s, %v; want %s", proposal, err, task)
+	}
+	tip, err := r.rebaseTask(context.Background(), "seniorkit/run/T-1", proposal, start, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,16 +253,75 @@ func TestRebaseTaskIgnoresTheSessionsGitMetadata(t *testing.T) {
 // the session made it.
 func TestRebaseTaskConflict(t *testing.T) {
 	r, _, wt := sandboxRepo(t)
+	start := gitT(t, r.Root, "rev-parse", "main")
 	write(t, filepath.Join(wt, "main.go"), "package task\n")
 	gitT(t, wt, "commit", "-qam", "T-1")
 	task := gitT(t, wt, "rev-parse", "HEAD")
 	write(t, filepath.Join(r.Root, "main.go"), "package mine\n")
 	gitT(t, r.Root, "commit", "-qam", "mine")
-	if _, err := r.rebaseTask(context.Background(), "seniorkit/run/T-1", t.TempDir()); !errors.Is(err, errConflict) {
+	if _, err := r.rebaseTask(context.Background(), "seniorkit/run/T-1", task, start, t.TempDir()); !errors.Is(err, errConflict) {
 		t.Fatalf("err = %v, want errConflict", err)
 	}
 	if got := gitT(t, r.Root, "rev-parse", "seniorkit/run/T-1"); got != task {
 		t.Errorf("task branch moved to %s", got)
+	}
+}
+
+// A session can write its task's ref, so the run reads it only as a
+// proposal: a symbolic ref (which would make git read and move the branch it
+// names), a ref to something other than a commit, and a commit that does not
+// descend from where the task started are all refused.
+func TestTaskCommitRefusesForgedRefs(t *testing.T) {
+	for name, forge := range map[string]func(t *testing.T, r repo, common, start string){
+		"plain": nil,
+		"symbolic": func(t *testing.T, r repo, _, _ string) {
+			gitT(t, r.Root, "symbolic-ref", "refs/heads/seniorkit/run/T-1", "refs/heads/main")
+		},
+		"symbolic, written by hand": func(t *testing.T, _ repo, common, _ string) {
+			write(t, filepath.Join(common, "refs", "heads", "seniorkit", "run", "T-1"), "ref: refs/heads/main\n")
+		},
+		"a blob": func(t *testing.T, r repo, common, _ string) {
+			blob := gitT(t, r.Root, "rev-parse", "HEAD:main.go")
+			write(t, filepath.Join(common, "refs", "heads", "seniorkit", "run", "T-1"), blob+"\n")
+		},
+		"another history": func(t *testing.T, r repo, _, _ string) {
+			tree := gitT(t, r.Root, "rev-parse", "HEAD^{tree}")
+			other := gitT(t, r.Root, "commit-tree", tree, "-m", "unrelated")
+			gitT(t, r.Root, "update-ref", "refs/heads/seniorkit/run/T-1", other)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, common, wt := sandboxRepo(t)
+			start := gitT(t, r.Root, "rev-parse", "main")
+			write(t, filepath.Join(wt, "contact.go"), "package main\n")
+			gitT(t, wt, "add", "-A")
+			gitT(t, wt, "commit", "-qm", "T-1")
+			task := gitT(t, wt, "rev-parse", "HEAD")
+			if forge != nil {
+				forge(t, r, common, start)
+			}
+			got, err := r.taskCommit(context.Background(), "seniorkit/run/T-1", start)
+			if forge == nil {
+				if err != nil || got != task {
+					t.Fatalf("plain task ref: %s, %v", got, err)
+				}
+				return
+			}
+			if !errors.Is(err, errTaskRef) {
+				t.Fatalf("got %s, %v; want errTaskRef", got, err)
+			}
+		})
+	}
+}
+
+// Deleting a task's branch never follows a symbolic ref to another branch.
+func TestRemoveWorktreeDoesNotFollowSymbolicRefs(t *testing.T) {
+	r, _, wt := sandboxRepo(t)
+	main := gitT(t, r.Root, "rev-parse", "main")
+	gitT(t, r.Root, "symbolic-ref", "refs/heads/seniorkit/run/T-1", "refs/heads/main")
+	r.removeWorktree(context.Background(), wt, "seniorkit/run/T-1", main)
+	if got := gitT(t, r.Root, "rev-parse", "--verify", "refs/heads/main"); got != main {
+		t.Fatalf("the user's branch is at %s, want %s", got, main)
 	}
 }
 

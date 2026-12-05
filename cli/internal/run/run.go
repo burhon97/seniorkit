@@ -46,18 +46,21 @@ const (
 // TaskRun is one task's progress.
 type TaskRun struct {
 	Task
-	Status    TaskStatus `json:"status"`
-	Message   string     `json:"message,omitempty"`
-	Session   string     `json:"session,omitempty"`
-	Branch    string     `json:"branch"`
-	Dir       string     `json:"dir"`
-	Port      int        `json:"port,omitempty"`
-	ResetsAt  time.Time  `json:"resetsAt,omitzero"`
-	Cost      Cost       `json:"cost,omitzero"` // measured share of the limits
-	StartedAt time.Time  `json:"startedAt,omitzero"`
-	EndedAt   time.Time  `json:"endedAt,omitzero"`
-	Tokens    int64      `json:"tokens,omitempty"`       // tokens its session used (input, output, cache writes)
-	PeakRAM   uint64     `json:"peakRamBytes,omitempty"` // the most memory its processes used at once
+	Status  TaskStatus `json:"status"`
+	Message string     `json:"message,omitempty"`
+	Session string     `json:"session,omitempty"`
+	Branch  string     `json:"branch"`
+	// Start is the commit the run created Branch from, recorded outside the
+	// session: its branch must still descend from it to be merged.
+	Start     string    `json:"start,omitempty"`
+	Dir       string    `json:"dir"`
+	Port      int       `json:"port,omitempty"`
+	ResetsAt  time.Time `json:"resetsAt,omitzero"`
+	Cost      Cost      `json:"cost,omitzero"` // measured share of the limits
+	StartedAt time.Time `json:"startedAt,omitzero"`
+	EndedAt   time.Time `json:"endedAt,omitzero"`
+	Tokens    int64     `json:"tokens,omitempty"`       // tokens its session used (input, output, cache writes)
+	PeakRAM   uint64    `json:"peakRamBytes,omitempty"` // the most memory its processes used at once
 
 	// Model is the tier the task runs on; ModelName is it in the agent's
 	// terms (such as Sonnet), and ModelWhy why it was chosen.
@@ -874,8 +877,12 @@ func (r *runner) start(ctx context.Context, t Task, events chan<- workerEvent) e
 	if err := r.repo.ignoreScratch(ctx, ScratchDir); err != nil {
 		return err
 	}
-	if err := r.repo.addWorktree(ctx, run.Dir, run.Branch); err != nil {
+	start, err := r.repo.addWorktree(ctx, run.Dir, run.Branch)
+	if err != nil {
 		return err
+	}
+	if run.Start == "" {
+		run.Start = start
 	}
 	dirs := []string{"."}
 	for _, w := range r.scopes {
@@ -1160,7 +1167,13 @@ func (r *runner) resetTime() time.Time {
 // result, and records what the task cost.
 func (r *runner) merge(ctx context.Context, w *worker) {
 	run := w.run
-	if n, err := r.repo.ahead(ctx, run.Branch); err != nil || n == 0 {
+	// The task's branch is only a proposal: the session could write it.
+	proposal, err := r.repo.taskCommit(ctx, run.Branch, run.Start)
+	if err != nil {
+		r.finish(run.ID, StatusFailed, err.Error()+", so it was not merged")
+		return
+	}
+	if n, err := r.repo.ahead(ctx, proposal); err != nil || n == 0 {
 		r.finish(run.ID, StatusFailed, "it finished without saving a checkpoint: "+short(w.last.Text))
 		return
 	}
@@ -1186,7 +1199,7 @@ func (r *runner) merge(ctx context.Context, w *worker) {
 	// The rebased commit is both scanned and merged: the branch name could
 	// point elsewhere a moment later, or be read by git as something other
 	// than a branch.
-	tip, err := r.repo.rebaseTask(ctx, run.Branch, filepath.Join(r.base, "rebase"))
+	tip, err := r.repo.rebaseTask(ctx, run.Branch, proposal, run.Start, filepath.Join(r.base, "rebase"))
 	if err != nil {
 		status := StatusFailed
 		if errors.Is(err, errConflict) {
@@ -1244,7 +1257,7 @@ func (r *runner) merge(ctx context.Context, w *worker) {
 	if run.Summary != "" {
 		r.summaries[run.ID] = run.Title + ": " + run.Summary
 	}
-	r.repo.removeWorktree(ctx, run.Dir, run.Branch)
+	r.repo.removeWorktree(ctx, run.Dir, run.Branch, tip)
 	r.finish(run.ID, StatusMerged, "")
 }
 

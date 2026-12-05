@@ -105,34 +105,104 @@ func (r repo) ignoreScratch(ctx context.Context, name string) error {
 	return err
 }
 
-// addWorktree creates (or reuses) the task's worktree on its own branch.
-func (r repo) addWorktree(ctx context.Context, dir, branch string) error {
+// addWorktree creates (or reuses) the task's worktree on its own branch and
+// returns the commit the branch starts from ("" when it reuses a worktree a
+// paused or crashed run left, whose start the run recorded then).
+func (r repo) addWorktree(ctx context.Context, dir, branch string) (string, error) {
 	if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
-		return nil // a paused or crashed run left it: continue there
+		return "", nil // a paused or crashed run left it: continue there
 	}
 	if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
-		return err
+		return "", err
 	}
 	if _, err := git(ctx, r.Root, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch); err == nil {
+		start, err := r.taskCommit(ctx, branch, "")
+		if err != nil {
+			return "", err
+		}
 		_, err = git(ctx, r.Root, "worktree", "add", dir, branch)
-		return err
+		return start, err
 	}
-	_, err := git(ctx, r.Root, "worktree", "add", "-b", branch, dir, r.Branch)
-	return err
+	start, err := r.head(ctx)
+	if err != nil {
+		return "", err
+	}
+	_, err = git(ctx, r.Root, "worktree", "add", "-b", branch, dir, start)
+	return start, err
 }
 
 // removeWorktree deletes the task's worktree and branch. The folder is
 // removed directly rather than with `git worktree remove`, which would read
-// the worktree's git metadata, which the session could write.
-func (r repo) removeWorktree(ctx context.Context, dir, branch string) {
+// the worktree's git metadata, which the session could write. The branch is
+// deleted only if it still holds commit, and never through a symbolic ref.
+func (r repo) removeWorktree(ctx context.Context, dir, branch, commit string) {
 	_ = os.RemoveAll(dir)
 	_, _ = git(ctx, r.Root, "worktree", "prune")
-	_, _ = git(ctx, r.Root, "branch", "-D", branch)
+	_, _ = git(ctx, r.Root, "update-ref", "-d", "--no-deref", "refs/heads/"+branch, commit)
 }
 
-// ahead counts the commits on branch that the user's branch does not have.
-func (r repo) ahead(ctx context.Context, branch string) (int, error) {
-	out, err := git(ctx, r.Root, "rev-list", "--count", r.Branch+".."+branch)
+// errTaskRef means a task's branch is not a plain branch of commits on top
+// of where the task started, so its work is not merged.
+var errTaskRef = errors.New("its branch was changed in a way a task's work cannot change it")
+
+// taskCommit reads a task's branch as a proposal: the commit it names, after
+// checking that it is a plain ref (a session can write the task branches'
+// ref folder, and a symbolic ref there would make git read and move another
+// branch through it), that it names a commit, and that the commit descends
+// from start, where the run created the branch ("" skips that check).
+func (r repo) taskCommit(ctx context.Context, branch, start string) (string, error) {
+	ref := "refs/heads/" + branch
+	fail := func(format string, args ...any) (string, error) {
+		return "", fmt.Errorf("%w (%s %s)", errTaskRef, ref, fmt.Sprintf(format, args...))
+	}
+	if target, err := git(ctx, r.Root, "symbolic-ref", "-q", ref); err == nil {
+		return fail("is a symbolic ref to %s", target)
+	}
+	out, err := git(ctx, r.Root, "for-each-ref", "--format=%(refname) %(objectname) %(objecttype) %(symref)", ref)
+	if err != nil {
+		return "", err
+	}
+	var commit string
+	for line := range strings.Lines(out) {
+		f := strings.Fields(line)
+		if len(f) == 0 || f[0] != ref {
+			continue
+		}
+		if len(f) != 3 {
+			return fail("is a symbolic ref")
+		}
+		if f[2] != "commit" || !isObjectID(f[1]) {
+			return fail("names a %s, not a commit", f[2])
+		}
+		commit = f[1]
+	}
+	if commit == "" {
+		return fail("is missing")
+	}
+	if start != "" {
+		if _, err := git(ctx, r.Root, "merge-base", "--is-ancestor", start, commit); err != nil {
+			return fail("does not start where the task started, %s", abbrev(start))
+		}
+	}
+	return commit, nil
+}
+
+// isObjectID reports a full hex SHA-1 or SHA-256 object id.
+func isObjectID(s string) bool {
+	if len(s) != 40 && len(s) != 64 {
+		return false
+	}
+	for _, c := range s {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// ahead counts the commits of a task that the user's branch does not have.
+func (r repo) ahead(ctx context.Context, commit string) (int, error) {
+	out, err := git(ctx, r.Root, "rev-list", "--count", r.Branch+".."+commit)
 	if err != nil {
 		return 0, err
 	}
@@ -147,12 +217,10 @@ func (r repo) ahead(ctx context.Context, branch string) (int, error) {
 // the user's branch does not move yet. It never runs git in the task's own
 // worktree or with its git metadata, which the session could write: it
 // rebases in a new detached worktree under scratch, made from the task
-// branch's commit, with hooks, fsmonitor, and the system config off.
-func (r repo) rebaseTask(ctx context.Context, branch, scratch string) (string, error) {
-	old, err := r.commitOf(ctx, branch)
-	if err != nil {
-		return "", err
-	}
+// branch's commit (old, read by taskCommit), with hooks, fsmonitor, and the
+// system config off. Only the commits after start, where the run created the
+// branch, are replayed ("" replays all the user's branch lacks).
+func (r repo) rebaseTask(ctx context.Context, branch, old, start, scratch string) (string, error) {
 	if err := os.MkdirAll(scratch, 0o700); err != nil {
 		return "", err
 	}
@@ -177,7 +245,11 @@ func (r repo) rebaseTask(ctx context.Context, branch, scratch string) (string, e
 		_, _ = safe(r.Root, "worktree", "remove", "--force", wt)
 		_, _ = safe(r.Root, "worktree", "prune")
 	}()
-	if _, err := safe(wt, "rebase", r.Branch); err != nil {
+	rebase := []string{"rebase", r.Branch}
+	if start != "" {
+		rebase = []string{"rebase", "--onto", r.Branch, start}
+	}
+	if _, err := safe(wt, rebase...); err != nil {
 		_, _ = safe(wt, "rebase", "--abort") // the rebase this function started
 		return "", errConflict
 	}
@@ -185,8 +257,9 @@ func (r repo) rebaseTask(ctx context.Context, branch, scratch string) (string, e
 	if err != nil {
 		return "", err
 	}
-	// Move the task branch only if it is still where it was rebased from.
-	if _, err := safe(r.Root, "update-ref", "refs/heads/"+branch, tip, old); err != nil {
+	// Move the task branch itself (never what a symbolic ref names), and only
+	// if it is still where it was rebased from.
+	if _, err := safe(r.Root, "update-ref", "--no-deref", "refs/heads/"+branch, tip, old); err != nil {
 		return "", err
 	}
 	return tip, nil
@@ -252,11 +325,6 @@ func worktreeGitDir(common, wt string) (string, error) {
 		return fail("%s has a config.worktree", gitdir)
 	}
 	return gitdir, nil
-}
-
-// commitOf resolves a branch to its commit id.
-func (r repo) commitOf(ctx context.Context, branch string) (string, error) {
-	return git(ctx, r.Root, "rev-parse", "--verify", "--end-of-options", "refs/heads/"+branch+"^{commit}")
 }
 
 // fastForward moves the user's branch to a commit of the rebased task branch.
