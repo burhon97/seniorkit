@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -70,5 +71,24 @@ func TestLoadRejectsPathsOutsideProject(t *testing.T) {
 		if _, err := Load(root); err == nil {
 			t.Errorf("Load accepted file path %q", p)
 		}
+	}
+}
+
+// A committed .seniorkit symlink that leaves the project is not written
+// through: the state stays inside the project or is not saved.
+func TestSaveRefusesSymlinkOutOfProject(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs symlinks")
+	}
+	root, outside := t.TempDir(), t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(root, ".seniorkit")); err != nil {
+		t.Fatal(err)
+	}
+	s := &State{SchemaVersion: SchemaVersion, Files: map[string]FileInfo{}}
+	if err := s.Save(root); err == nil {
+		t.Fatal("saved through a symlink that leaves the project")
+	}
+	if _, err := os.Stat(filepath.Join(outside, "state.json")); !os.IsNotExist(err) {
+		t.Fatal("state.json written outside the project")
 	}
 }
