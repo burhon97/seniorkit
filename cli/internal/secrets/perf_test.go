@@ -27,14 +27,19 @@ func keywordLines(unit string, n int) []byte {
 	return []byte(strings.Repeat(line+"\n", 4))
 }
 
-// fastest returns the quickest of a few scans, to damp scheduler noise.
+// fastest returns the time of one scan: the quickest of a few rounds, to damp
+// scheduler noise. Each round repeats the scan until at least 20 ms have
+// passed, because Windows' clock can read 0 for one short scan.
 func fastest(content []byte) time.Duration {
 	s := New()
 	best := time.Duration(1<<63 - 1)
 	for range 3 {
-		start := time.Now()
-		s.ScanFile("cfg.go", content)
-		best = min(best, time.Since(start))
+		n, start := 0, time.Now()
+		for n == 0 || time.Since(start) < 20*time.Millisecond {
+			s.ScanFile("cfg.go", content)
+			n++
+		}
+		best = min(best, time.Since(start)/time.Duration(n))
 	}
 	return best
 }
@@ -47,7 +52,7 @@ func fastest(content []byte) time.Duration {
 func TestScanStaysLinear(t *testing.T) {
 	for _, unit := range []string{"password", "api_key", "aws", `token="x `} {
 		short, long := fastest(keywordLines(unit, 2<<10)), fastest(keywordLines(unit, 8<<10))
-		if ratio := float64(long) / float64(max(short, time.Microsecond)); ratio > 8 {
+		if ratio := float64(long) / float64(max(short, time.Nanosecond)); ratio > 8 {
 			t.Errorf("%q: 4x longer lines took %.1fx as long (%v vs %v): scanning is no longer linear", unit, ratio, long, short)
 		}
 	}
