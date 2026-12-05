@@ -107,7 +107,23 @@ func commandText(raw json.RawMessage) string {
 			}
 		}
 	}
-	return strings.Join(argv, " ")
+	// Any other program: quote each argument, so a script passed on
+	// (["env", "bash", "-c", "git commit -m x"]) stays one word that
+	// ParseCommit reads again as a script.
+	quoted := make([]string, len(argv))
+	for i, a := range argv {
+		quoted[i] = shellQuote(a)
+	}
+	return strings.Join(quoted, " ")
+}
+
+// shellQuote returns s as one shell word: unchanged when it holds only
+// characters the shell leaves alone, else in single quotes.
+func shellQuote(s string) string {
+	if s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_@%+=:,./-") == "" {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 // Root is the project directory: $CLAUDE_PROJECT_DIR, else the hook's cwd,
@@ -169,8 +185,13 @@ func parseCommit(cmd string, depth int) (Commit, bool) {
 	var c Commit
 	found := false
 	for _, words := range shellCommands(cmd) {
+		sub, args, alias := gitSubcommand(words)
+		nested := scripts(words)
+		if alias != "" {
+			nested = append(nested, alias) // git -c alias.x='!git commit' x
+		}
 		if depth < maxScriptDepth {
-			for _, script := range scripts(words) {
+			for _, script := range nested {
 				if sub, ok := parseCommit(script, depth+1); ok || sub.adds() {
 					found = found || ok
 					c.All = c.All || sub.All
@@ -178,8 +199,9 @@ func parseCommit(cmd string, depth int) (Commit, bool) {
 					c.AddPaths = append(c.AddPaths, sub.AddPaths...)
 				}
 			}
+		} else if alias != "" {
+			found = true // too deep to follow: err toward a commit
 		}
-		sub, args := gitSubcommand(words)
 		switch sub {
 		case "add", "stage":
 			for _, a := range args {
@@ -362,8 +384,11 @@ var wrappers = map[string]bool{
 
 // gitSubcommand returns the git subcommand of a simple command and its
 // arguments, skipping env assignments, shell keywords, wrappers such as
-// sudo, and git's global options.
-func gitSubcommand(f []word) (string, []word) {
+// sudo, and git's global options. Aliases defined on the command line
+// (git -c alias.ci='commit -a' ci) are resolved, also through other
+// aliases; a shell alias (alias.x='!git commit') is returned as script for
+// the caller to parse.
+func gitSubcommand(f []word) (sub string, args []word, script string) {
 	i := 0
 	wrapped := false
 	for ; i < len(f); i++ {
@@ -384,50 +409,70 @@ func gitSubcommand(f []word) (string, []word) {
 		break
 	}
 	if i >= len(f) || filepath.Base(f[i].text) != "git" {
-		return "", nil
+		return "", nil, ""
 	}
-	aliases := map[string][]string{}
-	for i++; i < len(f); i++ {
+	return gitArgs(f[i+1:], map[string]alias{}, 0)
+}
+
+// alias is a git alias defined on the command line. A --config-env alias
+// takes its value from a variable this parser cannot see: unknown.
+type alias struct {
+	value   string
+	unknown bool
+}
+
+// maxAliasDepth bounds how many aliases gitArgs follows into each other.
+const maxAliasDepth = 4
+
+// gitArgs reads git's arguments after "git": global options, then the
+// subcommand. An alias defined with -c or --config-env resolves to what it
+// stands for; one that cannot be resolved (its value is unknown, or it
+// leads too deep) counts as a commit, erring toward running the checks.
+func gitArgs(f []word, aliases map[string]alias, depth int) (string, []word, string) {
+	for i := 0; i < len(f); i++ {
 		switch a := f[i].text; {
 		case a == "-c" && i+1 < len(f):
 			i++
-			// git -c alias.x=commit x: an alias for commit, add, or stage
-			// defined on the command line counts as that subcommand.
-			if name, words, ok := aliasFor(f[i].text); ok {
-				aliases[name] = words
-			}
-		case a == "-C" || a == "-c" || a == "--git-dir" || a == "--work-tree" || a == "--namespace":
+			defineAlias(aliases, f[i].text, false)
+		case a == "--config-env" && i+1 < len(f):
+			i++
+			defineAlias(aliases, f[i].text, true)
+		case strings.HasPrefix(a, "--config-env="):
+			defineAlias(aliases, strings.TrimPrefix(a, "--config-env="), true)
+		case a == "-C" || a == "--git-dir" || a == "--work-tree" || a == "--namespace":
 			i++ // option with a separate value
 		case strings.HasPrefix(a, "-"):
 		default:
-			if words, ok := aliases[a]; ok {
-				args := make([]word, 0, len(words)-1+len(f)-i-1)
-				for _, w := range words[1:] {
-					args = append(args, word{text: w})
-				}
-				return words[0], append(args, f[i+1:]...)
+			al, ok := aliases[strings.ToLower(a)]
+			if !ok {
+				return a, f[i+1:], ""
 			}
-			return a, f[i+1:]
+			if al.unknown || depth >= maxAliasDepth {
+				return "commit", f[i+1:], ""
+			}
+			if sh, isShell := strings.CutPrefix(strings.TrimSpace(al.value), "!"); isShell {
+				return "", nil, sh
+			}
+			var words []word
+			if cmds := shellCommands(al.value); len(cmds) > 0 {
+				words = cmds[0]
+			}
+			if len(words) == 0 {
+				return "commit", f[i+1:], ""
+			}
+			return gitArgs(append(slices.Clip(words), f[i+1:]...), aliases, depth+1)
 		}
 	}
-	return "", nil
+	return "", nil, ""
 }
 
-// aliasFor reads a `-c alias.<name>=<value>` setting whose value runs
-// commit, add, or stage (also as `!git commit`), and returns the alias name
-// and the words it stands for, the subcommand first.
-func aliasFor(setting string) (name string, words []string, ok bool) {
+// defineAlias records an `alias.<name>=<value>` setting. Git alias names are
+// case-insensitive, so they are kept in lower case.
+func defineAlias(aliases map[string]alias, setting string, fromEnv bool) {
 	key, value, found := strings.Cut(setting, "=")
 	name, isAlias := strings.CutPrefix(strings.ToLower(key), "alias.")
 	if !found || !isAlias || name == "" {
-		return "", nil, false
+		return
 	}
-	words = strings.Fields(strings.TrimPrefix(strings.TrimSpace(value), "!"))
-	if len(words) > 1 && filepath.Base(words[0]) == "git" {
-		words = words[1:]
-	}
-	if len(words) == 0 || !slices.Contains([]string{"commit", "add", "stage"}, words[0]) {
-		return "", nil, false
-	}
-	return name, words, true
+	aliases[name] = alias{value: value, unknown: fromEnv}
 }
