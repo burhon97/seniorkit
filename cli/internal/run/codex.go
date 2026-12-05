@@ -24,9 +24,14 @@ type Codex struct {
 	Bin string // the codex binary; "codex" when empty
 	// Home is the Codex home ($CODEX_HOME, else ~/.codex); empty finds it.
 	Home string
-	// Writable are extra folders the sandbox lets the session write: the
-	// repository's .git (commits from a worktree) and package caches.
+	// Writable are extra folders the sandbox lets every session write: the
+	// git folders a commit from a worktree writes (objects, refs, logs) and
+	// package caches.
 	Writable []string
+	// GitCommon is the repository's shared git folder. When set, each
+	// session may also write its own worktree's metadata folder there, once
+	// that folder is verified (worktreeGitDir).
+	GitCommon string
 	// Info is what the app server reported (models, usage, plan); nil
 	// before discovery or on Codex versions without it.
 	Info *CodexInfo
@@ -72,6 +77,12 @@ func (c Codex) args(s SessionSpec) []string {
 		"-c", "approval_policy=\"never\"", "-c", "sandbox_workspace_write.network_access=true"}
 	for _, d := range c.Writable {
 		args = append(args, "--add-dir", d)
+	}
+	if c.GitCommon != "" && s.Dir != "" {
+		// The worktree's index, HEAD, and reflog live in its metadata folder.
+		if gitdir, err := worktreeGitDir(c.GitCommon, s.Dir); err == nil {
+			args = append(args, "--add-dir", gitdir)
+		}
 	}
 	if s.Model != "" {
 		// The session's model and effort, and the same as the default for

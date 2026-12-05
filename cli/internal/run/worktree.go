@@ -133,12 +133,84 @@ func (r repo) ahead(ctx context.Context, branch string) (int, error) {
 // rebase puts the task's commits on top of the user's branch, in the task's
 // worktree, so history stays linear and every task is one checkpoint that
 // /seniorkit:build undo can revert. The user's branch does not move yet.
+// The session could write the worktree, so its git metadata is checked
+// first and git is pointed at the verified folders explicitly.
 func (r repo) rebase(ctx context.Context, dir string) error {
-	if _, err := git(ctx, dir, "rebase", r.Branch); err != nil {
-		_, _ = git(ctx, dir, "rebase", "--abort")
+	common, err := r.gitDir(ctx)
+	if err != nil {
+		return err
+	}
+	gitdir, err := worktreeGitDir(common, dir)
+	if err != nil {
+		return err
+	}
+	in := []string{"--git-dir=" + gitdir, "--work-tree=" + dir}
+	if _, err := git(ctx, dir, append(in, "rebase", r.Branch)...); err != nil {
+		_, _ = git(ctx, dir, append(in, "rebase", "--abort")...)
 		return errConflict
 	}
 	return nil
+}
+
+// errMetadata means a task changed its worktree's git metadata, which could
+// make git run its code outside the sandbox; the task is not merged.
+var errMetadata = errors.New("its git metadata was changed")
+
+// worktreeGitDir returns the per-worktree git folder of the worktree at wt
+// after checking that a session did not redirect it: wt/.git must name
+// <common>/worktrees/<name>, whose commondir must lead back to common and
+// whose gitdir must lead back to wt/.git, with no per-worktree config. A
+// session can write wt/.git, and through it point git at a config or hooks
+// of its own that the unsandboxed run would then execute.
+func worktreeGitDir(common, wt string) (string, error) {
+	fail := func(format string, a ...any) (string, error) {
+		return "", fmt.Errorf("%w (%s)", errMetadata, fmt.Sprintf(format, a...))
+	}
+	same := func(a, b string) bool {
+		ra, errA := filepath.EvalSymlinks(a)
+		rb, errB := filepath.EvalSymlinks(b)
+		return errA == nil && errB == nil && ra == rb
+	}
+	// pointer reads a one-line git pointer file, resolved against base.
+	pointer := func(path, prefix, base string) (string, bool) {
+		info, err := os.Lstat(path)
+		if err != nil || !info.Mode().IsRegular() {
+			return "", false
+		}
+		data, err := os.ReadFile(path) //nolint:gosec // G304: a git metadata file of the task's worktree
+		if err != nil {
+			return "", false
+		}
+		v, ok := strings.CutPrefix(strings.TrimSpace(string(data)), prefix)
+		if !ok || v == "" || strings.ContainsAny(v, "\n\r") {
+			return "", false
+		}
+		if !filepath.IsAbs(v) {
+			v = filepath.Join(base, v)
+		}
+		return filepath.Clean(v), true
+	}
+	dotgit := filepath.Join(wt, ".git")
+	gitdir, ok := pointer(dotgit, "gitdir: ", wt)
+	if !ok {
+		return fail("%s is not a gitdir file", dotgit)
+	}
+	if info, err := os.Lstat(gitdir); err != nil || !info.IsDir() {
+		return fail("%s is not a folder", gitdir)
+	}
+	if !same(filepath.Dir(gitdir), filepath.Join(common, "worktrees")) {
+		return fail("%s points outside %s", dotgit, filepath.Join(common, "worktrees"))
+	}
+	if c, ok := pointer(filepath.Join(gitdir, "commondir"), "", gitdir); !ok || !same(c, common) {
+		return fail("%s/commondir does not lead to %s", gitdir, common)
+	}
+	if back, ok := pointer(filepath.Join(gitdir, "gitdir"), "", gitdir); !ok || !same(back, dotgit) {
+		return fail("%s/gitdir does not lead back to %s", gitdir, dotgit)
+	}
+	if _, err := os.Lstat(filepath.Join(gitdir, "config.worktree")); !errors.Is(err, os.ErrNotExist) {
+		return fail("%s has a config.worktree", gitdir)
+	}
+	return gitdir, nil
 }
 
 // commitOf resolves a branch to its commit id.
