@@ -32,7 +32,8 @@ clone and curl, whose other options can run commands or send files out.
   seniorkit fetch --repo https://github.com/owner/repo [--ref main]
       clones one commit (git clone --depth 1) into <temporary folder>/src and prints the folder
       and the commit. It runs no hooks or templates, makes no symlinks, and fetches no
-      submodules or LFS files.
+      submodules or LFS files. Needs git 2.37 or later; a repository that redirects (a
+      renamed one) is refused, so use its new URL.
   seniorkit fetch https://raw.githubusercontent.com/owner/repo/main/SKILL.md
       downloads one file (at most 20 MB) and prints its path.
 
@@ -108,6 +109,9 @@ Exit codes: 0 downloaded or answered (any HTTP status for --local), 1 error.`,
 		},
 	}
 	f := cmd.Flags()
+	// Options go before the URL only, so a command line approved by its
+	// start (seniorkit fetch https:…) cannot add --local or -d after it.
+	f.SetInterspersed(false)
 	f.BoolVar(&repo, "repo", false, "clone the git repository at URL (one commit)")
 	f.StringVar(&ref, "ref", "", "with --repo: the branch or tag to clone instead of the default branch")
 	f.BoolVar(&local, "local", false, "send one request to a server on this computer and print the answer")

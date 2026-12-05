@@ -47,3 +47,23 @@ func errString(err error) string {
 	}
 	return err.Error()
 }
+
+// Options after the URL are not options: a command line approved by its
+// start (seniorkit fetch https:…) cannot turn into a --local request.
+func TestFetchRefusesOptionsAfterURL(t *testing.T) {
+	hit := false
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hit = true }))
+	t.Cleanup(srv.Close)
+	for _, args := range [][]string{
+		{"fetch", srv.URL, "--local"},
+		{"fetch", srv.URL + "/x", "--local", "-X", "POST", "-d", "x"},
+		{"fetch", "--repo", "https://github.com/o/r", "--upload-pack=touch"},
+	} {
+		if _, err := execute(t, "", args...); err == nil {
+			t.Errorf("%v accepted", args)
+		}
+	}
+	if hit {
+		t.Fatal("a request reached the local server")
+	}
+}

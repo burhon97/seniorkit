@@ -13,12 +13,14 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -121,17 +123,56 @@ func RemoteClient() *http.Client {
 	}}
 }
 
-// public reports whether host may be downloaded from: a name, or an IP
-// address that is not loopback, private, link-local, or unspecified.
+// public reports whether host may be downloaded from: a name (its
+// addresses are checked when connecting), or an IP address outside every
+// special-use range in nonPublic.
 func public(host string) bool {
 	if host == "" || loopbackName(host) || strings.HasSuffix(strings.ToLower(host), ".localhost") {
 		return false
 	}
-	ip := net.ParseIP(host)
-	if ip == nil {
-		return true
+	addr, err := netip.ParseAddr(strings.TrimSuffix(strings.TrimPrefix(host, "["), "]"))
+	if err != nil {
+		return !strings.ContainsAny(host, ":%") // a name; not a malformed address
 	}
-	return !ip.IsLoopback() && !ip.IsPrivate() && !ip.IsLinkLocalUnicast() && !ip.IsLinkLocalMulticast() && !ip.IsUnspecified()
+	return publicAddr(addr)
+}
+
+// nonPublic lists the address ranges a download may not reach: this
+// computer, private and shared (carrier NAT) networks, link-local (cloud
+// metadata), IETF special use, benchmarking, documentation, multicast, and
+// reserved.
+var nonPublic = func() []netip.Prefix {
+	var out []netip.Prefix
+	for _, s := range []string{
+		"0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12",
+		"192.0.0.0/24", "192.0.2.0/24", "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24",
+		"224.0.0.0/4", "240.0.0.0/4",
+		"::/128", "::1/128", "2001:db8::/32", "fe80::/10", "fec0::/10", "fc00::/7", "ff00::/8",
+	} {
+		out = append(out, netip.MustParsePrefix(s))
+	}
+	return out
+}()
+
+// nat64 is the well-known NAT64 prefix; the IPv4 address in its last 32
+// bits is what a connection reaches.
+var nat64 = netip.MustParsePrefix("64:ff9b::/96")
+
+func publicAddr(addr netip.Addr) bool {
+	addr = addr.WithZone("").Unmap()
+	if nat64.Contains(addr) {
+		b := addr.As16()
+		addr = netip.AddrFrom4([4]byte(b[12:]))
+	}
+	if !addr.IsValid() {
+		return false
+	}
+	for _, p := range nonPublic {
+		if p.Contains(addr) {
+			return false
+		}
+	}
+	return true
 }
 
 var refRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
@@ -148,6 +189,9 @@ func Repo(ctx context.Context, raw, ref string) (Result, error) {
 	if ref != "" && (!refRe.MatchString(ref) || strings.Contains(ref, "..")) {
 		return Result{}, fmt.Errorf("%q is not a branch or tag name", ref)
 	}
+	if err := gitSupportsPinning(ctx); err != nil {
+		return Result{}, err
+	}
 	dir, err := os.MkdirTemp("", "seniorkit-fetch-")
 	if err != nil {
 		return Result{}, err
@@ -159,7 +203,18 @@ func Repo(ctx context.Context, raw, ref string) (Result, error) {
 	src := filepath.Join(dir, "src")
 	ctx, cancel := context.WithTimeout(ctx, cloneTimeout)
 	defer cancel()
-	args := []string{"clone", "--depth", "1", "--no-tags", "--single-branch", "--template=", "--quiet"}
+	pin, err := pinHost(ctx, u)
+	if err != nil {
+		_ = os.RemoveAll(dir)
+		return Result{}, err
+	}
+	// Connect only to the address checked above (git would resolve the name
+	// again), follow no redirects, and use no proxy, as RemoteClient does.
+	args := []string{"-c", "http.followRedirects=false", "-c", "http.proxy="}
+	if pin != "" {
+		args = append(args, "-c", "http.curloptResolve="+pin)
+	}
+	args = append(args, "clone", "--depth", "1", "--no-tags", "--single-branch", "--template=", "--quiet")
 	if ref != "" {
 		args = append(args, "--branch="+ref)
 	}
@@ -175,6 +230,73 @@ func Repo(ctx context.Context, raw, ref string) (Result, error) {
 	return Result{Dir: dir, Path: src, Commit: commit}, nil
 }
 
+// lookupHost resolves a host name; tests replace it.
+var lookupHost = net.DefaultResolver.LookupNetIP
+
+// pinHost resolves u's host, requires every address to be public, and
+// returns the host:port:address entry that makes git connect to the first
+// one. It returns "" for an IP address, which RemoteURL has checked.
+func pinHost(ctx context.Context, u *url.URL) (string, error) {
+	host := u.Hostname()
+	if _, err := netip.ParseAddr(host); err == nil {
+		return "", nil
+	}
+	addrs, err := lookupHost(ctx, "ip", host)
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", host, err)
+	}
+	if len(addrs) == 0 {
+		return "", fmt.Errorf("%s: no address found", host)
+	}
+	for _, a := range addrs {
+		if !remoteHostOK(a.Unmap().String()) {
+			return "", fmt.Errorf("%s resolves to %s, an address that is not public", host, a)
+		}
+	}
+	port := u.Port()
+	if port == "" {
+		port = "443"
+	}
+	ip := addrs[0].Unmap()
+	if ip.Is6() {
+		return host + ":" + port + ":[" + ip.String() + "]", nil
+	}
+	return host + ":" + port + ":" + ip.String(), nil
+}
+
+// gitSupportsPinning requires git 2.37 or later, the first with
+// http.curloptResolve; older versions would ignore it and resolve the host
+// name again.
+func gitSupportsPinning(ctx context.Context) error {
+	out, err := exec.CommandContext(ctx, "git", "version").Output()
+	if err != nil {
+		return fmt.Errorf("git: %w", err)
+	}
+	if !gitAtLeast(string(out), 2, 37) {
+		return fmt.Errorf("seniorkit fetch --repo needs git 2.37 or later; found %s", strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// gitAtLeast reports whether the output of git version names major.minor
+// or later.
+func gitAtLeast(version string, major, minor int) bool {
+	f := strings.Fields(version)
+	if len(f) < 3 {
+		return false
+	}
+	parts := strings.SplitN(f[2], ".", 3)
+	if len(parts) < 2 {
+		return false
+	}
+	ma, err1 := strconv.Atoi(parts[0])
+	mi, err2 := strconv.Atoi(parts[1])
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	return ma > major || ma == major && mi >= minor
+}
+
 // gitSafe runs git with the settings that keep a download inert.
 func gitSafe(ctx context.Context, noHooks, dir string, args ...string) (string, error) {
 	base := []string{
@@ -184,7 +306,7 @@ func gitSafe(ctx context.Context, noHooks, dir string, args ...string) (string, 
 	}
 	cmd := exec.CommandContext(ctx, "git", append(base, args...)...) //nolint:gosec // G204: git with fixed options and a checked URL
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_LFS_SKIP_SMUDGE=1", "GIT_ASKPASS=", "SSH_ASKPASS=")
+	cmd.Env = append(withoutProxy(os.Environ()), "GIT_TERMINAL_PROMPT=0", "GIT_LFS_SKIP_SMUDGE=1", "GIT_ASKPASS=", "SSH_ASKPASS=")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
@@ -351,4 +473,19 @@ func Local(ctx context.Context, r LocalRequest) (LocalResponse, error) {
 	}
 	out.Body = string(data)
 	return out, nil
+}
+
+// withoutProxy drops the proxy variables curl reads, so git connects to
+// the pinned address itself rather than asking a proxy to.
+func withoutProxy(env []string) []string {
+	out := env[:0:0]
+	for _, kv := range env {
+		name, _, _ := strings.Cut(kv, "=")
+		switch strings.ToLower(name) {
+		case "http_proxy", "https_proxy", "all_proxy", "no_proxy":
+			continue
+		}
+		out = append(out, kv)
+	}
+	return out
 }

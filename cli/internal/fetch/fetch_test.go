@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,6 +22,9 @@ func TestRemoteURL(t *testing.T) {
 		"", "-x", "--upload-pack=touch", "http://github.com/o/r", "ssh://github.com/o/r", "file:///etc/passwd", "git@github.com:o/r.git",
 		"https://user:pw@github.com/o/r", "https://localhost/x", "https://app.localhost/x", "https://127.0.0.1/x", "https://[::1]/x",
 		"https://10.0.0.5/x", "https://192.168.1.1/x", "https://169.254.169.254/latest", "https://0.0.0.0/x", "https://github.com/o/r x",
+		"https://100.64.0.1/x", "https://192.0.0.8/x", "https://198.18.0.1/x", "https://224.0.0.1/x", "https://240.0.0.1/x",
+		"https://255.255.255.255/x", "https://[fd00::1]/x", "https://[fe80::1]/x", "https://[ff02::1]/x",
+		"https://[::ffff:127.0.0.1]/x", "https://[::ffff:10.0.0.1]/x", "https://[64:ff9b::a9fe:a9fe]/x", "https://[::]/x",
 	} {
 		if _, err := RemoteURL(bad); err == nil {
 			t.Errorf("RemoteURL(%q) accepted", bad)
@@ -145,5 +150,66 @@ func TestRemoteClientRefusesNonPublicAddresses(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "not public") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestPublicAddr(t *testing.T) {
+	for _, ok := range []string{"8.8.8.8", "1.1.1.1", "2606:4700::1111", "64:ff9b::808:808", "::ffff:8.8.8.8"} {
+		if !publicAddr(netip.MustParseAddr(ok)) {
+			t.Errorf("%s refused", ok)
+		}
+	}
+}
+
+func TestGitAtLeast(t *testing.T) {
+	for v, want := range map[string]bool{
+		"git version 2.54.0 (Apple Git-157)": true, "git version 2.37.0": true, "git version 3.0": true,
+		"git version 2.36.6": false, "git version 1.99.9": false, "": false, "git version x.y": false,
+	} {
+		if got := gitAtLeast(v, 2, 37); got != want {
+			t.Errorf("gitAtLeast(%q) = %v", v, got)
+		}
+	}
+}
+
+// fakeLookup makes host names resolve to addrs.
+func fakeLookup(t *testing.T, addrs ...string) {
+	t.Helper()
+	orig := lookupHost
+	lookupHost = func(context.Context, string, string) ([]netip.Addr, error) {
+		var out []netip.Addr
+		for _, a := range addrs {
+			out = append(out, netip.MustParseAddr(a))
+		}
+		return out, nil
+	}
+	t.Cleanup(func() { lookupHost = orig })
+}
+
+func TestPinHost(t *testing.T) {
+	u, _ := url.Parse("https://github.com/o/r")
+	fakeLookup(t, "140.82.121.4", "2606:50c0::1")
+	if pin, err := pinHost(context.Background(), u); err != nil || pin != "github.com:443:140.82.121.4" {
+		t.Fatalf("pin = %q, %v", pin, err)
+	}
+	fakeLookup(t, "2606:50c0::1")
+	u2, _ := url.Parse("https://github.com:8443/o/r")
+	if pin, err := pinHost(context.Background(), u2); err != nil || pin != "github.com:8443:[2606:50c0::1]" {
+		t.Fatalf("pin = %q, %v", pin, err)
+	}
+	u3, _ := url.Parse("https://8.8.8.8/o/r")
+	if pin, err := pinHost(context.Background(), u3); err != nil || pin != "" {
+		t.Fatalf("IP literal: pin = %q, %v", pin, err)
+	}
+}
+
+// A public-looking name that resolves to a private or metadata address,
+// even as one of several, is refused before git runs.
+func TestRepoRefusesNonPublicResolution(t *testing.T) {
+	for _, addrs := range [][]string{{"10.0.0.5"}, {"140.82.121.4", "169.254.169.254"}, {"::1"}} {
+		fakeLookup(t, addrs...)
+		if _, err := Repo(context.Background(), "https://evil.example/o/r", ""); err == nil || !strings.Contains(err.Error(), "not public") {
+			t.Errorf("%v: err = %v", addrs, err)
+		}
 	}
 }

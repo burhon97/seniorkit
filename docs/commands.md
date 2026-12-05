@@ -259,7 +259,8 @@ clone and curl, whose other options can run commands or send files out.
   seniorkit fetch --repo https://github.com/owner/repo [--ref main]
       clones one commit (git clone --depth 1) into <temporary folder>/src and prints the folder
       and the commit. It runs no hooks or templates, makes no symlinks, and fetches no
-      submodules or LFS files.
+      submodules or LFS files. Needs git 2.37 or later; a repository that redirects (a
+      renamed one) is refused, so use its new URL.
   seniorkit fetch https://raw.githubusercontent.com/owner/repo/main/SKILL.md
       downloads one file (at most 20 MB) and prints its path.
 
