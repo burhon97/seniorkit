@@ -614,6 +614,40 @@ func TestRollbackRefusesToDiscardWork(t *testing.T) {
 	}
 }
 
+// When the user's branch moves during a run, and not by the run's own
+// merges, nothing more is merged onto it: a session could have moved it.
+func TestBranchMovedOutsideTheRunStopsMerges(t *testing.T) {
+	f := newFixture(t, threeTasks)
+	var moved string
+	f.opts.Verify = func(context.Context, string) hook.Result {
+		if moved == "" {
+			if err := os.WriteFile(filepath.Join(f.dir, "elsewhere.txt"), []byte("x\n"), 0o644); err != nil {
+				t.Error(err)
+			}
+			f.git(t, "add", "-A")
+			f.git(t, "commit", "-qm", "moved outside the run")
+			moved = f.git(t, "rev-parse", "HEAD")
+		}
+		return hook.Result{}
+	}
+	rep := f.run(t)
+	merged, refused := 0, 0
+	for _, task := range rep.Tasks {
+		switch {
+		case task.Status == StatusMerged:
+			merged++
+		case task.Status == StatusConflict && strings.Contains(task.Message, "moved while the run was going"):
+			refused++
+		}
+	}
+	if merged != 1 || refused == 0 {
+		t.Fatalf("want one merged and the rest refused: %v\n%s", statuses(rep), f.progress.String())
+	}
+	if got := f.git(t, "rev-parse", "HEAD"); got != moved {
+		t.Errorf("the branch moved again after the outside commit:\n%s", f.git(t, "log", "--format=%s"))
+	}
+}
+
 // Ctrl-C while the checks run undoes the unchecked merge and leaves the
 // task to be merged again on the next run.
 func TestInterruptDuringChecksUndoesMerge(t *testing.T) {

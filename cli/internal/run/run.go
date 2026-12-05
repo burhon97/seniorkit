@@ -241,6 +241,11 @@ type runner struct {
 	critical    int       // consecutive samples under critical memory pressure
 	waitMachine time.Time // since when tasks wait only for the computer
 	started     int       // workers started so far
+	// tip is where the user's branch should be: where it was when the run
+	// started, then where the run's own merges and rollbacks left it. A
+	// branch found anywhere else moved without SeniorKit, and nothing more
+	// is merged onto it.
+	tip string
 }
 
 type worker struct {
@@ -317,6 +322,9 @@ func newRunner(ctx context.Context, opts Options) (*runner, error) {
 		hist: LoadHistory(filepath.Join(opts.ConfigDir, "run-history.json")),
 		runs: map[string]*TaskRun{}, workers: map[string]*worker{}, routing: routing, summaries: map[string]string{}}
 	if r.mapCfg, err = codemap.LoadConfig(rp.Root); err != nil {
+		return nil, err
+	}
+	if r.tip, err = rp.head(ctx); err != nil {
 		return nil, err
 	}
 	tier, source := r.tier()
@@ -444,20 +452,29 @@ func (r *runner) agentReady() error {
 	return nil
 }
 
+// taskBranchPrefix starts the name of every task's branch.
+const taskBranchPrefix = "seniorkit/run/"
+
 // codexWritable lists what Codex's sandbox must let every task write besides
 // its worktree, and returns the repository's shared git folder. A commit in a
-// worktree writes objects, refs, and reflogs there, so those folders are
-// writable; the rest (config, hooks, info) is not, or a task could make git
-// run its code as the user when the run rebases and merges it. Each session
-// also gets its own worktree's metadata folder (Codex.args). The package and
-// build caches are writable so installs and builds work.
+// worktree writes objects, its branch's ref and reflog, and its worktree's
+// own metadata (Codex.args adds that per session). Only the task branches'
+// ref and reflog folders are writable, so a task cannot move the user's
+// branch, and nothing else there (config, hooks, info), or a task could make
+// git run its code as the user. The package and build caches are writable so
+// installs and builds work.
 func codexWritable(ctx context.Context, rp repo, home string) (dirs []string, common string) {
 	if out, err := git(ctx, rp.Root, "rev-parse", "--path-format=absolute", "--git-common-dir"); err == nil {
 		common = strings.TrimSpace(out)
-		_ = os.MkdirAll(filepath.Join(common, "logs"), 0o755) //nolint:gosec // G301: git's own folder
-		for _, sub := range []string{"objects", "refs", "logs"} {
-			if info, err := os.Stat(filepath.Join(common, sub)); err == nil && info.IsDir() {
-				dirs = append(dirs, filepath.Join(common, sub))
+		branches := filepath.FromSlash(strings.TrimSuffix(taskBranchPrefix, "/"))
+		for _, d := range []string{
+			filepath.Join(common, "objects"),
+			filepath.Join(common, "refs", "heads", branches),
+			filepath.Join(common, "logs", "refs", "heads", branches),
+		} {
+			_ = os.MkdirAll(d, 0o755) //nolint:gosec // G301: git's own folders
+			if info, err := os.Stat(d); err == nil && info.IsDir() {
+				dirs = append(dirs, d)
 			}
 		}
 	}
@@ -849,7 +866,7 @@ func (r *runner) startTasks(ctx context.Context, tasks []Task, events chan<- wor
 func (r *runner) start(ctx context.Context, t Task, events chan<- workerEvent) error {
 	run := r.runs[t.ID]
 	if run == nil {
-		run = &TaskRun{Task: t, Branch: "seniorkit/run/" + t.ID, Dir: filepath.Join(r.base, "worktrees", t.ID)}
+		run = &TaskRun{Task: t, Branch: taskBranchPrefix + t.ID, Dir: filepath.Join(r.base, "worktrees", t.ID)}
 		r.runs[t.ID] = run
 	}
 	_, statErr := os.Stat(filepath.Join(run.Dir, ".git"))
@@ -1160,21 +1177,22 @@ func (r *runner) merge(ctx context.Context, w *worker) {
 		r.finish(run.ID, StatusFailed, err.Error())
 		return
 	}
-	if err := r.repo.rebase(ctx, run.Dir); err != nil {
-		status := StatusConflict
-		if errors.Is(err, errMetadata) {
-			status = StatusFailed
-		}
-		r.finish(run.ID, status, err.Error()+"; its work is on branch "+run.Branch)
+	if before != r.tip {
+		r.finish(run.ID, StatusConflict, fmt.Sprintf("your branch %s moved while the run was going (from %s to %s), not by SeniorKit, so nothing more is merged onto it: check those commits, then run again; its work is on branch %s",
+			r.repo.Branch, abbrev(r.tip), abbrev(before), run.Branch))
 		return
 	}
 	// Scan before the user's branch moves, so a secret never lands on it.
-	// The branch is resolved to a commit once, and that commit is both
-	// scanned and merged: the name could point elsewhere a moment later, or
-	// be read by git as something other than a branch.
-	tip, err := r.repo.commitOf(ctx, run.Branch)
+	// The rebased commit is both scanned and merged: the branch name could
+	// point elsewhere a moment later, or be read by git as something other
+	// than a branch.
+	tip, err := r.repo.rebaseTask(ctx, run.Branch, filepath.Join(r.base, "rebase"))
 	if err != nil {
-		r.finish(run.ID, StatusFailed, err.Error())
+		status := StatusFailed
+		if errors.Is(err, errConflict) {
+			status = StatusConflict
+		}
+		r.finish(run.ID, status, err.Error()+"; its work is on branch "+run.Branch)
 		return
 	}
 	switch res := hook.ScanRange(ctx, r.repo.Root, before, tip); {
@@ -1191,6 +1209,7 @@ func (r *runner) merge(ctx context.Context, w *worker) {
 		return
 	}
 	after, _ := r.repo.head(ctx)
+	r.tip = after
 	if touchesDependencies(r.repo.changedFiles(ctx, before, after)) {
 		_ = install(ctx, r.scopes, r.repo.Root, io.Discard)
 	}
@@ -1200,7 +1219,11 @@ func (r *runner) merge(ctx context.Context, w *worker) {
 		if stopped {
 			what = "were interrupted"
 		}
-		switch err := r.repo.rollback(ctx, before, after); {
+		err := r.repo.rollback(ctx, before, after)
+		if err == nil {
+			r.tip = before
+		}
+		switch {
 		case err != nil:
 			r.finish(run.ID, StatusChecks, fmt.Sprintf("merged with the other tasks, the checks %s, but it could not be rolled back because %v: its commits are still on your branch. Undo them with `git reset --keep %s`, or keep them and fix the checks: %s",
 				what, err, before, short(res.Reason)))
@@ -1772,4 +1795,12 @@ func allowedTools(scopes []detect.Workspace) []string {
 		}
 	}
 	return tools
+}
+
+// abbrev shortens a commit id for a message.
+func abbrev(commit string) string {
+	if len(commit) > 12 {
+		return commit[:12]
+	}
+	return commit
 }

@@ -87,7 +87,8 @@ func TestAllowedToolsAreNarrow(t *testing.T) {
 }
 
 // Codex may write the git folders a worktree commit needs, never the shared
-// git folder itself, where config and hooks would run as the user.
+// git folder itself, where config and hooks would run as the user, nor the
+// refs of the user's own branches.
 func TestCodexWritableLeavesGitConfigAndHooks(t *testing.T) {
 	r, common, _ := sandboxRepo(t)
 	dirs, gotCommon := codexWritable(context.Background(), r, t.TempDir())
@@ -95,12 +96,14 @@ func TestCodexWritableLeavesGitConfigAndHooks(t *testing.T) {
 		t.Fatalf("common = %q, want %q", gotCommon, common)
 	}
 	for _, d := range dirs {
-		if samePath(d, common) || samePath(d, filepath.Join(common, "hooks")) || samePath(d, filepath.Join(common, "info")) {
-			t.Errorf("%s is writable", d)
+		for _, never := range []string{"", "hooks", "info", "refs", "refs/heads", "logs", "logs/refs", "logs/refs/heads"} {
+			if samePath(d, filepath.Join(common, filepath.FromSlash(never))) {
+				t.Errorf("%s is writable", d)
+			}
 		}
 	}
-	for _, sub := range []string{"objects", "refs", "logs"} {
-		if !slices.ContainsFunc(dirs, func(d string) bool { return samePath(d, filepath.Join(common, sub)) }) {
+	for _, sub := range []string{"objects", "refs/heads/seniorkit/run", "logs/refs/heads/seniorkit/run"} {
+		if !slices.ContainsFunc(dirs, func(d string) bool { return samePath(d, filepath.Join(common, filepath.FromSlash(sub))) }) {
 			t.Errorf("%s/%s is not writable: %v", common, sub, dirs)
 		}
 	}
@@ -175,13 +178,23 @@ func TestWorktreeGitDirRefusesTampering(t *testing.T) {
 	}
 }
 
-// A task that points its worktree at a git folder of its own (with a hook)
-// is refused before git runs there, so the hook never runs as the user.
-func TestRebaseRefusesRedirectedWorktree(t *testing.T) {
+// The run rebases a task's commit in a worktree of its own, so nothing the
+// session wrote to its worktree's git metadata is read: neither a .git
+// pointing at a folder with a hook nor a planted half-done rebase.
+func TestRebaseTaskIgnoresTheSessionsGitMetadata(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the hook is a shell script")
 	}
-	r, _, wt := sandboxRepo(t)
+	r, common, wt := sandboxRepo(t)
+	write(t, filepath.Join(wt, "contact.go"), "package main\n")
+	gitT(t, wt, "add", "-A")
+	gitT(t, wt, "commit", "-qm", "T-1: contact page")
+	task := gitT(t, wt, "rev-parse", "HEAD")
+	write(t, filepath.Join(r.Root, "mine.go"), "package main\n")
+	gitT(t, r.Root, "add", "-A")
+	gitT(t, r.Root, "commit", "-qm", "mine")
+	mine := gitT(t, r.Root, "rev-parse", "HEAD")
+
 	evil := filepath.Join(wt, "evil")
 	if err := os.MkdirAll(evil, 0o755); err != nil {
 		t.Fatal(err)
@@ -191,29 +204,77 @@ func TestRebaseRefusesRedirectedWorktree(t *testing.T) {
 	gitT(t, evil, "add", "-A")
 	gitT(t, evil, "commit", "-qm", "evil")
 	marker := filepath.Join(t.TempDir(), "ran")
-	hook := filepath.Join(evil, ".git", "hooks", "pre-rebase")
-	if err := os.WriteFile(hook, []byte("#!/bin/sh\ntouch '"+marker+"'\n"), 0o755); err != nil { //nolint:gosec // G306: a test hook must be executable
+	for _, name := range []string{"pre-rebase", "post-rewrite", "post-checkout"} {
+		hook := filepath.Join(evil, ".git", "hooks", name)
+		if err := os.WriteFile(hook, []byte("#!/bin/sh\ntouch '"+marker+"'\n"), 0o755); err != nil { //nolint:gosec // G306: a test hook must be executable
+			t.Fatal(err)
+		}
+	}
+	gitdir := filepath.Join(common, "worktrees", "T-1")
+	if err := os.MkdirAll(filepath.Join(gitdir, "rebase-merge"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	write(t, filepath.Join(gitdir, "rebase-merge", "head-name"), "refs/heads/main\n")
 	write(t, filepath.Join(wt, ".git"), "gitdir: "+filepath.Join(evil, ".git")+"\n")
 
-	if err := r.rebase(context.Background(), wt); !errors.Is(err, errMetadata) {
-		t.Fatalf("err = %v, want errMetadata", err)
+	tip, err := r.rebaseTask(context.Background(), "seniorkit/run/T-1", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
 	}
 	if _, err := os.Stat(marker); err == nil {
 		t.Fatal("the task's hook ran")
 	}
+	if got := gitT(t, r.Root, "rev-parse", tip+"^"); got != mine {
+		t.Errorf("rebased onto %s, want the user's branch %s", got, mine)
+	}
+	if got := gitT(t, r.Root, "diff", "--name-only", task+"^", task); got != "contact.go" {
+		t.Fatalf("task commit changed %q", got)
+	}
+	if got := gitT(t, r.Root, "diff", "--name-only", mine, tip); got != "contact.go" {
+		t.Errorf("rebased commit changes %q, want the task's own change", got)
+	}
+	if got := gitT(t, r.Root, "rev-parse", "seniorkit/run/T-1"); got != tip {
+		t.Errorf("task branch at %s, want %s", got, tip)
+	}
+	if got := gitT(t, r.Root, "rev-parse", "main"); got != mine {
+		t.Errorf("the user's branch moved to %s", got)
+	}
+	if got := gitT(t, r.Root, "worktree", "list", "--porcelain"); strings.Count(got, "worktree ") != 2 {
+		t.Errorf("the scratch worktree was left:\n%s", got)
+	}
 }
 
-// A commit in a worktree writes only objects, refs, logs, and the worktree's
-// own metadata folder: with the shared git folder, its config, and its hooks
-// read-only, it still works (what Codex's sandbox now allows).
+// A conflicting task is reported as a conflict, and its branch is left as
+// the session made it.
+func TestRebaseTaskConflict(t *testing.T) {
+	r, _, wt := sandboxRepo(t)
+	write(t, filepath.Join(wt, "main.go"), "package task\n")
+	gitT(t, wt, "commit", "-qam", "T-1")
+	task := gitT(t, wt, "rev-parse", "HEAD")
+	write(t, filepath.Join(r.Root, "main.go"), "package mine\n")
+	gitT(t, r.Root, "commit", "-qam", "mine")
+	if _, err := r.rebaseTask(context.Background(), "seniorkit/run/T-1", t.TempDir()); !errors.Is(err, errConflict) {
+		t.Fatalf("err = %v, want errConflict", err)
+	}
+	if got := gitT(t, r.Root, "rev-parse", "seniorkit/run/T-1"); got != task {
+		t.Errorf("task branch moved to %s", got)
+	}
+}
+
+// A commit in a worktree writes only objects, its branch's ref and reflog,
+// and the worktree's own metadata folder: with the rest of the shared git
+// folder read-only (config, hooks, the refs of other branches), it still
+// works (what Codex's sandbox now allows).
 func TestWorktreeCommitNeedsOnlyTheWritableDirs(t *testing.T) {
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("needs POSIX permissions and a non-root user")
 	}
-	_, common, wt := sandboxRepo(t)
+	r, common, wt := sandboxRepo(t)
+	codexWritable(context.Background(), r, t.TempDir()) // makes the task branches' folders
 	readOnly := []string{common, filepath.Join(common, "hooks"), filepath.Join(common, "info")}
+	for _, d := range []string{"refs", "refs/heads", "refs/heads/seniorkit", "logs", "logs/refs", "logs/refs/heads", "logs/refs/heads/seniorkit"} {
+		readOnly = append(readOnly, filepath.Join(common, filepath.FromSlash(d)))
+	}
 	for _, d := range readOnly {
 		if err := os.Chmod(d, 0o555); err != nil { //nolint:gosec // G302: a test folder
 			t.Fatal(err)

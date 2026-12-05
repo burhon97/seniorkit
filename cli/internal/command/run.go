@@ -55,11 +55,13 @@ checks after every merge.
 
 The tasks run in the AI tool the project is set up for; with both, the one SeniorKit runs in,
 else Claude Code. --agent chooses. Codex tasks run in its workspace-write sandbox, allowed to
-write what a commit needs in the repository's git folder (objects, refs, logs, and the task's
-own worktree folder, never its config or hooks) and the package caches, and to use the
-network. Claude Code tasks may run only the SeniorKit commands the build reads, and test the
-running app with seniorkit fetch --local instead of curl. Before merging a task, SeniorKit
-checks that its worktree still points at the repository's own git folders.
+write what a commit needs in the repository's git folder (objects, the task branches' refs,
+and the task's own worktree folder; never its config, its hooks, or your branches) and the
+package caches, and to use the network. Claude Code tasks may run only the SeniorKit commands
+the build reads, and test the running app with seniorkit fetch --local instead of curl. When a
+task ends, whatever it left running is stopped. SeniorKit rebases its commit in a worktree of
+its own, without hooks, and merges nothing more if your branch moved during the run in a way
+the run did not make.
 
 How many run at once follows your plan and the usage left in its five-hour and weekly windows,
 which Claude Code reports in its sessions and Codex in its session logs. SeniorKit learns what
