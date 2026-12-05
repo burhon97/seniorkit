@@ -13,7 +13,7 @@ import (
 )
 
 func TestRemoteURL(t *testing.T) {
-	for _, ok := range []string{"https://github.com/owner/repo", "https://raw.githubusercontent.com/o/r/main/SKILL.md", "https://8.8.8.8/x"} {
+	for _, ok := range []string{"https://github.com/owner/repo", "https://GitHub.com/o/r", "https://my-host.xn--p1ai/x", "https://[2606:4700::1111]/x", "https://raw.githubusercontent.com/o/r/main/SKILL.md", "https://8.8.8.8/x"} {
 		if _, err := RemoteURL(ok); err != nil {
 			t.Errorf("RemoteURL(%q): %v", ok, err)
 		}
@@ -25,6 +25,10 @@ func TestRemoteURL(t *testing.T) {
 		"https://100.64.0.1/x", "https://192.0.0.8/x", "https://198.18.0.1/x", "https://224.0.0.1/x", "https://240.0.0.1/x",
 		"https://255.255.255.255/x", "https://[fd00::1]/x", "https://[fe80::1]/x", "https://[ff02::1]/x",
 		"https://[::ffff:127.0.0.1]/x", "https://[::ffff:10.0.0.1]/x", "https://[64:ff9b::a9fe:a9fe]/x", "https://[::]/x",
+		"https://2130706433/x", "https://0x7f.0.0.1/x", "https://127.1/x", "https://0x7f.0.0.0x1/x", "https://017700000001/x",
+		"https://github.com./o/r", "https://gith%75b.com/o/r", "https://gíthub.com/o/r", "https://github/o/r", "https://a_b.example.com/x",
+		"https://[::7f00:1]/x", "https://[64:ff9b:1::a00:1]/x", "https://[2002:7f00:1::]/x", "https://[2001:0:4136:e378:8000:63bf:3fff:fdd2]/x",
+		"https://[100::1]/x", "https://[fe80::1%25en0]/x",
 	} {
 		if _, err := RemoteURL(bad); err == nil {
 			t.Errorf("RemoteURL(%q) accepted", bad)
@@ -150,6 +154,13 @@ func TestRemoteClientRefusesNonPublicAddresses(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "not public") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestRemoteURLLowercasesHost(t *testing.T) {
+	u, err := RemoteURL("https://GitHub.COM/Owner/Repo")
+	if err != nil || u.String() != "https://github.com/Owner/Repo" {
+		t.Fatalf("%v, %v", u, err)
 	}
 }
 

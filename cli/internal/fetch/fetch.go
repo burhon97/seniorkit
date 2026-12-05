@@ -59,7 +59,37 @@ func RemoteURL(raw string) (*url.URL, error) {
 	if !remoteHostOK(u.Hostname()) {
 		return nil, fmt.Errorf("%s: only public hosts can be downloaded from (use --local for a server on this computer)", raw)
 	}
+	// One spelling of the host for every reader: Go's resolver, the pin
+	// handed to git, and curl's own parse of the URL must agree.
+	u.Host = strings.ToLower(u.Host)
+	if _, err := netip.ParseAddr(u.Hostname()); err != nil && !canonicalName(u.Hostname()) {
+		return nil, fmt.Errorf("%s: write the host as a plain lowercase name such as github.com", raw)
+	}
+	if auth, _, _ := strings.Cut(raw[strings.Index(raw, "://")+3:], "/"); strings.Contains(auth, "%") {
+		return nil, fmt.Errorf("%s: percent-encoded hosts are refused", raw)
+	}
 	return u, nil
+}
+
+var (
+	labelRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+	tldRe   = regexp.MustCompile(`^([a-z]{2,63}|xn--[a-z0-9-]{1,59})$`)
+)
+
+// canonicalName reports whether host is a DNS name in plain form: ASCII
+// labels, no trailing dot, and a top-level label of letters, so no
+// resolver can read it as a numeric address (2130706433, 0x7f.1, 127.1).
+func canonicalName(host string) bool {
+	labels := strings.Split(host, ".")
+	if len(host) > 253 || len(labels) < 2 || !tldRe.MatchString(labels[len(labels)-1]) {
+		return false
+	}
+	for _, l := range labels {
+		if !labelRe.MatchString(l) {
+			return false
+		}
+	}
+	return true
 }
 
 // LocalURL checks that raw is an http(s) URL of a server on this computer.
@@ -134,7 +164,7 @@ func public(host string) bool {
 	if err != nil {
 		return !strings.ContainsAny(host, ":%") // a name; not a malformed address
 	}
-	return publicAddr(addr)
+	return addr.Zone() == "" && publicAddr(addr)
 }
 
 // nonPublic lists the address ranges a download may not reach: this
@@ -147,7 +177,11 @@ var nonPublic = func() []netip.Prefix {
 		"0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12",
 		"192.0.0.0/24", "192.0.2.0/24", "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24",
 		"224.0.0.0/4", "240.0.0.0/4",
-		"::/128", "::1/128", "2001:db8::/32", "fe80::/10", "fec0::/10", "fc00::/7", "ff00::/8",
+		// IPv6: unspecified, loopback and IPv4-compatible (::/96), local-use
+		// NAT64, discard-only, IETF protocol assignments (Teredo included),
+		// documentation, 6to4, link-local, site-local, unique local, multicast.
+		"::/96", "64:ff9b:1::/48", "100::/64", "2001::/23", "2001:db8::/32", "2002::/16",
+		"fe80::/10", "fec0::/10", "fc00::/7", "ff00::/8",
 	} {
 		out = append(out, netip.MustParsePrefix(s))
 	}
@@ -217,6 +251,10 @@ func Repo(ctx context.Context, raw, ref string) (Result, error) {
 	args = append(args, "clone", "--depth", "1", "--no-tags", "--single-branch", "--template=", "--quiet")
 	if ref != "" {
 		args = append(args, "--branch="+ref)
+	}
+	if pin != "" && !strings.HasPrefix(u.String(), "https://"+u.Host+"/") && u.String() != "https://"+u.Host {
+		_ = os.RemoveAll(dir)
+		return Result{}, fmt.Errorf("%s: cannot pin the host", raw)
 	}
 	args = append(args, "--", u.String(), src)
 	if _, err := gitSafe(ctx, noHooks, "", args...); err != nil {
