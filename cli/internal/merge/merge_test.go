@@ -111,10 +111,21 @@ func TestActions(t *testing.T) {
 			}
 			b.WriteString(s.String())
 		}
-		r := mustMerge(t, []byte(b.String()), v1, Options{Written: []string{"intro", "stack", "security"}})
+		written := []string{"intro", "stack", "security"}
+		r := mustMerge(t, []byte(b.String()), v1, Options{Written: written})
 		if got := actions(r); got != "intro:unchanged stack:unchanged security:kept-deleted" || r.Changed() {
 			t.Fatalf("actions %s", got)
 		}
+
+		t.Run("reset puts it back in place", func(t *testing.T) {
+			r := mustMerge(t, []byte(b.String()), v1, Options{Written: written, Reset: []string{"security"}})
+			if got := actions(r); got != "intro:unchanged stack:unchanged security:create" {
+				t.Fatalf("actions %s", got)
+			}
+			if string(r.Content) != string(withUser) {
+				t.Fatalf("restored file differs:\n%s\nwant\n%s", r.Content, withUser)
+			}
+		})
 	})
 }
 
