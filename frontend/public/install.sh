@@ -29,7 +29,7 @@ main() {
     Darwin) os=darwin ;;
     Linux) os=linux ;;
     MINGW* | MSYS* | CYGWIN*)
-      fail "on Windows, download seniorkit_<version>_windows_amd64.zip from https://github.com/$REPO/releases/latest" ;;
+      fail "on Windows, run this in PowerShell instead: irm https://burhon97.github.io/seniorkit/install.ps1 | iex" ;;
     *) fail "no seniorkit build for $os: install from source with Go: go install github.com/burhon97/seniorkit/cli/cmd/seniorkit@latest" ;;
   esac
 

@@ -1,15 +1,32 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { paths, repo } from '@/shared/routes'
 import { ArrowIcon, buttonClass, CopyButton } from '@/shared/ui'
 import './landing.css'
 
-const install = `curl -fsSL https://burhon97.github.io/seniorkit/install.sh | sh
-seniorkit setup`
+const installs = {
+  unix: {
+    label: 'macOS / Linux',
+    command: `curl -fsSL https://burhon97.github.io/seniorkit/install.sh | sh
+seniorkit setup`,
+  },
+  windows: {
+    label: 'Windows',
+    command: `irm https://burhon97.github.io/seniorkit/install.ps1 | iex
+seniorkit setup`,
+  },
+} as const
+
+type System = keyof typeof installs
+
+function detectSystem(): System {
+  return typeof navigator !== 'undefined' && /Win/i.test(navigator.userAgent) ? 'windows' : 'unix'
+}
 
 const steps = [
   {
     title: 'Install the CLI',
-    text: 'One command on macOS and Linux, or go install anywhere. Free, open source, no account.',
+    text: 'One command on macOS, Linux, or Windows, or go install anywhere. Free, open source, no account.',
   },
   {
     title: 'Add it to your AI',
@@ -31,6 +48,8 @@ const commands = [
 ]
 
 export function LandingPage() {
+  const [system, setSystem] = useState<System>(detectSystem)
+  const install = installs[system].command
   return (
     <main id="main" className="sk-landing">
       <title>SeniorKit: senior-level, secure code from your AI assistant</title>
@@ -41,8 +60,23 @@ export function LandingPage() {
           SeniorKit gives Claude Code and Codex rules for your stack, a team of senior agents, and hooks that block secrets and failing
           tests before they reach your repo.
         </p>
+        <div className="sk-hero__systems" role="group" aria-label="Your system">
+          {(Object.keys(installs) as System[]).map((key) => (
+            <button
+              key={key}
+              type="button"
+              className="sk-hero__system"
+              aria-pressed={system === key}
+              onClick={() => {
+                setSystem(key)
+              }}
+            >
+              {installs[key].label}
+            </button>
+          ))}
+        </div>
         <div className="sk-hero__install">
-          <pre tabIndex={0} aria-label="Install commands">
+          <pre tabIndex={0} aria-label={`Install commands for ${installs[system].label}`}>
             <code>{install}</code>
           </pre>
           <CopyButton text={install} label="Copy" />

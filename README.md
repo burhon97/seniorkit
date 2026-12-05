@@ -19,12 +19,18 @@ Make AI coding assistants (Claude Code, OpenAI Codex) produce senior-level, secu
 ## Install
 
 ```sh
+# macOS and Linux
 curl -fsSL https://burhon97.github.io/seniorkit/install.sh | sh
 # or, with Go 1.27+:
 go install github.com/burhon97/seniorkit/cli/cmd/seniorkit@latest
 ```
 
-The install script (macOS and Linux) downloads the release for your computer, checks it against the release's checksums (and its signature when [cosign](https://docs.sigstore.dev/) is installed), and puts `seniorkit` in `~/.local/bin` without sudo. `SENIORKIT_VERSION=v0.1.0` picks a release, `SENIORKIT_INSTALL_DIR` another folder. Read it first if you like: [install.sh](frontend/public/install.sh).
+```powershell
+# Windows (PowerShell)
+irm https://burhon97.github.io/seniorkit/install.ps1 | iex
+```
+
+The install scripts download the release for your computer, check it against the release's checksums (and its signature when [cosign](https://docs.sigstore.dev/) is installed), and install without administrator rights: `seniorkit` in `~/.local/bin` on macOS and Linux, `seniorkit.exe` in `%LOCALAPPDATA%\Programs\seniorkit` on Windows, which is added to your user `PATH`. `SENIORKIT_VERSION=v0.1.0` picks a release and `SENIORKIT_INSTALL_DIR` another folder; on Windows, `SENIORKIT_NO_PATH=1` leaves `PATH` alone. Read them first if you like: [install.sh](frontend/public/install.sh), [install.ps1](frontend/public/install.ps1).
 
 Later, `seniorkit upgrade` installs the newest release, and always verifies its signature and checksum first: nothing changes unless both pass.
 
