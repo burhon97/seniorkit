@@ -571,3 +571,53 @@ func TestApplySavesStateWhenAWriteFails(t *testing.T) {
 		t.Errorf("%s failed but is in the state", last)
 	}
 }
+
+// Dropping a tool offers to take SeniorKit's hooks out of its settings. A
+// declined removal is offered again on the next run, not forgotten with the
+// host, so SeniorKit's hooks never stay behind for good.
+func TestDeclinedHookRemovalIsOfferedAgain(t *testing.T) {
+	dir := goProject(t)
+	hosts := func(agent string) []string { hs, _ := host.Parse(agent); return hs }
+	plan, err := Build(dir, Options{Hosts: hosts("both")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := plan.Apply(func(FilePlan) bool { return true }); err != nil {
+		t.Fatal(err)
+	}
+	removal := func(p *Plan) bool {
+		return slices.ContainsFunc(p.Files, func(f FilePlan) bool { return f.Path == ".codex/hooks.json" && f.Pending() })
+	}
+	for run := 1; run <= 2; run++ {
+		plan, err = Build(dir, Options{Hosts: hosts("claude")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !removal(plan) {
+			t.Fatalf("run %d: removing the Codex hooks is not offered", run)
+		}
+		if _, err := plan.Apply(func(f FilePlan) bool { return f.Path != ".codex/hooks.json" }); err != nil {
+			t.Fatal(err)
+		}
+		if data, _ := os.ReadFile(filepath.Join(dir, ".codex", "hooks.json")); !strings.Contains(string(data), "seniorkit hook") {
+			t.Fatal("declined removal removed the hooks")
+		}
+	}
+	plan, err = Build(dir, Options{Hosts: hosts("claude")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := plan.Apply(func(FilePlan) bool { return true }); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(filepath.Join(dir, ".codex", "hooks.json")); err == nil && strings.Contains(string(data), "seniorkit hook") {
+		t.Fatal("accepted removal left the hooks")
+	}
+	plan, err = Build(dir, Options{Hosts: hosts("claude")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if removal(plan) || plan.Pending() {
+		t.Fatalf("still pending after the removal: %+v", plan.Files)
+	}
+}
