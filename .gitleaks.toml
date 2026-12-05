@@ -3,13 +3,17 @@
 useDefault = true
 
 [allowlist]
-description = "Intentional test fixtures and local-dev placeholders"
+description = "Intentional test fixtures and documented examples"
+# Exact files, not folders: a real token pasted next to them is still found.
+# A new fixture that plants a fake secret is added here on purpose.
 paths = [
   # Vulnerable fixture projects plant fake secrets on purpose (S3-T1).
-  '''^testdata/fixtures/[^/]+-vuln/''',
+  '''^testdata/fixtures/go-api-vuln/internal/auth/auth\.go$''',
+  '''^testdata/fixtures/next-app-vuln/lib/config\.ts$''',
+  # The secret scanner's own test inputs.
   '''^cli/internal/secrets/testdata/''',
-  # Vendored skill doc: "don't do this" examples (AWS's documented example key).
+  # The golang-security skill's "don't do this" examples, vendored and as
+  # the Go pack's fallback copy.
   '''^\.claude/skills/golang-security/references/secrets\.md$''',
-  # The fallback skills in the packs are the same documents.
-  '''^packs/[^/]+/skills/''',
+  '''^packs/go/skills/golang-security/references/secrets\.md$''',
 ]

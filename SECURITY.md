@@ -19,3 +19,8 @@ SeniorKit runs on your machine and has no server or accounts. Relevant reports i
 - a way for a malicious repository to make `seniorkit` execute code or write outside the project,
 - secrets the secret scanner should catch but misses,
 - tampered release archives (see [verifying a release](docs/releasing.md#verifying-a-release)).
+
+## Known and accepted
+
+- The docs site (https://burhon97.github.io/seniorkit/) can be shown inside another site's frame: GitHub Pages cannot send `X-Frame-Options` or a `frame-ancestors` policy, and browsers ignore `frame-ancestors` in a `<meta>` policy. The site has no accounts, forms, or actions, so there is nothing to trick a visitor into clicking.
+- Without cosign, the install scripts check the download against the release's own `checksums.txt`. That catches a broken download, not a tampered release; install cosign, or run `seniorkit upgrade` later, to verify the signature too.
