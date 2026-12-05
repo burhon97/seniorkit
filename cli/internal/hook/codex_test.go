@@ -3,8 +3,11 @@ package hook
 import (
 	"context"
 	"encoding/json"
+	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/burhon97/seniorkit/cli/internal/settings"
 )
 
 func codexPayload(t *testing.T, root, tool string, command any) *Input {
@@ -71,5 +74,38 @@ func TestCommandText(t *testing.T) {
 	in := codexPayload(t, t.TempDir(), "exec_command", []string{"bash", "-lc", "git commit -am wip"})
 	if in.ToolName != "Bash" || in.ToolInput.Command != "git commit -am wip" {
 		t.Errorf("%+v", in)
+	}
+}
+
+// Every tool name ParseInput treats as a Codex command, or as a file change,
+// must be selected by the matchers written to .codex/hooks.json; otherwise
+// Codex never runs the hook for it.
+func TestCodexMatchersCoverParsedTools(t *testing.T) {
+	groups := settings.DesiredCodex()
+	selects := func(g settings.Group, tool string) bool {
+		return regexp.MustCompile(g.Matcher).MatchString(tool)
+	}
+	scan, commands := groups[0], groups[1]
+	shell := []string{"Bash"}
+	for name := range codexShellTools {
+		shell = append(shell, name)
+	}
+	for _, name := range shell {
+		if !selects(scan, name) || !selects(commands, name) {
+			t.Errorf("Codex shell tool %q is not matched by %q and %q", name, scan.Matcher, commands.Matcher)
+		}
+	}
+	for _, name := range []string{ApplyPatch, "Write", "Edit"} {
+		if !selects(scan, name) {
+			t.Errorf("file change %q is not matched by %q", name, scan.Matcher)
+		}
+		if selects(commands, name) {
+			t.Errorf("file change %q runs the commit and dependency hooks", name)
+		}
+	}
+	for _, name := range []string{"spawn_agent", "view_image", "mcp__x__Bash", "Bashful"} {
+		if selects(scan, name) || selects(commands, name) {
+			t.Errorf("unrelated tool %q is matched", name)
+		}
 	}
 }

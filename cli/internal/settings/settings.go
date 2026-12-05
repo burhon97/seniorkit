@@ -56,14 +56,20 @@ func Desired() []Group {
 	}
 }
 
+// codexShell matches the names Codex sends for running a command. Current
+// Codex sends every shell tool as Bash (and file edits as apply_patch, with
+// Write and Edit as matcher aliases); the other names are ones earlier Codex
+// versions used, which the hook input parser also accepts.
+const codexShell = `Bash|shell|local_shell|exec_command|unified_exec|container\.exec`
+
 // DesiredCodex returns the hook groups SeniorKit manages for Codex: file
 // changes arrive as apply_patch, commands as Bash.
 func DesiredCodex() []Group {
 	return []Group{
-		{Event: "PreToolUse", Matcher: "^(apply_patch|Bash|Edit|Write)$", Hooks: []Hook{
+		{Event: "PreToolUse", Matcher: "^(apply_patch|Edit|Write|" + codexShell + ")$", Hooks: []Hook{
 			{Command: CommandPrefix + "secret-scan", Timeout: 30},
 		}},
-		{Event: "PreToolUse", Matcher: "^Bash$", Hooks: []Hook{
+		{Event: "PreToolUse", Matcher: "^(" + codexShell + ")$", Hooks: []Hook{
 			{Command: CommandPrefix + "pre-commit", Timeout: 600},
 			{Command: CommandPrefix + "dep-audit", Timeout: 300},
 		}},
