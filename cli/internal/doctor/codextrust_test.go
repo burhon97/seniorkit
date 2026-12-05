@@ -29,8 +29,10 @@ func TestCodexTrustCheck(t *testing.T) {
 	if err := os.Mkdir(sub, 0o750); err != nil {
 		t.Fatal(err)
 	}
+	// A literal (single-quoted) key, as Codex writes it: Windows paths hold
+	// backslashes, which a basic string reads as escapes (\U...).
 	entry := func(dir, level string) string {
-		return "[projects.\"" + dir + "\"]\ntrust_level = \"" + level + "\"\n"
+		return "[projects.'" + dir + "']\ntrust_level = \"" + level + "\"\n"
 	}
 	cases := []struct {
 		name, cfg, dir string

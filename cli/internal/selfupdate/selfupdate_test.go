@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -114,7 +115,8 @@ func TestInstall(t *testing.T) {
 	if got, _ := os.ReadFile(exe); string(got) != "new binary" || res.Archive != name {
 		t.Fatalf("binary %q, result %+v", got, res)
 	}
-	if info, _ := os.Stat(exe); info.Mode().Perm()&0o100 == 0 {
+	// Windows has no executable bit: os.Stat reports 0666 for any file.
+	if info, _ := os.Stat(exe); runtime.GOOS != "windows" && info.Mode().Perm()&0o100 == 0 {
 		t.Fatalf("not executable: %v", info.Mode())
 	}
 	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(exe), ".seniorkit-new-*")); len(left) != 0 {
