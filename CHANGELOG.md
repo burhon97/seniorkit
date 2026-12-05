@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+### Fixed
+
+- **Codex hooks match every shell tool name:** checked against Codex's source, current Codex sends commands as `Bash` and file edits as `apply_patch`, so the hooks already ran. The matchers in `.codex/hooks.json` now also cover the shell tool names earlier Codex versions used (`shell`, `local_shell`, `exec_command`, `unified_exec`, `container.exec`), which the hook already understood but which never reached it. A test keeps the two lists in step. `seniorkit update` rewrites the matchers; Codex may ask you to trust the changed hooks again in `/hooks`.
+
 ## [0.1.0] - 2026-12-05
 
 The first release.
