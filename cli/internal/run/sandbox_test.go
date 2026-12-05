@@ -361,6 +361,84 @@ func TestWorktreeCommitNeedsOnlyTheWritableDirs(t *testing.T) {
 	}
 }
 
+// What the run trusts (its status and rebase scratch) is never inside, or
+// above, a folder a Codex session may write, with the default folders.
+func TestTrustedFoldersOutsideCodexWritable(t *testing.T) {
+	r, _, _ := sandboxRepo(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", "")
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("GOCACHE", "")
+	t.Setenv("GOMODCACHE", "")
+	if runtime.GOOS == "windows" {
+		t.Setenv("LocalAppData", filepath.Join(home, "AppData", "Local"))
+		t.Setenv("AppData", filepath.Join(home, "AppData", "Roaming"))
+	}
+	opts := Options{Home: home}
+	if err := opts.defaults(); err != nil {
+		t.Fatal(err)
+	}
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, state := runDirs(opts, r.Root)
+	for _, d := range []string{filepath.Join(cache, "go-build"), filepath.Join(cache, "pip"), filepath.Join(cache, "other-app"),
+		filepath.Join(home, ".npm"), filepath.Join(home, ".cache", "pnpm"), filepath.Join(base, "worktrees", "T-1"), state} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dirs, _ := codexWritable(context.Background(), r, home)
+	if err := checkTrusted([]string{state, filepath.Join(state, "rebase")}, dirs); err != nil {
+		t.Fatalf("%v\nwritable: %v", err, dirs)
+	}
+	for _, d := range dirs {
+		for _, never := range []string{cache, opts.CacheDir, filepath.Join(cache, "other-app"), filepath.Join(home, ".cache"), home} {
+			if samePath(d, never) {
+				t.Errorf("%s is writable", d)
+			}
+		}
+		if within(resolvePath(base), resolvePath(d)) {
+			t.Errorf("%s holds every task's worktree", d)
+		}
+	}
+	for _, want := range []string{filepath.Join(cache, "go-build"), filepath.Join(home, ".npm"), filepath.Join(home, ".cache", "pnpm")} {
+		if !slices.ContainsFunc(dirs, func(d string) bool { return samePath(d, want) }) {
+			t.Errorf("%s is not writable: %v", want, dirs)
+		}
+	}
+}
+
+// The run refuses to start when its own folders overlap a writable one, in
+// either direction and through a symbolic link.
+func TestCheckTrustedRefusesOverlap(t *testing.T) {
+	tmp := t.TempDir()
+	state := filepath.Join(tmp, "config", "seniorkit", "runs", "app-1")
+	if err := os.MkdirAll(state, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(tmp, "link")
+	if err := os.Symlink(filepath.Join(tmp, "config"), link); err != nil {
+		t.Skip("no symbolic links here")
+	}
+	for writable, overlaps := range map[string]bool{
+		filepath.Join(tmp, "config"): true, // above
+		state:                        true, // the same
+		filepath.Join(state, "rebase", "rebase-1", "no-hooks"): true, // inside
+		link: true, // above, through a link
+		filepath.Join(link, "seniorkit", "runs", "app-1", "x"):      true,  // inside, through a link
+		filepath.Join(tmp, "config", "seniorkit", "runs", "app-10"): false, // a sibling with the same prefix
+		filepath.Join(tmp, "cache"):                                 false,
+	} {
+		err := checkTrusted([]string{state}, []string{writable})
+		if overlaps != (err != nil) {
+			t.Errorf("%s: err = %v, want overlap %v", writable, err, overlaps)
+		}
+	}
+}
+
 func write(t *testing.T, path, body string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil { //nolint:gosec // G306: test files

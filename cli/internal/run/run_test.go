@@ -5,6 +5,7 @@ package run
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -637,6 +638,66 @@ func TestSymbolicTaskRefIsRefused(t *testing.T) {
 	}
 	if got := f.git(t, "rev-parse", "feature"); got != feature {
 		t.Errorf("feature moved:\n%s", f.git(t, "log", "--format=%s", "feature"))
+	}
+}
+
+// A Codex run whose writable folders include the run's own refuses to start.
+func TestCodexRunRefusesWritableStateFolder(t *testing.T) {
+	f := newFixture(t, oneTask)
+	f.opts.Agent = Codex{Bin: "codex", Writable: []string{f.opts.ConfigDir}}
+	if _, err := Preview(t.Context(), f.opts); err == nil || !strings.Contains(err.Error(), "refusing to run") {
+		t.Fatalf("err = %v", err)
+	}
+	f.opts.Agent = Codex{Bin: "codex", Writable: []string{t.TempDir()}}
+	if _, err := Preview(t.Context(), f.opts); err != nil && strings.Contains(err.Error(), "refusing to run") {
+		t.Fatalf("refused without an overlap: %v", err)
+	}
+}
+
+// The run's status lives outside the cache folder where the worktrees are.
+func TestRunStateIsOutsideTheCache(t *testing.T) {
+	f := newFixture(t, oneTask)
+	if s := statuses(f.run(t)); s["T-1"] != StatusMerged {
+		t.Fatalf("statuses %v", s)
+	}
+	base, state := runDirs(f.opts, f.git(t, "rev-parse", "--show-toplevel"))
+	if _, err := os.Stat(filepath.Join(state, "status.json")); err != nil {
+		t.Errorf("no status in %s: %v", state, err)
+	}
+	if _, err := os.Stat(filepath.Join(base, "status.json")); err == nil {
+		t.Errorf("status written to the cache folder %s", base)
+	}
+}
+
+// A status left by an older version in the cache folder, which sessions
+// could write, is read only for what it cannot misuse.
+func TestLegacyStatusIsSanitized(t *testing.T) {
+	f := newFixture(t, oneTask)
+	base, _ := runDirs(f.opts, f.git(t, "rev-parse", "--show-toplevel"))
+	old := Report{PID: os.Getpid(), Active: true, Tasks: []*TaskRun{
+		{Task: Task{ID: "T-1"}, Status: StatusPaused, Branch: "main", Dir: "/", Start: "abc"},
+		{Task: Task{ID: "../x"}, Status: StatusPaused, Dir: "/"},
+	}}
+	data, err := json.Marshal(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(base, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(base, "status.json"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := newRunner(t.Context(), f.opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.runs) != 1 || r.runs["T-1"] == nil {
+		t.Fatalf("runs %v", r.runs)
+	}
+	got := r.runs["T-1"]
+	if got.Branch != "seniorkit/run/T-1" || got.Dir != filepath.Join(base, "worktrees", "T-1") || got.Start != "" || got.Status != StatusPaused {
+		t.Errorf("legacy task read as %+v", got)
 	}
 }
 

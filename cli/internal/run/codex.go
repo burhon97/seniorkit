@@ -25,8 +25,8 @@ type Codex struct {
 	// Home is the Codex home ($CODEX_HOME, else ~/.codex); empty finds it.
 	Home string
 	// Writable are extra folders the sandbox lets every session write: the
-	// git folders a commit from a worktree writes (objects, refs, logs) and
-	// package caches.
+	// git folders a commit from a worktree writes (objects, the task
+	// branches' refs and reflogs) and the package and build tools' caches.
 	Writable []string
 	// GitCommon is the repository's shared git folder. When set, each
 	// session may also write its own worktree's metadata folder there, once

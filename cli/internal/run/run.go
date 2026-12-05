@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -136,8 +137,8 @@ type Options struct {
 	Claude    Claude
 	// Agent runs the tasks: Claude Code or Codex; nil uses Claude.
 	Agent     Agent
-	CacheDir  string // worktrees, logs, status; default the user cache dir
-	ConfigDir string // the cost history; default the user config dir
+	CacheDir  string // worktrees and logs; default the user cache dir
+	ConfigDir string // the cost history and each run's status; default the user config dir
 	Home      string
 	Progress  io.Writer
 	Now       func() time.Time
@@ -224,7 +225,8 @@ type runner struct {
 	repo    repo
 	st      *state.State
 	scopes  []detect.Workspace
-	base    string
+	base    string // worktrees and logs, which sessions write
+	state   string // status, lock, rebase scratch: nothing a session can write
 	hist    *History
 	report  *Report
 	runs    map[string]*TaskRun
@@ -319,9 +321,13 @@ func newRunner(ctx context.Context, opts Options) (*runner, error) {
 	if len(scopes) == 0 {
 		scopes = []detect.Workspace{{Facets: st.Facets}}
 	}
-	sum := sha256.Sum256([]byte(rp.Root))
-	base := filepath.Join(opts.CacheDir, "runs", filepath.Base(rp.Root)+"-"+hex.EncodeToString(sum[:4]))
-	r := &runner{opts: opts, repo: rp, st: st, scopes: scopes, base: base,
+	base, stateDir := runDirs(opts, rp.Root)
+	if c, ok := opts.Agent.(Codex); ok {
+		if err := checkTrusted([]string{stateDir}, append(slices.Clone(c.Writable), filepath.Join(base, "worktrees"))); err != nil {
+			return nil, err
+		}
+	}
+	r := &runner{opts: opts, repo: rp, st: st, scopes: scopes, base: base, state: stateDir,
 		hist: LoadHistory(filepath.Join(opts.ConfigDir, "run-history.json")),
 		runs: map[string]*TaskRun{}, workers: map[string]*worker{}, routing: routing, summaries: map[string]string{}}
 	if r.mapCfg, err = codemap.LoadConfig(rp.Root); err != nil {
@@ -346,7 +352,7 @@ func newRunner(ctx context.Context, opts Options) (*runner, error) {
 	if size, ok := checkoutSize(rp.Root, 5*time.Second); ok && size > 0 {
 		r.overhead.Disk = size + size/10
 	}
-	if prev, err := LoadReport(base); err == nil {
+	if prev, err := r.loadReport(); err == nil {
 		for _, t := range prev.Tasks {
 			if t.Status == StatusRunning {
 				t.Status, t.Message = StatusPaused, "the previous run stopped while it was running"
@@ -481,10 +487,22 @@ func codexWritable(ctx context.Context, rp repo, home string) (dirs []string, co
 			}
 		}
 	}
-	cache, _ := os.UserCacheDir()
-	for _, d := range []string{cache, filepath.Join(home, ".npm"), filepath.Join(home, ".cache"), filepath.Join(home, ".yarn"),
+	// Only the package and build tools' own cache folders, never the whole
+	// user cache folder: SeniorKit keeps the worktrees there, and other
+	// programs keep what they trust.
+	candidates := []string{filepath.Join(home, ".npm"), filepath.Join(home, ".yarn"),
 		filepath.Join(home, ".bun"), filepath.Join(home, ".local", "share", "pnpm"), filepath.Join(home, "Library", "pnpm"),
-		filepath.Join(home, "go", "pkg"), os.Getenv("GOMODCACHE"), os.Getenv("GOCACHE")} {
+		filepath.Join(home, "go", "pkg"), os.Getenv("GOMODCACHE"), os.Getenv("GOCACHE")}
+	caches := []string{filepath.Join(home, ".cache")}
+	if cache, err := os.UserCacheDir(); err == nil && cache != caches[0] {
+		caches = append(caches, cache)
+	}
+	for _, cache := range caches {
+		for _, tool := range toolCaches {
+			candidates = append(candidates, filepath.Join(cache, tool))
+		}
+	}
+	for _, d := range candidates {
 		if d == "" || slices.Contains(dirs, d) {
 			continue
 		}
@@ -494,6 +512,11 @@ func codexWritable(ctx context.Context, rp repo, home string) (dirs []string, co
 	}
 	return dirs, common
 }
+
+// toolCaches are the folders in the user cache folder that package managers,
+// build tools, and test browsers write while a task installs and builds.
+var toolCaches = []string{"go-build", "golangci-lint", "pip", "pypoetry", "uv", "pnpm", "yarn", "Yarn", "node-gyp",
+	"ms-playwright", "Cypress", "puppeteer", "deno", "prisma", "typescript", "turbo", "next-swc", "electron"}
 
 // probe reads the usage left. For Codex it first asks the app server,
 // which also lists the models the account offers and its plan; older Codex
@@ -686,7 +709,7 @@ func Preview(ctx context.Context, opts Options) (*Report, error) {
 	}
 	r.report.Selection = r.selectNow(ctx, cands, nil, Cost{})
 	r.report.Tasks = r.sortedRuns()
-	if prev, err := LoadReport(r.base); err == nil && prev.PID != 0 && alive(prev.PID) && prev.Active {
+	if prev, err := r.loadReport(); err == nil && prev.PID != 0 && alive(prev.PID) && prev.Active {
 		r.report.PID, r.report.Active = prev.PID, true
 	}
 	return r.report, nil
@@ -1199,7 +1222,7 @@ func (r *runner) merge(ctx context.Context, w *worker) {
 	// The rebased commit is both scanned and merged: the branch name could
 	// point elsewhere a moment later, or be read by git as something other
 	// than a branch.
-	tip, err := r.repo.rebaseTask(ctx, run.Branch, proposal, run.Start, filepath.Join(r.base, "rebase"))
+	tip, err := r.repo.rebaseTask(ctx, run.Branch, proposal, run.Start, filepath.Join(r.state, "rebase"))
 	if err != nil {
 		status := StatusFailed
 		if errors.Is(err, errConflict) {
@@ -1461,20 +1484,20 @@ func (r *runner) save() {
 	if err != nil {
 		return
 	}
-	if err := os.MkdirAll(r.base, 0o700); err != nil {
+	if err := os.MkdirAll(r.state, 0o700); err != nil {
 		return
 	}
-	tmp := filepath.Join(r.base, "status.json.tmp")
+	tmp := filepath.Join(r.state, "status.json.tmp")
 	if os.WriteFile(tmp, append(data, '\n'), 0o600) == nil {
-		_ = os.Rename(tmp, filepath.Join(r.base, "status.json"))
+		_ = os.Rename(tmp, filepath.Join(r.state, "status.json"))
 	}
 }
 
 func (r *runner) lock() (func(), error) {
-	if err := os.MkdirAll(r.base, 0o700); err != nil {
+	if err := os.MkdirAll(r.state, 0o700); err != nil {
 		return nil, err
 	}
-	path := filepath.Join(r.base, "run.lock")
+	path := filepath.Join(r.state, "run.lock")
 	if data, err := os.ReadFile(path); err == nil { //nolint:gosec // G304: SeniorKit's own lock file
 		if pid, _ := strconv.Atoi(strings.TrimSpace(string(data))); pid != os.Getpid() && alive(pid) {
 			return nil, fmt.Errorf("a run is already going (process %d); see `seniorkit run --status`", pid)
@@ -1484,6 +1507,89 @@ func (r *runner) lock() (func(), error) {
 		return nil, err
 	}
 	return func() { _ = os.Remove(path) }, nil
+}
+
+// runDirs returns where a run of the project at root keeps what its
+// sessions write (worktrees, logs) and what only the run writes (status,
+// lock, rebase scratch).
+func runDirs(opts Options, root string) (base, state string) {
+	sum := sha256.Sum256([]byte(root))
+	name := filepath.Base(root) + "-" + hex.EncodeToString(sum[:4])
+	return filepath.Join(opts.CacheDir, "runs", name), filepath.Join(opts.ConfigDir, "runs", name)
+}
+
+// loadReport reads the last run's status. A run before this version kept it
+// with the worktrees, in a folder sessions could write: it is read from there
+// only if there is none yet, and only for what it cannot misuse (each task's
+// branch and worktree are derived from its id again, and its start dropped).
+func (r *runner) loadReport() (*Report, error) {
+	rep, err := LoadReport(r.state)
+	if !errors.Is(err, os.ErrNotExist) {
+		return rep, err
+	}
+	if rep, err = LoadReport(r.base); err != nil {
+		return nil, err
+	}
+	rep.PID, rep.Active = 0, false
+	tasks := rep.Tasks[:0]
+	for _, t := range rep.Tasks {
+		if !legacyIDRe.MatchString(t.ID) {
+			continue
+		}
+		t.Branch, t.Dir, t.Start = taskBranchPrefix+t.ID, filepath.Join(r.base, "worktrees", t.ID), ""
+		tasks = append(tasks, t)
+	}
+	rep.Tasks = tasks
+	return rep, nil
+}
+
+var legacyIDRe = regexp.MustCompile(`^T-\d+$`)
+
+// checkTrusted refuses a run whose own folders (status and rebase scratch)
+// are inside, or contain, a folder a session may write: a session could then
+// change what the run reads back, or plant a hook the run's git would run.
+// Paths are compared with their symbolic links resolved (on macOS /var is
+// /private/var), so a link cannot hide an overlap.
+func checkTrusted(trusted, writable []string) error {
+	for _, t := range trusted {
+		rt := resolvePath(t)
+		for _, w := range writable {
+			if w == "" {
+				continue
+			}
+			rw := resolvePath(w)
+			if within(rt, rw) || within(rw, rt) {
+				return fmt.Errorf("refusing to run: SeniorKit keeps the run's own files in %s, which overlaps %s, a folder Codex tasks may write; set XDG_CONFIG_HOME (or the config folder) elsewhere", t, w)
+			}
+		}
+	}
+	return nil
+}
+
+// resolvePath makes p absolute with its symbolic links resolved, as far as
+// it exists; the rest is appended as it is.
+func resolvePath(p string) string {
+	if abs, err := filepath.Abs(p); err == nil {
+		p = abs
+	}
+	rest := ""
+	for {
+		if real, err := filepath.EvalSymlinks(p); err == nil {
+			return filepath.Join(real, rest)
+		}
+		parent := filepath.Dir(p)
+		if parent == p {
+			return filepath.Join(p, rest)
+		}
+		rest = filepath.Join(filepath.Base(p), rest)
+		p = parent
+	}
+}
+
+// within reports whether path is dir or inside it.
+func within(path, dir string) bool {
+	rel, err := filepath.Rel(dir, path)
+	return err == nil && !filepath.IsAbs(rel) && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // LoadReport reads the last run's status for the project whose run
@@ -1509,7 +1615,7 @@ func StatusOf(ctx context.Context, opts Options) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	rep, err := LoadReport(r.base)
+	rep, err := r.loadReport()
 	if err != nil {
 		return nil, errors.New("no run yet in this project")
 	}
