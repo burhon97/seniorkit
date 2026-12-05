@@ -13,6 +13,7 @@ import (
 
 	"github.com/burhon97/seniorkit/cli/internal/host"
 	"github.com/burhon97/seniorkit/cli/internal/merge"
+	"github.com/burhon97/seniorkit/cli/internal/state"
 )
 
 func goProject(t *testing.T) string {
@@ -520,5 +521,53 @@ func TestApplyWritesNothingWhenAFolderIsReadOnly(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
 			t.Errorf("%s exists after a failed apply", name)
 		}
+	}
+}
+
+// A write that fails partway through Apply still saves the state of the
+// files written before it, so they keep getting updates instead of looking
+// like the user's own edits.
+func TestApplySavesStateWhenAWriteFails(t *testing.T) {
+	dir := goProject(t)
+	plan, err := Build(dir, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pending []string
+	for _, f := range plan.Files {
+		if f.Pending() {
+			pending = append(pending, f.Path)
+		}
+	}
+	if len(pending) < 3 {
+		t.Fatalf("want several files to write, got %v", pending)
+	}
+	last := pending[len(pending)-1]
+	written, err := plan.Apply(func(f FilePlan) bool {
+		if f.Path == last { // a non-empty folder in its place: the rename fails
+			blocker := filepath.Join(dir, filepath.FromSlash(last), "x")
+			if err := os.MkdirAll(blocker, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return true
+	})
+	if err == nil {
+		t.Fatal("Apply did not fail")
+	}
+	if !slices.Equal(written, pending[:len(pending)-1]) {
+		t.Fatalf("wrote %v, want %v", written, pending[:len(pending)-1])
+	}
+	st, err := state.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range written {
+		if _, ok := st.Files[p]; !ok {
+			t.Errorf("%s was written but is not in the state", p)
+		}
+	}
+	if _, ok := st.Files[last]; ok {
+		t.Errorf("%s failed but is in the state", last)
 	}
 }

@@ -934,7 +934,8 @@ func (p *Plan) Conflicts() []string {
 }
 
 // Apply writes the files for which approve returns true, then the state
-// file. It returns the paths written or deleted. It first checks that every
+// file. It returns the paths written or deleted. When a write fails, the
+// state still records the files written before it. It first checks that every
 // folder it may write to is writable, so a read-only folder (a sandbox's)
 // stops it before any file changes instead of leaving a half-applied setup.
 func (p *Plan) Apply(approve func(FilePlan) bool) ([]string, error) {
@@ -947,6 +948,13 @@ func (p *Plan) Apply(approve func(FilePlan) bool) ([]string, error) {
 			continue
 		}
 		if err := f.write(); err != nil {
+			// Save what was written: without a state entry, those files
+			// would look like the user's own edits and stop updating.
+			if len(written) > 0 {
+				if serr := p.state.Save(p.Root); serr != nil {
+					err = errors.Join(err, fmt.Errorf("save %s: %w", state.Path, serr))
+				}
+			}
 			return written, err
 		}
 		written = append(written, f.Path)
