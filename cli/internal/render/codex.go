@@ -3,6 +3,8 @@ package render
 import (
 	"regexp"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // CodexAgent converts a Claude Code agent the user installed (Markdown with
@@ -45,25 +47,46 @@ func codexAgent(md string) []byte {
 
 func codexAgentWith(md, header string) []byte {
 	front, body := splitFrontmatter(md)
-	var name, desc string
-	for line := range strings.SplitSeq(front, "\n") {
-		k, v, ok := strings.Cut(line, ":")
-		if !ok {
-			continue
-		}
-		switch strings.TrimSpace(k) {
-		case "name":
-			name = strings.TrimSpace(v)
-		case "description":
-			desc = strings.TrimSpace(v)
-		}
-	}
+	name, desc := frontmatterFields(front)
 	var b strings.Builder
 	b.WriteString(header)
 	b.WriteString("name = " + tomlString(name) + "\n")
 	b.WriteString("description = " + tomlString(desc) + "\n")
 	b.WriteString("developer_instructions = " + tomlMultiline(strings.TrimLeft(body, "\n")) + "\n")
 	return []byte(b.String())
+}
+
+// frontmatterFields reads name and description from YAML frontmatter.
+// Frontmatter that is not valid YAML (an unquoted description holding
+// ": ") is read line by line, top-level keys only and the first one
+// winning, so a line inside a multi-line description such as
+// "  name: backend-reviewer" cannot rename the agent.
+func frontmatterFields(front string) (name, desc string) {
+	var doc struct {
+		Name        string `yaml:"name"`
+		Description string `yaml:"description"`
+	}
+	if err := yaml.Unmarshal([]byte(front), &doc); err == nil {
+		return strings.TrimSpace(doc.Name), strings.TrimSpace(doc.Description)
+	}
+	seen := map[string]bool{}
+	for line := range strings.SplitSeq(front, "\n") {
+		if line == "" || line[0] == ' ' || line[0] == '\t' {
+			continue
+		}
+		k, v, ok := strings.Cut(line, ":")
+		if !ok || seen[k] {
+			continue
+		}
+		seen[k] = true
+		switch k {
+		case "name":
+			name = strings.TrimSpace(v)
+		case "description":
+			desc = strings.TrimSpace(v)
+		}
+	}
+	return name, desc
 }
 
 // splitFrontmatter returns the YAML frontmatter and the rest of md.

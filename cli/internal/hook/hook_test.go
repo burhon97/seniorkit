@@ -177,6 +177,21 @@ func TestParseCommit(t *testing.T) {
 		"echo \"`git commit -am x`\"":                         {All: true},
 		`x="$(true; git commit -m x)"`:                        {},
 		"git commit -m \"$(cat <<EOF\nfix: a thing\nEOF\n)\"": {},
+		`git -c alias.x=commit x -m m`:                        {},
+		`git -c alias.ci='commit -a' ci -m m`:                 {All: true},
+		`git -c alias.c='!git commit' c -m m`:                 {},
+		`git -c alias.a=add a . && git commit -m m`:           {AddAll: true},
+		`git -c alias.l=log l --oneline`:                      nil,
+		`git -c alias.c='!git commit -a' c`:                   {All: true},
+		`git -c alias.c='!f() { git commit; }; f' c`:          {},
+		`git -c alias.X=commit x -m m`:                        {},
+		`git -c alias.ci=commit CI -m m`:                      {},
+		`git -c alias.a=ci -c alias.ci='commit -a' a -m m`:    {All: true},
+		`git -c alias.s='-C sub commit' s -m m`:               {},
+		`git --config-env=alias.x=CMD x -m m`:                 {},
+		`git --config-env alias.x=CMD x`:                      {},
+		`git -c alias.x=x x`:                                  {},
+		`git -c alias.x=log --config-env=alias.y=V x`:         nil,
 		`echo 'sh -c "git commit"'`:                           nil,
 		`git log --grep commit`:                               nil,
 	} {
@@ -581,5 +596,35 @@ func TestPreCommitSkipsNpxToolNotInstalled(t *testing.T) {
 		if !nodeBinExists(filepath.Join(root), "sub/dir", "x") {
 			t.Fatal("hoisted node_modules/.bin not found from a subdirectory")
 		}
+	}
+}
+
+// An allowlist that cannot be used never turns the scanner off: the scan
+// runs with no allowlist entries, which only blocks more, and says so.
+func TestSecretScanWithInvalidAllowlist(t *testing.T) {
+	t.Setenv("CLAUDE_PROJECT_DIR", "")
+	for name, allow := range map[string]string{
+		"bad yaml":  "allow: [\n",
+		"no reason": "allow:\n  - path: src/config.ts\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(root, ".seniorkit"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(root, ".seniorkit", "secrets-allow.yaml"), []byte(allow), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			res := SecretScan(context.Background(), payload(t, "write.json", root, awsKey))
+			if !res.Blocked {
+				t.Fatalf("secret not blocked with an invalid allowlist: %+v", res)
+			}
+			if len(res.Warnings) == 0 || !strings.Contains(res.Warnings[0], "secrets-allow.yaml") {
+				t.Fatalf("no warning about the allowlist: %+v", res.Warnings)
+			}
+			if clean := SecretScan(context.Background(), payload(t, "write.json", root, "process.env.KEY")); clean.Blocked {
+				t.Fatalf("clean content blocked: %s", clean.Reason)
+			}
+		})
 	}
 }

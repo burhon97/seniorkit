@@ -95,6 +95,18 @@ func (m *Model) Select(applied []string, facets map[string][]string, target stri
 		}
 		out = append(out, r)
 	}
+	// A pack's "run the ... commands above" rule needs commands above it: a
+	// package.json without test, lint, or typecheck scripts lists none.
+	verify := func(r *Rule) bool {
+		return r.Section == "commands" && strings.HasSuffix(r.ID, ".commands.verify") && strings.Contains(r.Text, " above")
+	}
+	listed := map[string]bool{}
+	for _, r := range out {
+		if r.Section == "commands" && !verify(r) {
+			listed[r.Pack] = true
+		}
+	}
+	out = slices.DeleteFunc(out, func(r *Rule) bool { return verify(r) && !listed[r.Pack] })
 	slices.SortFunc(out, func(a, b *Rule) int {
 		if c := slices.Index(Sections, a.Section) - slices.Index(Sections, b.Section); c != 0 {
 			return c

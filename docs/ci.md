@@ -17,7 +17,7 @@ In SARIF, each check is a rule with its fix as the help text. Severity maps to t
 
 ## Gates
 
-Both gates exit with code 4, so a CI step fails.
+Both gates exit with code 4, so a CI step fails. With either gate set, a check that failed to run (its error is in the report) exits 1 instead: its findings are missing, so the score cannot be trusted.
 
 - `--fail-under N` fails when the overall score is below N.
 - `--fail-on-new SEVERITY` fails when a finding at or above that severity (`critical`, `high`, `medium`, or `low`) is new. Without a baseline every finding counts as new, so this is a plain "no medium or worse" gate. Experimental checks never fail it.

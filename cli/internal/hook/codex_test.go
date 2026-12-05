@@ -60,14 +60,30 @@ func TestSecretScanCodex(t *testing.T) {
 
 func TestCommandText(t *testing.T) {
 	for raw, want := range map[string]string{
-		`"git commit -m x"`:                "git commit -m x",
-		`["bash","-lc","git commit -m x"]`: "git commit -m x",
-		`["git","commit","-m","x"]`:        "git commit -m x",
-		`42`:                               "",
-		``:                                 "",
+		`"git commit -m x"`:                       "git commit -m x",
+		`["bash","-lc","git commit -m x"]`:        "git commit -m x",
+		`["git","commit","-m","x"]`:               "git commit -m x",
+		`["bash","-c","git commit -m x","bash"]`:  "git commit -m x",
+		`["/bin/sh","-e","-c","git commit -m x"]`: "git commit -m x",
+		`["git","-c","alias.x=commit","x"]`:       "git -c alias.x=commit x",
+		`["env","bash","-c","git commit -m x"]`:   "env bash -c 'git commit -m x'",
+		`["xargs","sh","-c","echo 'a b'"]`:        `xargs sh -c 'echo '\''a b'\'''`,
+		`42`:                                      "",
+		``:                                        "",
 	} {
 		if got := commandText(json.RawMessage(raw)); got != want {
 			t.Errorf("%s: got %q, want %q", raw, got, want)
+		}
+	}
+	// A script passed on by another program is still read as a script.
+	for _, argv := range [][]string{
+		{"env", "bash", "-c", "git commit -am wip"},
+		{"/usr/bin/env", "sh", "-c", "git add . && git commit -am wip"},
+		{"timeout", "60", "bash", "-lc", "git commit -am wip"},
+	} {
+		in := codexPayload(t, t.TempDir(), "exec_command", argv)
+		if c, ok := ParseCommit(in.ToolInput.Command); !ok || !c.All {
+			t.Errorf("%q: commit not seen in %q", argv, in.ToolInput.Command)
 		}
 	}
 	// Codex's shell tools count as Bash, so the commit checks run.

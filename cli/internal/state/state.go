@@ -83,17 +83,14 @@ func Load(root string) (*State, error) {
 	return &s, nil
 }
 
-// Save writes the state under root atomically.
+// Save writes the state under root atomically, inside root only: a
+// committed .seniorkit symlink that leaves the project is refused.
 func (s *State) Save(root string) error {
-	p := filepath.Join(root, Path)
-	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
-		return fmt.Errorf("create %s: %w", filepath.Dir(p), err)
-	}
 	data, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return err
 	}
-	return fsx.WriteFileAtomic(p, append(data, '\n'), 0o644)
+	return fsx.WriteFileAtomicIn(root, Path, append(data, '\n'), 0o644)
 }
 
 // localPath reports whether p is a clean, slash-separated path that stays

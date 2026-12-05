@@ -13,11 +13,14 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/burhon97/seniorkit/cli/internal/fsx"
 )
 
 // Audience values.
@@ -136,31 +139,32 @@ func Set(root, v string, local bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	path := filepath.Join(root, filepath.FromSlash(LocalPath))
-	if !local {
-		if path, err = UserPath(); err != nil {
-			return "", err
-		}
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+	data, err := yaml.Marshal(file{Audience: n})
+	if err != nil {
 		return "", err
 	}
 	if local {
-		if err := ignoreLocal(filepath.Dir(path)); err != nil {
+		// Written inside the project only: a committed .seniorkit or
+		// local.yaml symlink cannot send the write elsewhere.
+		if err := ignoreLocal(root); err != nil {
 			return "", err
 		}
+		return filepath.Join(root, filepath.FromSlash(LocalPath)), fsx.WriteFileAtomicIn(root, LocalPath, data, 0o600)
 	}
-	data, err := yaml.Marshal(file{Audience: n})
+	path, err := UserPath()
 	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return "", err
 	}
 	return path, os.WriteFile(path, data, 0o600)
 }
 
 // ignoreLocal makes sure .seniorkit/.gitignore lists local.yaml.
-func ignoreLocal(dir string) error {
-	p := filepath.Join(dir, ".gitignore")
-	data, err := os.ReadFile(p) //nolint:gosec // G304: fixed path in the project
+func ignoreLocal(root string) error {
+	rel := path.Join(path.Dir(LocalPath), ".gitignore")
+	data, err := fsx.ReadFileIn(root, rel)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -174,7 +178,7 @@ func ignoreLocal(dir string) error {
 		data = append(data, '\n')
 	}
 	data = append(data, name+"\n"...)
-	return os.WriteFile(p, data, 0o644) //nolint:gosec // G306: a .gitignore is meant to be readable
+	return fsx.WriteFileAtomicIn(root, rel, data, 0o644)
 }
 
 // always holds in every mode: the decisions a user must make themselves.

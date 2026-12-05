@@ -59,6 +59,42 @@ func TestSelectFiltersAndOrders(t *testing.T) {
 	}
 }
 
+// A pack's "run the commands above" rule is left out when the pack lists no
+// command, so the commands block never points at commands that are not there.
+// Another pack's commands do not count, and a verify rule that names its
+// commands itself (no "above") stays.
+func TestVerifyRuleNeedsCommandsAbove(t *testing.T) {
+	ts := testPack("ts", []string{"script"},
+		pack.Rule{ID: "ts.commands.test", Section: "commands", Level: "info", Text: "Test: npm test", When: `script == "test"`},
+		pack.Rule{ID: "ts.commands.verify", Section: "commands", Level: "must", Text: "Run the lint and test commands above."},
+		pack.Rule{ID: "ts.security.a", Section: "security", Level: "must", Text: "a"},
+	)
+	rs := testPack("rs", nil,
+		pack.Rule{ID: "rs.commands.verify", Section: "commands", Level: "must", Text: "Run Clippy and the tests."},
+	)
+	gp := testPack("go", nil,
+		pack.Rule{ID: "go.commands.test", Section: "commands", Level: "info", Text: "Test: go test ./..."},
+	)
+	m, err := New([]*pack.Pack{ts, rs, gp})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		packs  []string
+		facets map[string][]string
+		want   string
+	}{
+		{[]string{"ts"}, nil, "ts.security.a"},
+		{[]string{"ts"}, map[string][]string{"script": {"test"}}, "ts.commands.test,ts.commands.verify,ts.security.a"},
+		{[]string{"ts", "go"}, nil, "go.commands.test,ts.security.a"},
+		{[]string{"rs"}, nil, "rs.commands.verify"},
+	} {
+		if got := ids(m.Select(tc.packs, tc.facets, TargetClaude)); got != tc.want {
+			t.Errorf("%v %v:\n got %s\nwant %s", tc.packs, tc.facets, got, tc.want)
+		}
+	}
+}
+
 func TestNewRejects(t *testing.T) {
 	tests := []struct {
 		name  string

@@ -79,6 +79,7 @@ rules:
 - Every rule must be concrete and checkable. "Write clean code" is rejected in review; "Wrap errors with `%w` and context" is accepted.
 - Rules render in declaration order within a section. Put the most important rule first.
 - `text` is a Go template with these helpers: `facet "name"` (the joined values), `has "name" "value"`, `run "script"` (the project's command for a package script, using the detected JavaScript package manager), `py "tool args"` (a Python tool run in the project environment: `uv run`, `poetry run`, `pdm run`, `pipenv run`, or `python -m`), and `jvm "maven args" "gradle args"` (a Java build goal with the detected tool, through `./mvnw` or `./gradlew` when the wrapper is committed, else `mvn` or `gradle`; it reads the `build` and `wrapper` facets).
+- A rule with id `<pack>.commands.verify` whose text points at the commands "above" renders only when another `commands` rule of the same pack does, so a project with no test, lint, or build command is not told to run the commands above.
 - `when` is a facet expression: `orm`, `!orm`, `framework == "next"`, `framework != "next"`, `orm in ["prisma", "drizzle"]`, combined with `&&`, `||`, and parentheses. Referencing a facet that no pack declares is a load error, so a typo cannot silently disable a rule.
 
 ### `verify` and `dep_audit`: what the hooks run

@@ -46,6 +46,27 @@ var (
 // agent reads. Anything else (scripts, binaries) can act, so it needs a yes.
 var docExt = map[string]bool{".md": true, ".txt": true, ".json": true, ".yaml": true, ".yml": true, ".toml": true, "": true}
 
+// inScriptDir reports a file without an extension in a scripts/ or bin/
+// folder: an executable, whatever it starts with.
+func inScriptDir(p string) bool {
+	if path.Ext(p) != "" {
+		return false
+	}
+	for _, d := range strings.Split(path.Dir(p), "/") {
+		if strings.EqualFold(d, "scripts") || strings.EqualFold(d, "bin") {
+			return true
+		}
+	}
+	return false
+}
+
+// shebang reports a file that starts with #!, after an optional UTF-8 byte
+// order mark and leading whitespace.
+func shebang(data []byte) bool {
+	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
+	return bytes.HasPrefix(bytes.TrimLeft(data, " \t\r\n"), []byte("#!"))
+}
+
 // skipDirs are never part of an installed skill.
 var skipDirs = map[string]bool{".git": true, "node_modules": true, "evals": true, ".github": true}
 
@@ -104,6 +125,17 @@ func Add(o Options) (*Result, error) {
 	}
 	if err := trim(files, o.RemoveLines); err != nil {
 		return nil, err
+	}
+	// A file without an extension can still be a script (#!/bin/sh). It is
+	// judged by what would be installed, after the trims.
+	if !o.WithScripts {
+		files = slices.DeleteFunc(files, func(f file) bool {
+			if !shebang(f.data) {
+				return false
+			}
+			skipped = append(skipped, f.rel+" (a script; --with-scripts installs it)")
+			return true
+		})
 	}
 	i := slices.IndexFunc(files, func(f file) bool { return f.rel == "SKILL.md" })
 	if i < 0 {
@@ -190,7 +222,7 @@ func collect(o Options) (files []file, skipped []string, err error) {
 		case slices.ContainsFunc(o.Exclude, func(g string) bool { return matches(g, p) }):
 			skipped = append(skipped, p+" (excluded)")
 			return nil
-		case !o.WithScripts && !docExt[strings.ToLower(path.Ext(p))]:
+		case !o.WithScripts && (!docExt[strings.ToLower(path.Ext(p))] || inScriptDir(p)):
 			skipped = append(skipped, p+" (not a document; --with-scripts installs it)")
 			return nil
 		}

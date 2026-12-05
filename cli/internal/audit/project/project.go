@@ -105,8 +105,26 @@ func Audit(ctx context.Context, root string, opts Options) (*audit.Report, error
 		return nil, err
 	}
 	t := now()
+	// Fingerprints are taken before suppression: two findings on identical
+	// lines are told apart by a counter, and suppressing one of them must
+	// not shift the other's, or it would match the wrong baseline entry.
+	audit.Fingerprint(res.Findings, idx)
 	kept, suppressed := sup.Apply(res.Findings, idx, t)
-	audit.Fingerprint(kept, idx)
+	// The findings Apply adds itself (expired suppressions) get theirs
+	// among themselves.
+	var added []audit.Finding
+	for _, f := range kept {
+		if f.Fingerprint == "" {
+			added = append(added, f)
+		}
+	}
+	audit.Fingerprint(added, idx)
+	for i, j := 0, 0; i < len(kept) && j < len(added); i++ {
+		if kept[i].Fingerprint == "" {
+			kept[i].Fingerprint = added[j].Fingerprint
+			j++
+		}
+	}
 	rep := audit.NewReport(opts.ToolVersion, t.UTC().Format(time.RFC3339), det, res, kept, suppressed)
 	rep.Index = idx
 	return rep, nil

@@ -120,3 +120,24 @@ func TestAuditBaselineGate(t *testing.T) {
 		}
 	}
 }
+
+// A check that failed to run has no findings and so raises the score: with a
+// CI gate set the audit fails instead of passing on it; without one it warns.
+func TestAuditGateFailsWhenACheckCannotRun(t *testing.T) {
+	dir := goProject(t)
+	if err := os.MkdirAll(filepath.Join(dir, ".seniorkit"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".seniorkit", "secrets-allow.yaml"), []byte("allow: [\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := execute(t, "", "audit", "--dir", dir); err != nil {
+		t.Fatalf("without a gate: %v\n%s", err, out)
+	}
+	for _, gate := range [][]string{{"--fail-under", "1"}, {"--fail-on-new", "critical"}} {
+		out, err := execute(t, "", append([]string{"audit", "--dir", dir}, gate...)...)
+		if exitCode(err) != ExitFailure || !strings.Contains(out, "failed to run") || !strings.Contains(out, "security.hardcoded-secret") {
+			t.Errorf("%v: exit %d\n%s", gate, exitCode(err), out)
+		}
+	}
+}

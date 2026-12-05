@@ -180,3 +180,49 @@ func TestBaselineRoundTrip(t *testing.T) {
 		t.Fatalf("SC15: planted issue: %+v, new %+v", s, fresh)
 	}
 }
+
+// Suppressing one of two findings on identical lines leaves the other's
+// fingerprint as it was, so it still matches its own baseline entry.
+func TestSuppressionKeepsOtherFingerprints(t *testing.T) {
+	dir := copyFixture(t, filepath.Join(fixturesDir, "go-api-vuln"))
+	store := filepath.Join(dir, "internal", "store", "store.go")
+	src, err := os.ReadFile(store) //nolint:gosec // test fixture copy
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := "\t_, _ = s.db.Query(\"SELECT count(*) FROM \" + table)\n"
+	twice := string(src) + "\nfunc (s *Store) A(table string) {\n" + line + "}\n\nfunc (s *Store) B(table string) {\n" + line + "}\n"
+	if err := os.WriteFile(store, []byte(twice), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	planted := func() []audit.Finding {
+		t.Helper()
+		rep, err := Audit(context.Background(), dir, Options{ToolVersion: "test", Now: fixedNow})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []audit.Finding
+		for _, f := range rep.Findings {
+			if f.File == "internal/store/store.go" && f.Line > strings.Count(string(src), "\n") {
+				out = append(out, f)
+			}
+		}
+		return out
+	}
+	before := planted()
+	if len(before) != 2 || before[0].CheckID != before[1].CheckID {
+		t.Fatalf("want two findings of one check on the planted lines, got %+v", before)
+	}
+	ignore := "\t// seniorkit-ignore " + before[0].CheckID + ": table names come from a fixed list\n"
+	suppressed := strings.Replace(twice, "func (s *Store) A(table string) {\n", "func (s *Store) A(table string) {\n"+ignore, 1)
+	if err := os.WriteFile(store, []byte(suppressed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	after := planted()
+	if len(after) != 1 {
+		t.Fatalf("want one finding left after the suppression, got %+v", after)
+	}
+	if after[0].Fingerprint != before[1].Fingerprint {
+		t.Fatalf("the remaining finding's fingerprint changed: %s, was %s", after[0].Fingerprint, before[1].Fingerprint)
+	}
+}

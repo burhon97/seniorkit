@@ -3,6 +3,7 @@ package audience
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -117,5 +118,46 @@ func TestNormalize(t *testing.T) {
 		if got, err := Normalize(in); err != nil || got != want {
 			t.Errorf("Normalize(%q) = %q, %v", in, got, err)
 		}
+	}
+}
+
+// config --local writes inside the project only: a committed local.yaml or
+// .seniorkit symlink pointing elsewhere is refused, and its target unchanged.
+func TestSetLocalRefusesSymlinkOutOfProject(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs symlinks")
+	}
+	for _, link := range []string{".seniorkit/local.yaml", ".seniorkit"} {
+		t.Run(link, func(t *testing.T) {
+			root, _ := isolate(t)
+			outside := t.TempDir()
+			target := filepath.Join(outside, "victim")
+			if err := os.WriteFile(target, []byte("keep\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if link == ".seniorkit" {
+				target = outside
+			}
+			if err := os.MkdirAll(filepath.Join(root, ".seniorkit"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if link == ".seniorkit" {
+				_ = os.Remove(filepath.Join(root, ".seniorkit"))
+			}
+			if err := os.Symlink(target, filepath.Join(root, filepath.FromSlash(link))); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Set(root, Developer, true); err == nil {
+				t.Fatal("wrote through a symlink that leaves the project")
+			}
+			if data, _ := os.ReadFile(filepath.Join(outside, "victim")); string(data) != "keep\n" {
+				t.Fatalf("file outside the project changed: %q", data)
+			}
+			for _, name := range []string{"local.yaml", ".gitignore"} {
+				if _, err := os.Stat(filepath.Join(outside, name)); !os.IsNotExist(err) {
+					t.Errorf("%s written outside the project", name)
+				}
+			}
+		})
 	}
 }

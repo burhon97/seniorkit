@@ -115,8 +115,9 @@ fail only on findings the baseline does not have. Findings are matched by a fing
 check, file, and flagged line, so moving code does not make old findings new. The baseline
 holds check ids and fingerprints only.
 
-Exit codes: 0 done, 1 error, 4 a CI gate failed (score below
---fail-under, or a new finding at or above --fail-on-new).
+Exit codes: 0 done, 1 error (also when --fail-under or --fail-on-new is set and a check
+failed to run: its findings are missing, so the gate cannot be trusted), 4 a CI gate failed
+(score below --fail-under, or a new finding at or above --fail-on-new).
 
 ```text
 seniorkit audit [flags]
@@ -527,7 +528,8 @@ Installs the skill in FOLDER (the folder that holds its SKILL.md, usually a temp
 download that /seniorkit:skills reviewed) into the project: .claude/skills/<name>/ for Claude
 Code, .agents/skills/<name>/ for Codex, whichever the project is set up for.
 
-It installs documents only (Markdown, text, JSON, YAML, TOML) unless --with-scripts is given,
+It installs documents only (Markdown, text, JSON, YAML, TOML; not a file that starts with #!
+or one without an extension in a scripts/ or bin/ folder) unless --with-scripts is given,
 never follows symlinks, leaves out evals/ and .git/, keeps only the descriptive keys of
 SKILL.md's frontmatter (name, description, license, metadata, compatibility, version,
 author: a skill must not approve tools, pick a model, or register hooks for itself), refuses
