@@ -115,8 +115,9 @@ fail only on findings the baseline does not have. Findings are matched by a fing
 check, file, and flagged line, so moving code does not make old findings new. The baseline
 holds check ids and fingerprints only.
 
-Exit codes: 0 done, 1 error, 4 a CI gate failed (score below
---fail-under, or a new finding at or above --fail-on-new).
+Exit codes: 0 done, 1 error (also when --fail-under or --fail-on-new is set and a check
+failed to run: its findings are missing, so the gate cannot be trusted), 4 a CI gate failed
+(score below --fail-under, or a new finding at or above --fail-on-new).
 
 ```text
 seniorkit audit [flags]

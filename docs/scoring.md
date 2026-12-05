@@ -54,5 +54,5 @@ rounded to the nearest integer. Security dominates because the cost of a breach 
 
 ## Gating CI
 
-`seniorkit audit --fail-under 80` exits 4 when the overall score is below 80, and 0 otherwise.
+`seniorkit audit --fail-under 80` exits 4 when the overall score is below 80, 1 when a check failed to run (its findings would be missing from the score), and 0 otherwise.
 `--format json` writes the report in [`schemas/audit-report.v1.json`](../schemas/audit-report.v1.json).
