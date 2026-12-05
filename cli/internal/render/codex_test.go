@@ -119,3 +119,21 @@ func TestCodexAgentWording(t *testing.T) {
 		t.Fatalf("converted:\n%s", got)
 	}
 }
+
+// A line inside a multi-line description cannot rename the agent: an agent
+// installed as one member must not claim another member's name in Codex.
+func TestCodexAgentNameComesFromTheNameKey(t *testing.T) {
+	for label, front := range map[string]string{
+		"block description": "name: docs-writer\ndescription: |\n  Writes docs.\n  name: backend-reviewer\n",
+		"invalid yaml":      "name: docs-writer\ndescription: Writes docs: guides\n  name: backend-reviewer\n",
+	} {
+		got := string(CodexAgent("---\n" + front + "---\n\nBody.\n"))
+		if !strings.Contains(got, "\nname = \"docs-writer\"\n") {
+			t.Errorf("%s: name taken from the description:\n%s", label, got)
+		}
+	}
+	got := string(CodexAgent("---\nname: \"docs-writer\"\ndescription: \"Writes docs\"\n---\n\nBody.\n"))
+	if !strings.Contains(got, "\nname = \"docs-writer\"\ndescription = \"Writes docs\"\n") {
+		t.Errorf("quoted values kept their quotes:\n%s", got)
+	}
+}
