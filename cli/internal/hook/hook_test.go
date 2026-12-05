@@ -177,6 +177,11 @@ func TestParseCommit(t *testing.T) {
 		"echo \"`git commit -am x`\"":                         {All: true},
 		`x="$(true; git commit -m x)"`:                        {},
 		"git commit -m \"$(cat <<EOF\nfix: a thing\nEOF\n)\"": {},
+		`git -c alias.x=commit x -m m`:                        {},
+		`git -c alias.ci='commit -a' ci -m m`:                 {All: true},
+		`git -c alias.c='!git commit' c -m m`:                 {},
+		`git -c alias.a=add a . && git commit -m m`:           {AddAll: true},
+		`git -c alias.l=log l --oneline`:                      nil,
 		`echo 'sh -c "git commit"'`:                           nil,
 		`git log --grep commit`:                               nil,
 	} {

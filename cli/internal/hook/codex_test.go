@@ -60,11 +60,14 @@ func TestSecretScanCodex(t *testing.T) {
 
 func TestCommandText(t *testing.T) {
 	for raw, want := range map[string]string{
-		`"git commit -m x"`:                "git commit -m x",
-		`["bash","-lc","git commit -m x"]`: "git commit -m x",
-		`["git","commit","-m","x"]`:        "git commit -m x",
-		`42`:                               "",
-		``:                                 "",
+		`"git commit -m x"`:                       "git commit -m x",
+		`["bash","-lc","git commit -m x"]`:        "git commit -m x",
+		`["git","commit","-m","x"]`:               "git commit -m x",
+		`["bash","-c","git commit -m x","bash"]`:  "git commit -m x",
+		`["/bin/sh","-e","-c","git commit -m x"]`: "git commit -m x",
+		`["git","-c","alias.x=commit","x"]`:       "git -c alias.x=commit x",
+		`42`:                                      "",
+		``:                                        "",
 	} {
 		if got := commandText(json.RawMessage(raw)); got != want {
 			t.Errorf("%s: got %q, want %q", raw, got, want)

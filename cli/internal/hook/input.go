@@ -82,8 +82,12 @@ func ParseInput(r io.Reader) (*Input, error) {
 	return &in, nil
 }
 
+// shells take a script after a -c style flag.
+var shells = map[string]bool{"sh": true, "bash": true, "zsh": true, "dash": true, "ksh": true, "mksh": true, "ash": true, "fish": true}
+
 // commandText reads a command sent as a string or as an argv array; for
-// ["bash", "-lc", "git commit ..."] it is the script.
+// ["bash", "-lc", "git commit ..."] it is the script, also when arguments
+// for the script follow it (["bash", "-c", "git commit ...", "bash"]).
 func commandText(raw json.RawMessage) string {
 	if len(raw) == 0 {
 		return ""
@@ -96,8 +100,12 @@ func commandText(raw json.RawMessage) string {
 	if json.Unmarshal(raw, &argv) != nil || len(argv) == 0 {
 		return ""
 	}
-	if len(argv) >= 3 && slices.Contains([]string{"-c", "-lc", "-ic"}, argv[len(argv)-2]) {
-		return argv[len(argv)-1]
+	if shells[strings.TrimSuffix(filepath.Base(argv[0]), ".exe")] {
+		for i := 1; i+1 < len(argv); i++ {
+			if a := argv[i]; strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "--") && strings.HasSuffix(a, "c") {
+				return argv[i+1]
+			}
+		}
 	}
 	return strings.Join(argv, " ")
 }
@@ -378,14 +386,48 @@ func gitSubcommand(f []word) (string, []word) {
 	if i >= len(f) || filepath.Base(f[i].text) != "git" {
 		return "", nil
 	}
+	aliases := map[string][]string{}
 	for i++; i < len(f); i++ {
 		switch a := f[i].text; {
+		case a == "-c" && i+1 < len(f):
+			i++
+			// git -c alias.x=commit x: an alias for commit, add, or stage
+			// defined on the command line counts as that subcommand.
+			if name, words, ok := aliasFor(f[i].text); ok {
+				aliases[name] = words
+			}
 		case a == "-C" || a == "-c" || a == "--git-dir" || a == "--work-tree" || a == "--namespace":
 			i++ // option with a separate value
 		case strings.HasPrefix(a, "-"):
 		default:
+			if words, ok := aliases[a]; ok {
+				args := make([]word, 0, len(words)-1+len(f)-i-1)
+				for _, w := range words[1:] {
+					args = append(args, word{text: w})
+				}
+				return words[0], append(args, f[i+1:]...)
+			}
 			return a, f[i+1:]
 		}
 	}
 	return "", nil
+}
+
+// aliasFor reads a `-c alias.<name>=<value>` setting whose value runs
+// commit, add, or stage (also as `!git commit`), and returns the alias name
+// and the words it stands for, the subcommand first.
+func aliasFor(setting string) (name string, words []string, ok bool) {
+	key, value, found := strings.Cut(setting, "=")
+	name, isAlias := strings.CutPrefix(strings.ToLower(key), "alias.")
+	if !found || !isAlias || name == "" {
+		return "", nil, false
+	}
+	words = strings.Fields(strings.TrimPrefix(strings.TrimSpace(value), "!"))
+	if len(words) > 1 && filepath.Base(words[0]) == "git" {
+		words = words[1:]
+	}
+	if len(words) == 0 || !slices.Contains([]string{"commit", "add", "stage"}, words[0]) {
+		return "", nil, false
+	}
+	return name, words, true
 }
