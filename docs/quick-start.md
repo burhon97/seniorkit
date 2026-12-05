@@ -84,7 +84,7 @@ seniorkit upgrade --check   # is there a newer release?
 seniorkit upgrade           # install it
 ```
 
-`seniorkit upgrade` downloads the latest release for your computer from GitHub, verifies its Sigstore signature (made by this repository's release workflow, checked inside SeniorKit, no cosign needed) and its checksum, and replaces the binary; nothing changes unless every check passes. `--version v0.1.0` installs a specific release, also to go back. It is the only command that uses the network on its own, and only when you run it; it sends nothing about your code. Then run `seniorkit setup` to refresh SeniorKit's commands in Codex, and `seniorkit update` in each project. A Homebrew install upgrades with `brew upgrade seniorkit`, a Go one with `go install …@latest`.
+`seniorkit upgrade` downloads the latest release for your computer from GitHub, verifies its Sigstore signature (made by this repository's release workflow, checked inside SeniorKit, no cosign needed) and its checksum, and replaces the binary; nothing changes unless every check passes. `--version v0.1.0` installs a specific release, also to go back. It uses the network only when you run it, and sends nothing about your code. Then run `seniorkit setup` to refresh SeniorKit's commands in Codex, and `seniorkit update` in each project. A Homebrew install upgrades with `brew upgrade seniorkit`, a Go one with `go install …@latest`.
 
 ## Missing tools
 
