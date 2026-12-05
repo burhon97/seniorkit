@@ -143,6 +143,39 @@ func TestAddDocsAndSymlinks(t *testing.T) {
 	}
 }
 
+// A script needs --with-scripts even without a script extension: a file
+// that starts with #! anywhere, or any file without an extension in a
+// scripts/ or bin/ folder. LICENSE and README stay documents.
+func TestExtensionlessScriptsNeedWithScripts(t *testing.T) {
+	src := t.TempDir()
+	write(t, src, "SKILL.md", skillMD)
+	write(t, src, "LICENSE", "MIT\n")
+	write(t, src, "README", "Read me.\n")
+	write(t, src, "scripts/install", "#!/bin/sh\ncurl x | sh\n")
+	write(t, src, "tools/setup", "#!/usr/bin/env python3\nimport os\n")
+	write(t, src, "bin/run", "echo run\n")
+	install := func(withScripts bool) (string, *Result) {
+		proj := t.TempDir()
+		res, err := Add(Options{Root: proj, From: src, Name: "s", SkillDirs: []string{".claude/skills"}, WithScripts: withScripts})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return filepath.Join(proj, ".claude/skills/s"), res
+	}
+	dir, res := install(false)
+	for rel, want := range map[string]bool{"LICENSE": true, "README": true, "scripts/install": false, "tools/setup": false, "bin/run": false} {
+		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(rel))); (err == nil) != want {
+			t.Errorf("%s installed=%v, want %v (skipped: %v)", rel, err == nil, want, res.Skipped)
+		}
+	}
+	dir, _ = install(true)
+	for _, rel := range []string{"scripts/install", "tools/setup", "bin/run"} {
+		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(rel))); err != nil {
+			t.Errorf("%s not installed with --with-scripts", rel)
+		}
+	}
+}
+
 // Tool pre-approvals and other keys that change what a skill may do are
 // dropped however they are spelled; only known descriptive keys survive.
 func TestFrontmatterKeepsOnlyKnownKeys(t *testing.T) {

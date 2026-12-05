@@ -46,6 +46,20 @@ var (
 // agent reads. Anything else (scripts, binaries) can act, so it needs a yes.
 var docExt = map[string]bool{".md": true, ".txt": true, ".json": true, ".yaml": true, ".yml": true, ".toml": true, "": true}
 
+// inScriptDir reports a file without an extension in a scripts/ or bin/
+// folder: an executable, whatever it starts with.
+func inScriptDir(p string) bool {
+	if path.Ext(p) != "" {
+		return false
+	}
+	for _, d := range strings.Split(path.Dir(p), "/") {
+		if d == "scripts" || d == "bin" {
+			return true
+		}
+	}
+	return false
+}
+
 // skipDirs are never part of an installed skill.
 var skipDirs = map[string]bool{".git": true, "node_modules": true, "evals": true, ".github": true}
 
@@ -190,7 +204,7 @@ func collect(o Options) (files []file, skipped []string, err error) {
 		case slices.ContainsFunc(o.Exclude, func(g string) bool { return matches(g, p) }):
 			skipped = append(skipped, p+" (excluded)")
 			return nil
-		case !o.WithScripts && !docExt[strings.ToLower(path.Ext(p))]:
+		case !o.WithScripts && (!docExt[strings.ToLower(path.Ext(p))] || inScriptDir(p)):
 			skipped = append(skipped, p+" (not a document; --with-scripts installs it)")
 			return nil
 		}
@@ -208,6 +222,11 @@ func collect(o Options) (files []file, skipped []string, err error) {
 		}
 		if bytes.IndexByte(data, 0) >= 0 {
 			skipped = append(skipped, p+" (binary)")
+			return nil
+		}
+		// A file without an extension can still be a script: #!/bin/sh.
+		if !o.WithScripts && bytes.HasPrefix(data, []byte("#!")) {
+			skipped = append(skipped, p+" (a script; --with-scripts installs it)")
 			return nil
 		}
 		if total += len(data); len(files) >= maxFiles || total > maxTotalSize {

@@ -527,7 +527,8 @@ Installs the skill in FOLDER (the folder that holds its SKILL.md, usually a temp
 download that /seniorkit:skills reviewed) into the project: .claude/skills/<name>/ for Claude
 Code, .agents/skills/<name>/ for Codex, whichever the project is set up for.
 
-It installs documents only (Markdown, text, JSON, YAML, TOML) unless --with-scripts is given,
+It installs documents only (Markdown, text, JSON, YAML, TOML; not a file that starts with #!
+or one without an extension in a scripts/ or bin/ folder) unless --with-scripts is given,
 never follows symlinks, leaves out evals/ and .git/, keeps only the descriptive keys of
 SKILL.md's frontmatter (name, description, license, metadata, compatibility, version,
 author: a skill must not approve tools, pick a model, or register hooks for itself), refuses
