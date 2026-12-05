@@ -583,3 +583,33 @@ func TestPreCommitSkipsNpxToolNotInstalled(t *testing.T) {
 		}
 	}
 }
+
+// An allowlist that cannot be used never turns the scanner off: the scan
+// runs with no allowlist entries, which only blocks more, and says so.
+func TestSecretScanWithInvalidAllowlist(t *testing.T) {
+	t.Setenv("CLAUDE_PROJECT_DIR", "")
+	for name, allow := range map[string]string{
+		"bad yaml":  "allow: [\n",
+		"no reason": "allow:\n  - path: src/config.ts\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(root, ".seniorkit"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(root, ".seniorkit", "secrets-allow.yaml"), []byte(allow), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			res := SecretScan(context.Background(), payload(t, "write.json", root, awsKey))
+			if !res.Blocked {
+				t.Fatalf("secret not blocked with an invalid allowlist: %+v", res)
+			}
+			if len(res.Warnings) == 0 || !strings.Contains(res.Warnings[0], "secrets-allow.yaml") {
+				t.Fatalf("no warning about the allowlist: %+v", res.Warnings)
+			}
+			if clean := SecretScan(context.Background(), payload(t, "write.json", root, "process.env.KEY")); clean.Blocked {
+				t.Fatalf("clean content blocked: %s", clean.Reason)
+			}
+		})
+	}
+}

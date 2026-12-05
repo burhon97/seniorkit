@@ -78,26 +78,29 @@ func New() *Scanner { return &Scanner{} }
 // defaults and every secret goes in a .local file.
 var localEnvIgnoredRe = regexp.MustCompile(`(?m)^[ \t]*/?(?:\.env(?:\*|\.\*)?\.local|\*\.local)[ \t]*$`)
 
-// Load returns a scanner using root's allowlist file, if any.
+// Load returns a scanner using root's allowlist file, if any. When the file
+// cannot be read or is invalid, it returns the error together with a scanner
+// that has no allowlist entries, so a caller can still scan, strictly.
 func Load(root string) (*Scanner, error) {
 	gi, _ := os.ReadFile(filepath.Join(root, ".gitignore")) //nolint:gosec // G304: fixed path under the project root
 	envDefaults := localEnvIgnoredRe.Match(gi)
 	data, err := os.ReadFile(filepath.Join(root, AllowFile)) //nolint:gosec // G304: fixed path under the project root
+	strict := &Scanner{envDefaults: envDefaults}
 	if errors.Is(err, fs.ErrNotExist) {
-		return &Scanner{envDefaults: envDefaults}, nil
+		return strict, nil
 	}
 	if err != nil {
-		return nil, err
+		return strict, err
 	}
 	var doc struct {
 		Allow []Allow `yaml:"allow"`
 	}
 	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return nil, fmt.Errorf("%s: %w", AllowFile, err)
+		return strict, fmt.Errorf("%s: %w", AllowFile, err)
 	}
 	for i, a := range doc.Allow {
 		if a.Path == "" || strings.TrimSpace(a.Reason) == "" {
-			return nil, fmt.Errorf("%s: allow[%d]: path and reason are required", AllowFile, i)
+			return strict, fmt.Errorf("%s: allow[%d]: path and reason are required", AllowFile, i)
 		}
 	}
 	return &Scanner{allow: doc.Allow, envDefaults: envDefaults}, nil

@@ -22,11 +22,7 @@ const maxUntracked = 2000
 func SecretScan(ctx context.Context, in *Input) Result {
 	root := in.Root()
 	var res Result
-	sc, err := secrets.Load(root)
-	if err != nil {
-		res.warn("secret scan skipped: %v", err)
-		return res
-	}
+	sc := loadScanner(root, &res)
 
 	var findings []secrets.Finding
 	what := "write"
@@ -73,17 +69,24 @@ func SecretScan(ctx context.Context, in *Input) Result {
 // ScanStaged is the git pre-commit variant: it scans what is staged.
 func ScanStaged(ctx context.Context, root string) Result {
 	var res Result
-	sc, err := secrets.Load(root)
-	if err != nil {
-		res.warn("secret scan skipped: %v", err)
-		return res
-	}
+	sc := loadScanner(root, &res)
 	r, findings := scanCommit(ctx, root, sc, Commit{})
 	res.merge(r)
 	if len(findings) > 0 {
 		res.block(secretMessage("commit", findings))
 	}
 	return res
+}
+
+// loadScanner returns the project's scanner. An allowlist that cannot be
+// read is no reason to skip the scan: it scans with no allowlist entries,
+// which only blocks more, and says how to fix the file.
+func loadScanner(root string, res *Result) *secrets.Scanner {
+	sc, err := secrets.Load(root)
+	if err != nil {
+		res.warn("%v: scanning with no allowlist entries until it is fixed (it must be valid YAML, and every entry needs a path and a reason)", err)
+	}
+	return sc
 }
 
 func scanCommit(ctx context.Context, root string, sc *secrets.Scanner, c Commit) (Result, []secrets.Finding) {
