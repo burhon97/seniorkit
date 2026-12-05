@@ -93,7 +93,11 @@ main() {
       case "${SHELL:-}" in
         */zsh) say "  echo 'export PATH=\"$dir:\$PATH\"' >> ~/.zshrc" ;;
         */fish) say "  fish_add_path $dir" ;;
-        *) say "  echo 'export PATH=\"$dir:\$PATH\"' >> ~/.bashrc" ;;
+        # Terminal on macOS starts bash as a login shell, which reads ~/.bash_profile.
+        *)
+          rc=.bashrc
+          [ "$os" = darwin ] && rc=.bash_profile
+          say "  echo 'export PATH=\"$dir:\$PATH\"' >> ~/$rc" ;;
       esac
       say "Then run 'seniorkit setup' to add SeniorKit to Claude Code and Codex."
       ;;

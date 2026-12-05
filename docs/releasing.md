@@ -3,10 +3,10 @@
 A release is a `vX.Y.Z` tag. `.github/workflows/release.yml` then:
 
 1. Tests the CLI on Windows and macOS; the release stops if either fails.
-2. Checks that `cli/go.mod` requires a tagged packs module, and that `cli/vX.Y.Z` points at the same commit.
+2. Checks that the tagged commit is on `main` (a tag on an unmerged commit would otherwise get a valid signature), that `cli/go.mod` requires a tagged packs module, and that `cli/vX.Y.Z` points at the same commit. The signed build restores no Go cache, and the write token is not left in `.git/config` while it runs.
 3. Runs `make verify-mvp`.
 4. Builds the CLI with goreleaser for macOS, Linux, and Windows on amd64 and arm64, statically (`CGO_ENABLED=0`, `-trimpath`) and reproducibly (`mod_timestamp`).
-5. Writes an SPDX SBOM per archive (syft) and `checksums.txt`, signs the checksums keylessly with cosign, and verifies that signature.
+5. Writes an SPDX SBOM per archive (syft) and `checksums.txt`, signs the checksums keylessly with cosign, verifies that signature, and records GitHub build provenance for every archive.
 6. Creates a **draft** GitHub release. Homebrew is optional: only when the `HOMEBREW_TAP_TOKEN` secret is set does it push the cask to `burhon97/homebrew-tap` (not set up yet, so releases skip it).
 7. Runs `go install …@vX.Y.Z` in a clean `golang` container.
 
@@ -17,6 +17,7 @@ Try the build locally first with `make release-dry`, which writes every archive 
 - [ ] The repository is public. `go install`, the curl installer, and the plugin marketplace all fetch from GitHub without credentials.
 - [ ] Optional, for Homebrew: the `burhon97/homebrew-tap` repository exists, plus a fine-grained token with `contents: write` on it only, saved as the `HOMEBREW_TAP_TOKEN` Actions secret.
 - [ ] Branch protection on `main` requires `ci-ok` and `security`.
+- [ ] A tag ruleset (Settings → Rules → Rulesets, target tags `v*`, `cli/v*`, `packs/v*`) restricts creating, moving, and deleting release tags to maintainers. The workflow already refuses a tag that is not on `main`; the ruleset also stops a tag from being moved after the release.
 
 ## Why there are three tags
 
@@ -81,4 +82,10 @@ cosign verify-blob checksums.txt \
 sha256sum --check --ignore-missing checksums.txt
 ```
 
-Each archive has an SPDX SBOM next to it (`*.sbom.json`). The builds are reproducible: on a checkout of the tag, `goreleaser build --clean` (v2.18.3) gives byte-identical binaries.
+Each archive also has GitHub build provenance, which ties it to the workflow run and commit that built it:
+
+```sh
+gh attestation verify seniorkit_0.1.0_linux_amd64.tar.gz --repo burhon97/seniorkit
+```
+
+v0.1.0 has the signature but no provenance; later releases have both. Each archive has an SPDX SBOM next to it (`*.sbom.json`). The builds are reproducible: on a checkout of the tag, `goreleaser build --clean` (v2.18.3) gives byte-identical binaries.

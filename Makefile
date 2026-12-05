@@ -58,7 +58,7 @@ fuzz: ## Fuzz every parser for FUZZTIME each (default 10m)
 	@set -e; for t in $(FUZZ_TARGETS); do pkg=$${t%%:*}; fn=$${t##*:}; mod=$${pkg%%/*}; \
 		echo "==> $$fn ($$pkg)"; (cd $$mod && go test ./$${pkg#*/} -run '^$$' -fuzz "^$$fn\$$" -fuzztime $(FUZZTIME)); done
 
-GORELEASER := docker run --rm -v "$(CURDIR)":/src -w /src goreleaser/goreleaser:v2.18.3
+GORELEASER := docker run --rm -v "$(CURDIR)":/src -w /src goreleaser/goreleaser:v2.18.3@sha256:b61a4eedf5e3b1d283792dade34ee0f8c6cce3e6f1f65851d3b397b8f8a75b6d
 
 .PHONY: release-dry
 release-dry: ## Build every release archive into dist/ without signing or publishing

@@ -6,7 +6,8 @@ permission for `seniorkit … --yes`, so nothing changes without two confirmatio
 
 ## Install
 
-1. Install the CLI: `curl -fsSL https://burhon97.github.io/seniorkit/install.sh | sh` (macOS and Linux) or
+1. Install the CLI: `curl -fsSL https://burhon97.github.io/seniorkit/install.sh | sh` (macOS and Linux),
+   `irm https://burhon97.github.io/seniorkit/install.ps1 | iex` (Windows PowerShell), or
    `go install github.com/burhon97/seniorkit/cli/cmd/seniorkit@latest`.
 2. Install the plugin in Claude Code:
 

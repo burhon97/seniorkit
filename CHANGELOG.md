@@ -17,6 +17,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - **`--reset-block FILE:ID` restores a deleted block:** it now writes back a block you deleted from CLAUDE.md or AGENTS.md, in its usual place. Before, it reported "Up to date" and did nothing.
 - **Codex hooks match every shell tool name:** checked against Codex's source, current Codex sends commands as `Bash` and file edits as `apply_patch`, so the hooks already ran. The matchers in `.codex/hooks.json` now also cover the shell tool names earlier Codex versions used (`shell`, `local_shell`, `exec_command`, `unified_exec`, `container.exec`), which the hook already understood but which never reached it. A test keeps the two lists in step. `seniorkit update` rewrites the matchers; Codex may ask you to trust the changed hooks again in `/hooks`.
 
+### Security
+
+- **Release builds are harder to tamper with:** the release workflow now refuses a tag whose commit is not on `main`, builds without restoring a Go cache that other workflows wrote, and no longer leaves its write token in `.git/config` while the tests and the build run. Every archive now gets GitHub build provenance (`gh attestation verify <archive> --repo burhon97/seniorkit`) next to the cosign signature. The container images CI and `make release-dry` use (gitleaks, golang, goreleaser) are pinned by digest, like the actions already were.
+- **The repository's own secret scan skips less:** the gitleaks allowlist names the four files with intentional fake secrets instead of skipping whole folders, so a real token pasted into a pack skill or a fixture project is found.
+- **Install advice:** `install.sh` suggests `~/.bash_profile` instead of `~/.bashrc` for bash on macOS, whose Terminal starts login shells. `/seniorkit:init` and `/seniorkit:doctor` now also give the Windows install command, and say that cosign is what verifies the release signature. `SECURITY.md` lists two known and accepted limits: the docs site can be framed on GitHub Pages, and without cosign the install scripts only check the release's own checksums.
+
 ## [0.1.0] - 2026-12-05
 
 The first release.

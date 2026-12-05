@@ -4,7 +4,9 @@
  *
  * `vite preview` sends every header. GitHub Pages cannot set headers, so the
  * build also puts the policy in a <meta> tag (cspMeta); a meta CSP ignores
- * frame-ancestors, so that directive is left out of it.
+ * frame-ancestors, so that directive is left out of it. On Pages the site can
+ * therefore be framed; it has no accounts, forms, or actions, so that is
+ * accepted (SECURITY.md, "Known and accepted").
  * Dev mode uses neither: the React refresh preamble is an inline script.
  */
 const directives = [
