@@ -28,8 +28,14 @@ const AllowFile = ".seniorkit/secrets-allow.yaml"
 // InlineAllow on a line suppresses findings on that line.
 const InlineAllow = "seniorkit:allow-secret"
 
-// maxLine bounds the part of a line the regexes look at (minified files).
-const maxLine = 16 << 10
+// A long line (minified code) is scanned in windows of maxLine bytes that
+// overlap by lineOverlap, so a secret anywhere in it is found, including one
+// that straddles two windows (the longest provider token, a JWT, stays well
+// under the overlap).
+const (
+	maxLine     = 16 << 10
+	lineOverlap = 4 << 10
+)
 
 // Finding is one suspected secret.
 type Finding struct {
@@ -108,15 +114,15 @@ func (s *Scanner) IsLocalEnvFile(p string) bool {
 	return !s.envDefaults || strings.Contains(path.Base(p), ".local")
 }
 
-// skipFile reports files never scanned: lockfiles and checksums are full of
-// high-entropy strings that are not secrets, and real env files are where
-// secrets belong (committing them is caught separately, see IsEnvFile).
-func skipFile(p string) bool {
+// generatedFile reports lockfiles, checksums, and minified or source-map
+// files: they are full of high-entropy strings that are not secrets, so only
+// the provider rules (keys with a recognizable format) run on them.
+func generatedFile(p string) bool {
 	switch path.Base(p) {
 	case "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "go.sum", "Cargo.lock":
 		return true
 	}
-	return IsEnvFile(p) || strings.HasSuffix(p, ".min.js") || strings.HasSuffix(p, ".map")
+	return strings.HasSuffix(p, ".min.js") || strings.HasSuffix(p, ".map")
 }
 
 // IsEnvFile reports a local env file (.env, .env.local, ...). Templates such
@@ -137,9 +143,14 @@ func IsEnvFile(p string) bool {
 // ScanFile scans one file's content. name is the slash path reported in
 // findings and matched against the allowlist.
 func (s *Scanner) ScanFile(name string, content []byte) []Finding {
+	// Real env files are where secrets belong; committing one is caught
+	// separately (see IsEnvFile).
 	committedEnv := IsEnvFile(name) && !s.IsLocalEnvFile(name)
-	if skipFile(name) && !committedEnv || isBinary(content) {
+	if IsEnvFile(name) && !committedEnv || isBinary(content) {
 		return nil
+	}
+	if generatedFile(name) {
+		return s.scan(name, content, providerRules())
 	}
 	// Committed development and test defaults hold throwaway values by design
 	// (Symfony generates APP_SECRET in .env.dev and .env.test); only a real
@@ -200,36 +211,45 @@ func (s *Scanner) scan(name string, content []byte, rules []Rule) []Finding {
 		} else {
 			content = nil
 		}
-		if len(line) > maxLine {
-			line = line[:maxLine]
-		}
-		text := string(line)
-		if strings.Contains(text, InlineAllow) {
+		if bytes.Contains(line, []byte(InlineAllow)) {
 			continue
 		}
-		lower := asciiLower(text)
 		provider := false
-		for i := range rules {
-			r := &rules[i]
-			if !hasKeyword(lower, r.Keywords) {
-				continue
-			}
-			// Rules run provider-first; a line with a provider match does not
-			// also report the generic rule for the same value.
-			if r.Generic && provider {
-				continue
-			}
-			subject := text
-			if r.Fold {
-				subject = lower
-			}
-			for _, m := range matches(r, subject) {
-				val := text[m[2*r.Group]:m[2*r.Group+1]]
-				if !plausible(r, val) || s.allowed(name, r.ID) {
+		seen := map[[2]int]bool{} // rule index and start offset in the line
+		for start := 0; ; start += maxLine - lineOverlap {
+			win := line[start:min(start+maxLine, len(line))]
+			text := string(win)
+			lower := asciiLower(text)
+			for i := range rules {
+				r := &rules[i]
+				if !hasKeyword(lower, r.Keywords) {
 					continue
 				}
-				provider = provider || r.Provider
-				out = append(out, Finding{RuleID: r.ID, Description: r.Description, File: name, Line: lineNo, Redacted: Redact(val)})
+				// Rules run provider-first; a line with a provider match does
+				// not also report the generic rule for the same value.
+				if r.Generic && provider {
+					continue
+				}
+				subject := text
+				if r.Fold {
+					subject = lower
+				}
+				for _, m := range matches(r, subject) {
+					key := [2]int{i, start + m[2*r.Group]}
+					if seen[key] { // found again in the overlap
+						continue
+					}
+					seen[key] = true
+					val := text[m[2*r.Group]:m[2*r.Group+1]]
+					if !plausible(r, val) || s.allowed(name, r.ID) {
+						continue
+					}
+					provider = provider || r.Provider
+					out = append(out, Finding{RuleID: r.ID, Description: r.Description, File: name, Line: lineNo, Redacted: Redact(val)})
+				}
+			}
+			if start+maxLine >= len(line) {
+				break
 			}
 		}
 	}

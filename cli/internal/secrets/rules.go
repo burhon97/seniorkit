@@ -18,6 +18,9 @@ type Rule struct {
 	// placeholder values are filtered more aggressively.
 	Generic bool
 	// Anchors, when set, replace the unanchored search: Re must start with ^
+	// and every repeat in it must be bounded ({0,64}, not *), or a line dense
+	// with anchors costs the square of its length (each start can read to
+	// the end of the line).
 	// and is tried only at each occurrence of an anchor. A regex without a
 	// literal prefix otherwise restarts at every byte of every line.
 	Anchors []string
@@ -39,7 +42,7 @@ var Rules = []Rule{
 	{
 		ID: "aws-secret-key", Description: "AWS secret access key", Provider: true,
 		Keywords: []string{"aws"}, Anchors: []string{"aws"},
-		Re: regexp.MustCompile(`^aws_?secret_?(?:access_?)?key\w*["']?\s*[:=]\s*["']?([a-z0-9/+=]{40})\b`), Group: 1,
+		Re: regexp.MustCompile(`^aws_?secret_?(?:access_?)?key\w{0,64}["']?\s*[:=]\s*["']?([a-z0-9/+=]{40})\b`), Group: 1,
 		MinEntropy: 3.5, Fold: true,
 	},
 	{
@@ -112,7 +115,7 @@ var Rules = []Rule{
 		ID: "generic-assignment", Description: "hardcoded secret assigned to a variable",
 		Keywords: []string{"pass", "secret", "token", "key", "credential"},
 		Anchors:  []string{"pass", "secret", "token", "credential", "api", "auth", "access", "private", "client"},
-		Re: regexp.MustCompile(`^(?:password|passwd|secret|token|(?:api|auth|access|private)_?key|client_?secret|credentials?)[\w.-]*["']?\s*(?::=|=>|[:=])\s*` +
+		Re: regexp.MustCompile(`^(?:password|passwd|secret|token|(?:api|auth|access|private)_?key|client_?secret|credentials?)[\w.-]{0,64}["']?\s*(?::=|=>|[:=])\s*` +
 			"[\"'`]" + `([^"'` + "`" + `\s]{8,})` + "[\"'`]"), Group: 1,
 		MinEntropy: 3.0, Generic: true, Fold: true,
 	},

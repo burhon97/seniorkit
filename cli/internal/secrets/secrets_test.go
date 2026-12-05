@@ -105,9 +105,20 @@ func TestNotSecrets(t *testing.T) {
 func TestSkippedFiles(t *testing.T) {
 	s := New()
 	key := `const id = "` + j("AKIA", "Q3ZJ7W2KXN4RT5PL") + `"`
-	for _, f := range []string{".env", ".env.local", "web/.env.production", "package-lock.json", "go.sum", "app.min.js"} {
+	for _, f := range []string{".env", ".env.local", "web/.env.production"} {
 		if got := s.ScanFile(f, []byte(key)); len(got) != 0 {
 			t.Errorf("%s should be skipped, got %v", f, got)
+		}
+	}
+	// Generated files get the provider rules only: a real key is found, the
+	// noisy generic rules stay off.
+	generic := `password = "Zq8!vR2#kL9@pW4"`
+	for _, f := range []string{"package-lock.json", "go.sum", "app.min.js", "dist/app.js.map", "pnpm-lock.yaml"} {
+		if got := s.ScanFile(f, []byte(key)); len(got) != 1 || got[0].RuleID != "aws-access-key" {
+			t.Errorf("%s: provider key not found, got %v", f, got)
+		}
+		if got := s.ScanFile(f, []byte(generic)); len(got) != 0 {
+			t.Errorf("%s: generic rule ran on a generated file, got %v", f, got)
 		}
 	}
 	if got := s.ScanFile(".env.example", []byte(key)); len(got) != 1 {
@@ -306,5 +317,19 @@ func TestSkillDocsUseProviderRulesOnly(t *testing.T) {
 	}
 	if got := sc.ScanFile(".claude/skills/pay/run.sh", doc); len(got) == 0 {
 		t.Error("only Markdown is documentation")
+	}
+}
+
+// A secret past the first window of a long line (minified code) is found,
+// once, also when it straddles two windows.
+func TestLongLineWindows(t *testing.T) {
+	s := New()
+	tok := j("ghp_", "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8")
+	for _, pad := range []int{17 << 10, maxLine - lineOverlap - 10, maxLine - 20, 40 << 10} {
+		line := strings.Repeat("x", pad) + ` "` + tok + `" ` + strings.Repeat("y", 1000)
+		got := s.ScanFile("bundle.min.js", []byte(line))
+		if len(got) != 1 || got[0].RuleID != "github-token" {
+			t.Errorf("padding %d: got %v", pad, got)
+		}
 	}
 }
