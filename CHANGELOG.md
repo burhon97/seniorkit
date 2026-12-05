@@ -9,6 +9,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 - **Install on Windows with one command:** `irm https://burhon97.github.io/seniorkit/install.ps1 | iex` installs the CLI in Windows PowerShell 5.1 or PowerShell 7 without administrator rights. It picks the amd64 or arm64 build (also from an emulated PowerShell on ARM64), checks it against the release's `checksums.txt` (and the release signature when cosign is installed), installs `seniorkit.exe` in `%LOCALAPPDATA%\Programs\seniorkit` (or `SENIORKIT_INSTALL_DIR`), replacing a running copy safely, and adds that folder to the user `PATH`, keeping the type of the existing value (`SENIORKIT_NO_PATH=1` skips this). `SENIORKIT_VERSION` picks a release. The website's install box has a macOS / Linux and a Windows tab, and opens on the visitor's system. CI now runs both install scripts against the published release on Windows (both PowerShells), Linux, and macOS.
 
+### Fixed
+
+- **Codex hooks match every shell tool name:** checked against Codex's source, current Codex sends commands as `Bash` and file edits as `apply_patch`, so the hooks already ran. The matchers in `.codex/hooks.json` now also cover the shell tool names earlier Codex versions used (`shell`, `local_shell`, `exec_command`, `unified_exec`, `container.exec`), which the hook already understood but which never reached it. A test keeps the two lists in step. `seniorkit update` rewrites the matchers; Codex may ask you to trust the changed hooks again in `/hooks`.
+
 ## [0.1.0] - 2026-12-05
 
 The first release.
