@@ -11,7 +11,18 @@ curl -fsSL https://burhon97.github.io/seniorkit/install.sh | sh
 seniorkit version
 ```
 
-It installs the latest release in `~/.local/bin` after checking its checksum, and says how to add that folder to your `PATH` if it is not there yet. On Windows, or to build it yourself, install from source (Go 1.27 or newer):
+It installs the latest release in `~/.local/bin` after checking its checksum, and says how to add that folder to your `PATH` if it is not there yet.
+
+On Windows, in PowerShell:
+
+```powershell
+irm https://burhon97.github.io/seniorkit/install.ps1 | iex
+seniorkit version
+```
+
+It installs the latest release in `%LOCALAPPDATA%\Programs\seniorkit` after checking its checksum, and adds that folder to your user `PATH` (`SENIORKIT_NO_PATH=1` leaves it alone). Terminals that were already open need a restart to find `seniorkit`.
+
+To build it yourself, install from source (Go 1.27 or newer):
 
 ```sh
 go install github.com/burhon97/seniorkit/cli/cmd/seniorkit@latest

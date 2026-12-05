@@ -25,6 +25,7 @@ jobs:
     outputs:
       go: ${{ steps.filter.outputs.go }}
       site: ${{ steps.filter.outputs.site }}
+      installer: ${{ steps.filter.outputs.installer }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: filter
@@ -44,6 +45,10 @@ jobs:
               - 'frontend/**'
               - 'docs/**'
               - 'plugin/README.md'
+              - '.github/workflows/ci.yml'
+            installer:
+              - 'frontend/public/install.sh'
+              - 'frontend/public/install.ps1'
               - '.github/workflows/ci.yml'
 
   go:
@@ -122,15 +127,74 @@ jobs:
           path: frontend/test-results
           retention-days: 7
 
+  # Runs the install scripts against the published v0.1.0 release.
+  installer-windows:
+    needs: changes
+    if: needs.changes.outputs.installer == 'true'
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh] # Windows PowerShell 5.1 and PowerShell 7
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: install a pinned release into a chosen folder, twice
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:SENIORKIT_VERSION = 'v0.1.0'
+          $env:SENIORKIT_INSTALL_DIR = "$env:RUNNER_TEMP\sk"
+          $env:SENIORKIT_NO_PATH = '1'
+          Get-Content -Raw frontend/public/install.ps1 | Invoke-Expression
+          Get-Content -Raw frontend/public/install.ps1 | Invoke-Expression # replaces an existing install
+          $v = & "$env:RUNNER_TEMP\sk\seniorkit.exe" version
+          if ("$v" -notmatch '0\.1\.0') { throw "unexpected version: $v" }
+          if (Get-Command Install-SeniorKit -ErrorAction SilentlyContinue) { throw 'Install-SeniorKit left in the session' }
+          if (Test-Path "$env:RUNNER_TEMP\sk\seniorkit.exe.old") { throw 'old binary left behind' }
+      - name: install the latest release with the defaults
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Get-Content -Raw frontend/public/install.ps1 | Invoke-Expression
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\seniorkit'
+          & "$dir\seniorkit.exe" version
+          if ($LASTEXITCODE -ne 0) { throw 'seniorkit version failed' }
+          $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+          if (($userPath -split ';') -notcontains $dir) { throw "user PATH misses $dir`: $userPath" }
+          seniorkit version # on PATH in this session too
+      - name: refuse a release that does not exist
+        run: |
+          $env:SENIORKIT_VERSION = 'v0.0.0-missing'
+          $env:SENIORKIT_INSTALL_DIR = "$env:RUNNER_TEMP\missing"
+          try { Get-Content -Raw frontend/public/install.ps1 | Invoke-Expression; throw 'installed a missing release' }
+          catch { if ("$_" -notmatch 'download failed') { throw } else { Write-Host "refused: $_" } }
+          if (Test-Path "$env:RUNNER_TEMP\missing\seniorkit.exe") { throw 'binary written' }
+
+  installer-unix:
+    needs: changes
+    if: needs.changes.outputs.installer == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: install a pinned release
+        run: |
+          SENIORKIT_VERSION=v0.1.0 SENIORKIT_INSTALL_DIR="$RUNNER_TEMP/sk" sh frontend/public/install.sh
+          "$RUNNER_TEMP/sk/seniorkit" version | grep -q '0\.1\.0'
+
   # Single required status for branch protection; passes when every job that
   # ran succeeded and path-skipped jobs are treated as success.
   ci-ok:
     if: always()
-    needs: [changes, go, site]
+    needs: [changes, go, site, installer-windows, installer-unix]
     runs-on: ubuntu-latest
     steps:
       - name: verify
         run: |
-          for r in "${{ needs.changes.result }}" "${{ needs.go.result }}" "${{ needs.site.result }}"; do
+          for r in "${{ needs.changes.result }}" "${{ needs.go.result }}" "${{ needs.site.result }}" "${{ needs.installer-windows.result }}" "${{ needs.installer-unix.result }}"; do
             case "$r" in success|skipped) ;; *) echo "job result: $r"; exit 1 ;; esac
           done

@@ -67,6 +67,7 @@ After the release, local development keeps working unchanged, because `go.work` 
 - [ ] In a real Claude Code session, the generated hooks block a commit with a planted secret and a commit with a failing test (SC9; record it).
 - [ ] Publish the draft release with the CHANGELOG section as its notes.
 - [ ] On macOS and on Linux, `curl -fsSL https://burhon97.github.io/seniorkit/install.sh | sh` installs the new version (`seniorkit version`); with cosign installed it prints "Signature OK."
+- [ ] On Windows, `irm https://burhon97.github.io/seniorkit/install.ps1 | iex` installs the new version (`seniorkit version`).
 
 ## Verifying a release
 
