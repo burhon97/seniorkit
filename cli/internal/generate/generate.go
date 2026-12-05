@@ -282,14 +282,19 @@ func Build(root string, opts Options) (*Plan, error) {
 	}{{host.Claude, settings.Path, settings.Desired()}, {host.Codex, settings.CodexPath, settings.DesiredCodex()}} {
 		if !hasHost(h.host) {
 			// A tool the project was set up for and no longer is (--agent):
-			// take SeniorKit's hooks out of its settings, keep the rest.
-			if slices.Contains(st.Hosts, h.host) {
+			// take SeniorKit's hooks out of its settings, keep the rest. The
+			// settings file's state entry, not the host list, says hooks may
+			// be there: it is dropped only once they are removed, so a removal
+			// the user declined is offered again on the next run.
+			if _, wrote := st.Files[h.path]; wrote || slices.Contains(st.Hosts, h.host) {
 				fp, err := planSettingsRemoval(abs, h.path)
 				if err != nil {
 					return nil, err
 				}
 				if fp.Status != StatusUnchanged {
 					plan.Files = append(plan.Files, fp)
+				} else {
+					delete(st.Files, h.path) // nothing of SeniorKit's is left there
 				}
 			}
 			continue
@@ -934,7 +939,8 @@ func (p *Plan) Conflicts() []string {
 }
 
 // Apply writes the files for which approve returns true, then the state
-// file. It returns the paths written or deleted. It first checks that every
+// file. It returns the paths written or deleted. When a write fails, the
+// state still records the files written before it. It first checks that every
 // folder it may write to is writable, so a read-only folder (a sandbox's)
 // stops it before any file changes instead of leaving a half-applied setup.
 func (p *Plan) Apply(approve func(FilePlan) bool) ([]string, error) {
@@ -947,6 +953,13 @@ func (p *Plan) Apply(approve func(FilePlan) bool) ([]string, error) {
 			continue
 		}
 		if err := f.write(); err != nil {
+			// Save what was written: without a state entry, those files
+			// would look like the user's own edits and stop updating.
+			if len(written) > 0 {
+				if serr := p.state.Save(p.Root); serr != nil {
+					err = errors.Join(err, fmt.Errorf("save %s: %w", state.Path, serr))
+				}
+			}
 			return written, err
 		}
 		written = append(written, f.Path)

@@ -11,6 +11,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- **Monorepo root no longer gets its packages' stacks:** the root's own stack is now detected from the files outside every package. Before, a pattern that reaches into subfolders (Java's `*/src/main/java/**`, C#'s `*/*.csproj`) matched at the root too, so in a repository with `backend/pom.xml` the commands said to run `mvn verify` in the repository root, and the pre-commit hook ran it there.
+- **A failed write no longer leaves the state behind:** when `init` or `update` fails partway (a full disk, a file locked by another program), the state file now records the files written before the failure. Before, they looked like your own edits on the next run and stopped getting updates.
+- **Declined hook removal is offered again:** after you drop a tool (for example `--agent claude` in a project set up for both), declining the removal of SeniorKit's hooks from that tool's settings no longer forgets them. The next run offers it again, until the hooks are removed.
+- **`--reset-block FILE:ID` restores a deleted block:** it now writes back a block you deleted from CLAUDE.md or AGENTS.md, in its usual place. Before, it reported "Up to date" and did nothing.
 - **Codex hooks match every shell tool name:** checked against Codex's source, current Codex sends commands as `Bash` and file edits as `apply_patch`, so the hooks already ran. The matchers in `.codex/hooks.json` now also cover the shell tool names earlier Codex versions used (`shell`, `local_shell`, `exec_command`, `unified_exec`, `container.exec`), which the hook already understood but which never reached it. A test keeps the two lists in step. `seniorkit update` rewrites the matchers; Codex may ask you to trust the changed hooks again in `/hooks`.
 
 ## [0.1.0] - 2026-12-05

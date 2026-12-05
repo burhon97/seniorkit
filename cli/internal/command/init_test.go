@@ -55,3 +55,43 @@ func TestInitRejectsBadResetSpec(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+// A managed block the user deleted stays deleted on update, and
+// --reset-block FILE:ID writes it again.
+func TestResetBlockRestoresDeletedBlock(t *testing.T) {
+	dir := goProject(t)
+	runInit(t, dir)
+	path := filepath.Join(dir, "CLAUDE.md")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	full := string(data)
+	begin := strings.Index(full, "<!-- seniorkit:begin id=security ")
+	endMarker := "<!-- seniorkit:end id=security -->\n"
+	end := strings.Index(full, endMarker)
+	if begin < 0 || end < begin {
+		t.Fatalf("no security block in CLAUDE.md:\n%s", full)
+	}
+	if err := os.WriteFile(path, []byte(full[:begin]+full[end+len(endMarker):]), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	runInit(t, dir)
+	if data, _ := os.ReadFile(path); strings.Contains(string(data), "id=security ") {
+		t.Fatal("update re-created the block the user deleted")
+	}
+
+	out := runInit(t, dir, "--reset-block", "CLAUDE.md:security")
+	data, _ = os.ReadFile(path)
+	if !strings.Contains(string(data), "<!-- seniorkit:begin id=security ") {
+		t.Fatalf("--reset-block CLAUDE.md:security did not restore the block:\n%s", out)
+	}
+	if strings.Contains(out, "Up to date") {
+		t.Fatalf("reported up to date:\n%s", out)
+	}
+	runInit(t, dir)
+	if after, _ := os.ReadFile(path); string(after) != string(data) {
+		t.Fatal("the restored block did not stay")
+	}
+}

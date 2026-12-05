@@ -532,3 +532,30 @@ func TestRustFacets(t *testing.T) {
 		}
 	}
 }
+
+// The root of a monorepo gets only the stacks of its own files. A pack
+// pattern that reaches into subfolders (*/src/main/java/**) must not give
+// the root backend/'s Java, or its commands would run mvn where no pom.xml is.
+func TestMonorepoRootGetsOnlyItsOwnStack(t *testing.T) {
+	javaPack := &pack.Pack{ID: "java", Version: "1.0.0", Detect: pack.Detect{Applies: []pack.Condition{{FileExists: "pom.xml"}, {Glob: "*/src/main/java/**"}}}}
+	tsPack := &pack.Pack{ID: "typescript", Version: "1.0.0", Detect: pack.Detect{Applies: []pack.Condition{{FileExists: "package.json"}}}}
+	res, err := Detect(project(t, map[string]string{
+		"package.json":                   `{"private": true, "workspaces": ["web", "backend"]}`,
+		"backend/pom.xml":                "<project/>",
+		"backend/src/main/java/a/A.java": "package a; class A {}\n",
+		"web/package.json":               `{}`,
+	}), []*pack.Pack{javaPack, tsPack})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, w := range res.Workspaces {
+		got = append(got, w.Dir+":"+strings.Join(w.Packs, ","))
+	}
+	if want := []string{":typescript", "backend:java", "web:typescript"}; !slices.Equal(got, want) {
+		t.Fatalf("workspaces = %v, want %v", got, want)
+	}
+	if ids := []string{res.Packs[0].ID, res.Packs[1].ID}; !slices.Equal(ids, []string{"java", "typescript"}) {
+		t.Fatalf("project packs = %v", res.Packs)
+	}
+}

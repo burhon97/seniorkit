@@ -37,7 +37,8 @@ type Options struct {
 	// Written lists the block ids SeniorKit wrote to this file before. A
 	// block in Written that is missing from the file was deleted by the user.
 	Written []string
-	// Reset lists block ids whose hand edits should be overwritten.
+	// Reset lists block ids to put back as generated: hand edits are
+	// overwritten and a block the user deleted is written again.
 	Reset []string
 }
 
@@ -154,7 +155,7 @@ func Merge(existing []byte, blocks []render.Block, opts Options) (Result, error)
 		if present[id] {
 			continue
 		}
-		if slices.Contains(opts.Written, id) {
+		if slices.Contains(opts.Written, id) && !slices.Contains(opts.Reset, id) {
 			changes = append(changes, Change{id, KeptDeleted})
 			continue
 		}
