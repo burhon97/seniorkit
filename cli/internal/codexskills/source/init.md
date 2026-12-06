@@ -1,7 +1,7 @@
 ---
 description: Detect this project's stack, set up CLAUDE.md, AGENTS.md, and enforcement hooks with SeniorKit, and set up the agent team (built-in agents, upgraded with better agents and skills from the web); with no code yet, learn the idea from the folder's documents (or ask, in an empty folder) and create the starter first
 argument-hint: "[--git-hooks]"
-allowed-tools: Bash(seniorkit config get audience:*), Bash(seniorkit config set audience:*), Bash(seniorkit version:*), Bash(seniorkit doctor:*), Bash(seniorkit init --json --dry-run:*), Bash(seniorkit update --json --dry-run:*), Bash(seniorkit update --yes:*), Bash(ls -A:*), Bash(git ls-remote:*), Bash(mktemp -d:*), Bash(git clone --depth 1:*), Bash(curl -fsSL:*), Bash(git rev-parse:*), Bash(git status:*), Bash(git config --get:*), Read, Glob, Grep, Skill, WebSearch, WebFetch
+allowed-tools: Bash(seniorkit config get audience:*), Bash(seniorkit config set audience:*), Bash(seniorkit version:*), Bash(seniorkit doctor:*), Bash(seniorkit init --json --dry-run:*), Bash(seniorkit update --json --dry-run:*), Bash(seniorkit update --yes:*), Bash(ls -A:*), Bash(seniorkit fetch --repo https:*), Bash(seniorkit fetch --repo --ref:*), Bash(seniorkit fetch https:*), Bash(git rev-parse:*), Bash(git status:*), Bash(git config --get:*), Read, Glob, Grep, Skill, WebSearch, WebFetch
 ---
 
 Set up SeniorKit in this project. Follow these steps in order. Never edit the generated files yourself; the CLI writes them. Keep every message short and in plain words: lead with the result, explain technical terms in a few words, and skip anything the user does not need to decide or act.

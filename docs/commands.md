@@ -248,6 +248,49 @@ Flags:
       --yes                  with --fix: install without asking
 ```
 
+## `seniorkit fetch`
+
+Download a repository or a file for review, or send a request to a local server
+
+Downloads what an AI command needs to read, into a new folder in the system's temporary
+folder, never into the project. The plugin commands pre-approve seniorkit fetch instead of git
+clone and curl, whose other options can run commands or send files out.
+
+  seniorkit fetch --repo https://github.com/owner/repo [--ref main]
+      clones one commit (git clone --depth 1) into <temporary folder>/src and prints the folder
+      and the commit. It runs no hooks or templates, makes no symlinks, and fetches no
+      submodules or LFS files. Needs git 2.37 or later; a repository that redirects (a
+      renamed one) is refused, so use its new URL.
+  seniorkit fetch https://raw.githubusercontent.com/owner/repo/main/SKILL.md
+      downloads one file (at most 20 MB) and prints its path.
+
+Both take public https URLs only: no user name or password in the URL, no loopback or private
+address, also after a redirect or when a host name resolves to one.
+
+  seniorkit fetch --local http://localhost:3000/api/health [-X POST] [-H "Name: value"] [-d BODY]
+      sends one request to a server on this computer and prints the status, headers, and
+      body (at most 1 MB). It only connects to a loopback address, and the body is sent as
+      written: there is no @file form. QA agents use it to test the running app.
+
+Exit codes: 0 downloaded or answered (any HTTP status for --local), 1 error.
+
+```text
+seniorkit fetch URL [flags]
+```
+
+Flags:
+
+```text
+  -d, --data string          with --local: the request body, sent as written
+  -H, --header stringArray   with --local: a request header, "Name: value" (repeatable)
+      --json                 print the result as JSON
+      --local                send one request to a server on this computer and print the answer
+      --ref string           with --repo: the branch or tag to clone instead of the default branch
+      --repo                 clone the git repository at URL (one commit)
+  -X, --request string       with --local: the HTTP method (default "GET")
+      --timeout duration     with --local: how long to wait for the answer (default 30s)
+```
+
 ## `seniorkit hook`
 
 Run a check from a Claude Code or git hook
@@ -614,7 +657,7 @@ Upgrade seniorkit to the latest release
 Downloads the latest seniorkit release (or --version) for this computer from GitHub,
 verifies the release's Sigstore signature (made by this repository's release workflow;
 no cosign needed), checks the archive against the signed checksums.txt, and replaces this
-binary. Nothing is changed unless every check passes. This is the only command that uses the network on its own, and only when you run it.
+binary. Nothing is changed unless every check passes. It uses the network only when you run it, and sends nothing about your code.
 
 A seniorkit installed with Homebrew is upgraded with brew upgrade seniorkit instead. A
 development build (go install from a branch, or make build) has no release to compare:
