@@ -17,9 +17,17 @@ func setProcessGroup(cmd *exec.Cmd) {
 	cmd.WaitDelay = 30 * time.Second
 }
 
-// trackGroup and untrackGroup are not needed: the process group does it.
-func trackGroup(*exec.Cmd)   {}
-func untrackGroup(*exec.Cmd) {}
+// trackGroup is not needed: the process group does it.
+func trackGroup(*exec.Cmd) {}
+
+// untrackGroup stops whatever the session left running in its process group
+// (dev servers, watchers) once it ends, so nothing it started can still
+// write to its worktree or the repository while the run merges its work.
+func untrackGroup(cmd *exec.Cmd) {
+	if cmd.Process != nil {
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
+}
 
 // alive reports whether a process exists.
 func alive(pid int) bool { return pid > 0 && syscall.Kill(pid, 0) == nil }

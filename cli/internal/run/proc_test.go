@@ -111,10 +111,11 @@ func TestStopAgentStopsItsProcesses(t *testing.T) {
 	}
 }
 
-// On Windows, a process the agent left running stops when the agent ends.
-func TestWindowsAgentEndStopsLeftovers(t *testing.T) {
-	if runtime.GOOS != "windows" {
-		t.Skip("Windows only: the job closes with the agent")
+// A process the agent left running stops when the agent ends, so nothing it
+// started can still write to the repository while the run merges its work.
+func TestAgentEndStopsLeftovers(t *testing.T) {
+	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" && runtime.GOOS != "windows" {
+		t.Skip("process groups are best effort here")
 	}
 	cmd, child := startAgent(t, context.Background(), "parent-exits")
 	_ = cmd.Wait()
