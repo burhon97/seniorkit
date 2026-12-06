@@ -14,7 +14,7 @@ Make AI coding assistants (Claude Code, OpenAI Codex) produce senior-level, secu
 - `seniorkit audit`: scores your AI setup and security posture, with concrete fixes.
 - `/seniorkit:optimize [scope]`: makes the project faster, smaller, and cheaper to build and run without changing what it does. `seniorkit optimize` measures a baseline and finds leads without AI; the agent team confirms and fixes the real bottlenecks, asks before risky changes, and proves each gain against the baseline. `seniorkit audit` (and `/seniorkit:audit`, `/seniorkit:deploy`) recommends it, with the areas to cover, when it finds leads.
 
-> Status: v0.1.0 is being prepared ([CHANGELOG.md](CHANGELOG.md)).
+> Status: early releases (0.x); see [CHANGELOG.md](CHANGELOG.md) for what each one changed.
 
 ## Install
 

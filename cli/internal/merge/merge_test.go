@@ -201,6 +201,22 @@ func TestRejectsBodiesThatWouldNotParse(t *testing.T) {
 	}
 }
 
+// A body with \r (CRLF or bare) is written with \n, so the next merge sees
+// the same block and changes nothing.
+func TestBodyLineEndingsNormalized(t *testing.T) {
+	for _, existing := range []string{"own\n", "own\r\n", "own"} {
+		blocks := []render.Block{blk("intro", "a\r\nb\rc\n")}
+		r := mustMerge(t, []byte(existing), blocks, Options{})
+		again := mustMerge(t, r.Content, blocks, Options{Written: []string{"intro"}})
+		if again.Changed() || string(again.Content) != string(r.Content) {
+			t.Fatalf("%q: second merge changed it (%s)\n%q", existing, actions(again), r.Content)
+		}
+		if strings.Contains(strings.ReplaceAll(string(r.Content), "\r\n", "\n"), "\r") {
+			t.Fatalf("%q: bare CR written: %q", existing, r.Content)
+		}
+	}
+}
+
 // TestAppendEndsUnterminatedLastLine pins the one change SeniorKit makes to
 // user text: a file without a final newline gets one, so the appended begin
 // marker starts on its own line.

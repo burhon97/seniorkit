@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
 ### Added
 
 - **`seniorkit fetch`:** downloads what an AI command reviews, into a new temporary folder, never the project. `--repo <https URL>` clones one commit (no hooks, templates, symlinks, submodules, or LFS) and prints the folder and the commit. A plain `<https URL>` downloads one file of up to 20 MB. Both refuse anything but public https addresses: no credentials, no loopback, private, link-local, or other special-use address, also after a redirect or when a name resolves to one; a clone connects only to the address it checked and follows no redirects (needs git 2.37 or later). Options go before the URL. `--local <url>` sends one request to a server on this computer and prints the answer (`-X`, `-H`, `-d` as in curl, with no `@file` form), so QA agents can test the running app without `curl`.
@@ -12,6 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- **A managed block with a `\r` in its text no longer changes on every run:** the parser reads line endings as the file's, so a block body with CRLF or a bare CR was written one way and read back another, and every `seniorkit update` saw the block as changed. Bodies are now written with the file's own line ending. Found by the release fuzz pass; present since 0.1.0.
 - **An invalid secrets allowlist no longer turns the secret scan off:** when `.seniorkit/secrets-allow.yaml` is not valid YAML or an entry has no reason, the Claude Code and Codex hooks and the git pre-commit hook now scan with no allowlist entries, which only blocks more, and warn how to fix the file. Before, they skipped the scan with a warning. `seniorkit run` still refuses to merge a task in that case.
 - **More commits are recognized by the hooks:** a commit through an alias defined on the command line (`git -c alias.ci='commit -a' ci`, also `!git commit` aliases, aliases of aliases, and `--config-env`), and a command sent as an argument list with the script followed by arguments (`["bash", "-c", "git commit -m x", "bash"]`) or passed on by another program (`env bash -c "..."`), now run the commit checks. The quick start now says that `seniorkit init --git-hooks` checks every commit, however it is made.
 - **`seniorkit skill add` holds back scripts without an extension:** a file that starts with `#!` (also after a byte order mark or blank lines, and judged after `--remove-lines`), and any file without an extension in a `scripts/` or `bin/` folder, now needs `--with-scripts` like other scripts. Before, it counted as a document and was installed without asking.
@@ -160,5 +163,6 @@ The first release.
 - Monorepo support covers one workspace level, and rules outside the commands section apply to the whole repository.
 - TypeScript and Python checks are pattern-based, not type-aware; heuristic checks carry a lower confidence.
 
-[Unreleased]: https://github.com/burhon97/seniorkit/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/burhon97/seniorkit/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/burhon97/seniorkit/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/burhon97/seniorkit/releases/tag/v0.1.0
