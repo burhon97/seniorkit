@@ -8,7 +8,7 @@ Create or continue this project's task plan, so the user and every agent know wh
 
 **Audience.** Before your first question, run `seniorkit config get audience --json` and follow its `guidance` in every question, summary, and approval in these steps. Where a step below asks something the guidance says to decide yourself, decide it with a safe default and name the choice and why in one plain line instead of asking. The guidance never removes a question about money, data loss, anything that cannot be undone, or security. If the command fails, start in everyday words and match the user's level.
 
-1. **Check the CLI.** Run `seniorkit version --min-version 0.1.0`. If it is missing or too old, show its install or upgrade instructions and stop.
+1. **Check the CLI.** Run `seniorkit version --min-version 0.2.0`. If it is missing or too old, show its install or upgrade instructions and stop.
 2. **Learn where the project stands.**
    - Read `docs/business.md`. If it is missing, say a plan needs the business logic first, load the `seniorkit:business` skill with the Skill tool, and come back here when it is done (or continue with what the user tells you if they skip it).
    - Read `plan/README.md` if it exists, and the current phase's tasks (in `plan/` or in the tool it names).

@@ -99,9 +99,15 @@ func (s segment) String() string {
 // Merge applies blocks (in canonical order) to existing. Pass nil existing
 // for a file that does not exist yet.
 func Merge(existing []byte, blocks []render.Block, opts Options) (Result, error) {
-	for _, b := range blocks {
+	// The parser reads a body's line endings as the file's, so a body
+	// carries \n only and Merge writes the file's own line ending; a stray
+	// \r (say, from a CRLF file a detail was read from) would otherwise
+	// make every later merge see the block as changed.
+	blocks = slices.Clone(blocks)
+	for i, b := range blocks {
+		blocks[i].Body = strings.ReplaceAll(strings.ReplaceAll(b.Body, "\r\n", "\n"), "\r", "\n")
 		// Either would write a file that no longer parses.
-		if b.Body != "" && !strings.HasSuffix(b.Body, "\n") || markerRe.MatchString(b.Body) {
+		if b := blocks[i]; b.Body != "" && !strings.HasSuffix(b.Body, "\n") || markerRe.MatchString(b.Body) {
 			return Result{}, fmt.Errorf("block %q: body must end in a newline and contain no seniorkit markers", b.ID)
 		}
 	}

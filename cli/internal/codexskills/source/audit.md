@@ -8,7 +8,7 @@ Audit the project with SeniorKit. Follow these steps in order. Keep every messag
 
 **Audience.** Before your first question, run `seniorkit config get audience --json` and follow its `guidance` in every question, summary, and approval in these steps. Where a step below asks something the guidance says to decide yourself, decide it with a safe default and name the choice and why in one plain line instead of asking. The guidance never removes a question about money, data loss, anything that cannot be undone, or security. If the command fails, start in everyday words and match the user's level.
 
-1. **Check the CLI.** Run `seniorkit version --min-version 0.1.0`. If it is missing or too old, show the install or upgrade instructions and stop.
+1. **Check the CLI.** Run `seniorkit version --min-version 0.2.0`. If it is missing or too old, show the install or upgrade instructions and stop.
 2. **Run the audit.** Run `seniorkit audit --format json $ARGUMENTS`. The JSON follows `schemas/audit-report.v1.json`.
    - Exit 4 only means the score is below `--fail-under`; the report on stdout is still complete.
    - Exit 1 is an error (for example a suppression without a reason): show the message and stop.
