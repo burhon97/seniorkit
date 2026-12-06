@@ -1,0 +1,60 @@
+name: fuzz
+
+# Fuzzes every parser for a few minutes each night, so a bug like the one
+# the 0.2.0 release pass found (in seconds, after a release had shipped it)
+# turns up long before the next release. The release checklist still asks
+# for `make fuzz` (10 minutes per target) when a parser changed.
+
+on:
+  schedule:
+    - cron: "41 2 * * *" # nightly, 02:41 UTC
+  workflow_dispatch:
+    inputs:
+      fuzztime:
+        description: "How long to fuzz each target (Go duration)"
+        default: "3m"
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - internal/merge:FuzzMerge
+          - internal/settings:FuzzMerge
+          - internal/model:FuzzCompile
+          - internal/pack:FuzzLoad
+          - internal/hook:FuzzParseInput
+          - internal/hook:FuzzParseCommit
+          - internal/fetch:FuzzRemoteURL
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: cli/go.mod
+          cache-dependency-path: cli/go.sum
+      - name: fuzz
+        env:
+          TARGET: ${{ matrix.target }}
+          FUZZTIME: ${{ inputs.fuzztime || '3m' }}
+        run: |
+          pkg="${TARGET%%:*}"; fn="${TARGET##*:}"
+          go test "./$pkg" -run '^$' -fuzz "^$fn\$" -fuzztime "$FUZZTIME"
+      - name: keep the failing input
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-failure-${{ strategy.job-index }}
+          path: cli/internal/*/testdata/fuzz/
+          if-no-files-found: ignore
+          retention-days: 30

@@ -36,7 +36,7 @@ Copy this into the release issue and tick each line.
 **Before tagging**
 
 - [ ] `main` is green (`ci-ok`, which includes the e2e tests and `make verify-mvp`).
-- [ ] If a parser changed since the last release, `make fuzz` (10 minutes per target) passed on this commit. CI no longer fuzzes.
+- [ ] If a parser changed since the last release, `make fuzz` (10 minutes per target) passed on this commit. The nightly `fuzz` workflow runs every target for 3 minutes; this is the longer pass.
 - [ ] `CHANGELOG.md` has a section for this version with today's date.
 - [ ] `plugin/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` carry the version; the plugin's `--min-version` is the oldest CLI it works with (`go test ./test/plugin` checks they agree).
 - [ ] Pack versions are bumped in any `packs/*/pack.yaml` that changed.
