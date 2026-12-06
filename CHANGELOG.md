@@ -5,6 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+### Added
+
+- **Nightly fuzzing:** a `fuzz` workflow fuzzes every parser for 3 minutes each night (or for any time you choose when started by hand) and keeps a failing input as an artifact. CI had stopped fuzzing, and the 0.2.0 release pass found a bug that 0.1.0 shipped with in under 3 seconds. `seniorkit fetch`'s URL check has a fuzz target of its own, which checks that nothing it accepts names a non-public or ambiguous host.
+
+### Fixed
+
+- **A first build in a Codex `seniorkit run` session no longer fails on a missing cache:** sessions may write only tool cache folders that exist when the run starts, so a project whose Go build cache, npm cache, pip cache, or Playwright browsers had never been created could not build or install. The run now creates the folders the project's tools use (Go's from `go env`, never downloading a toolchain) before sessions start, and never one outside the home or cache folder.
+- **`seniorkit fetch` no longer refuses a URL with `%` in a query or fragment right after the host,** such as `https://example.com?q=%41`.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added

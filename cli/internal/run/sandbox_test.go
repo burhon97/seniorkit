@@ -445,3 +445,53 @@ func write(t *testing.T, path, body string) {
 		t.Fatal(err)
 	}
 }
+
+// A project's tool caches are made before sessions start, so a first build
+// in a session can write them; a cache outside the home is never made.
+func TestMakeToolCaches(t *testing.T) {
+	home, root := t.TempDir(), t.TempDir()
+	cache := filepath.Join(home, "Library", "Caches")
+	outside := filepath.Join(t.TempDir(), "elsewhere")
+	t.Setenv("GOCACHE", filepath.Join(home, "gocache"))
+	t.Setenv("GOMODCACHE", outside)
+	for name, body := range map[string]string{"go.mod": "module x\n", "package.json": `{"devDependencies":{"@playwright/test":"1"}}`, "requirements.txt": ""} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	made := makeToolCaches(context.Background(), root, home, cache, []string{filepath.Join(home, ".cache"), cache})
+	want := []string{filepath.Join(home, ".npm"), filepath.Join(cache, "ms-playwright"), filepath.Join(cache, "pip")}
+	if _, err := exec.LookPath("go"); err == nil {
+		want = append(want, filepath.Join(home, "gocache"))
+	}
+	for _, d := range want {
+		if !slices.Contains(made, d) {
+			t.Errorf("%s not made (made %v)", d, made)
+		}
+		if info, err := os.Stat(d); err != nil || !info.IsDir() {
+			t.Errorf("%s: %v", d, err)
+		}
+	}
+	if slices.Contains(made, outside) {
+		t.Errorf("made %s outside the home", outside)
+	}
+	if _, err := os.Stat(outside); err == nil {
+		t.Errorf("%s exists", outside)
+	}
+	if got := makeToolCaches(context.Background(), t.TempDir(), home, cache, nil); len(got) != 0 {
+		t.Errorf("empty project made %v", got)
+	}
+}
+
+func TestInsideCacheRoot(t *testing.T) {
+	home := filepath.FromSlash("/home/u")
+	roots := []string{filepath.FromSlash("/var/cache/u")}
+	for d, want := range map[string]bool{
+		"/home/u/.npm": true, "/var/cache/u/pip": true, "/home/u": false, "/var/cache/u": false,
+		"/home/user2/x": false, "/home": false, "/": false, "/home/u/../v/x": false, "/var/cache/u/../../etc": false,
+	} {
+		if got := insideCacheRoot(filepath.FromSlash(d), home, roots); got != want {
+			t.Errorf("insideCacheRoot(%s) = %v, want %v", d, got, want)
+		}
+	}
+}

@@ -13,7 +13,7 @@ import (
 )
 
 func TestRemoteURL(t *testing.T) {
-	for _, ok := range []string{"https://github.com/owner/repo", "https://GitHub.com/o/r", "https://my-host.xn--p1ai/x", "https://[2606:4700::1111]/x", "https://raw.githubusercontent.com/o/r/main/SKILL.md", "https://8.8.8.8/x"} {
+	for _, ok := range []string{"https://github.com/owner/repo", "https://GitHub.com/o/r", "https://my-host.xn--p1ai/x", "https://[2606:4700::1111]/x", "https://github.com#%22", "https://github.com?q=%41", "https://raw.githubusercontent.com/o/r/main/SKILL.md", "https://8.8.8.8/x"} {
 		if _, err := RemoteURL(ok); err != nil {
 			t.Errorf("RemoteURL(%q): %v", ok, err)
 		}

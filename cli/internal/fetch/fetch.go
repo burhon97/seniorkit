@@ -65,7 +65,8 @@ func RemoteURL(raw string) (*url.URL, error) {
 	if _, err := netip.ParseAddr(u.Hostname()); err != nil && !canonicalName(u.Hostname()) {
 		return nil, fmt.Errorf("%s: write the host as a plain lowercase name such as github.com", raw)
 	}
-	if auth, _, _ := strings.Cut(raw[strings.Index(raw, "://")+3:], "/"); strings.Contains(auth, "%") {
+	rest := raw[strings.Index(raw, "://")+3:]
+	if auth := rest[:strings.IndexAny(rest+"/", "/?#")]; strings.Contains(auth, "%") {
 		return nil, fmt.Errorf("%s: percent-encoded hosts are refused", raw)
 	}
 	return u, nil

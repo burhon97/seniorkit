@@ -494,16 +494,22 @@ func codexWritable(ctx context.Context, rp repo, home string) (dirs []string, co
 		filepath.Join(home, ".bun"), filepath.Join(home, ".local", "share", "pnpm"), filepath.Join(home, "Library", "pnpm"),
 		filepath.Join(home, "go", "pkg"), os.Getenv("GOMODCACHE"), os.Getenv("GOCACHE")}
 	caches := []string{filepath.Join(home, ".cache")}
-	if cache, err := os.UserCacheDir(); err == nil && cache != caches[0] {
-		caches = append(caches, cache)
+	userCache, _ := os.UserCacheDir()
+	if userCache != "" && userCache != caches[0] {
+		caches = append(caches, userCache)
 	}
 	for _, cache := range caches {
 		for _, tool := range toolCaches {
 			candidates = append(candidates, filepath.Join(cache, tool))
 		}
 	}
+	// A cache folder that does not exist yet would stay read-only for the
+	// whole run, so a first build in a session would fail: make the ones the
+	// project's tools use now.
+	made := makeToolCaches(ctx, rp.Root, home, userCache, caches)
+	candidates = append(candidates, made...)
 	for _, d := range candidates {
-		if d == "" || slices.Contains(dirs, d) {
+		if d == "" || slices.Contains(dirs, d) || !insideCacheRoot(d, home, caches) {
 			continue
 		}
 		if info, err := os.Stat(d); err == nil && info.IsDir() { //nolint:gosec // G703: the user's own cache folders, only checked to exist
@@ -511,6 +517,62 @@ func codexWritable(ctx context.Context, rp repo, home string) (dirs []string, co
 		}
 	}
 	return dirs, common
+}
+
+// makeToolCaches creates the cache folders of the tools root uses, as
+// the tools would on first use, and returns them: Go's build and module
+// caches (as go env reports them, without downloading a toolchain), npm's,
+// pip's, and Playwright's browsers. Folders outside the home or the cache
+// roots are skipped, so an odd GOCACHE cannot widen what sessions write.
+func makeToolCaches(ctx context.Context, root, home, userCache string, cacheRoots []string) []string {
+	has := func(name string) bool { _, err := os.Stat(filepath.Join(root, name)); return err == nil }
+	var want []string
+	if has("go.mod") || has("go.work") {
+		cmd := exec.CommandContext(ctx, "go", "env", "GOCACHE", "GOMODCACHE")
+		cmd.Dir = home // not the project: its go.mod could name a toolchain to download
+		cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local")
+		if out, err := cmd.Output(); err == nil {
+			for _, d := range strings.Fields(string(out)) {
+				if filepath.IsAbs(d) {
+					want = append(want, d)
+				}
+			}
+		}
+	}
+	if has("package.json") {
+		want = append(want, filepath.Join(home, ".npm"))
+		if data, err := os.ReadFile(filepath.Join(root, "package.json")); err == nil && strings.Contains(string(data), "playwright") && userCache != "" { //nolint:gosec // G304: the project's own package.json
+			want = append(want, filepath.Join(userCache, "ms-playwright"))
+		}
+	}
+	if (has("requirements.txt") || has("pyproject.toml") || has("setup.py")) && userCache != "" {
+		want = append(want, filepath.Join(userCache, "pip"))
+	}
+	var made []string
+	for _, d := range want {
+		if !insideCacheRoot(d, home, cacheRoots) {
+			continue
+		}
+		if err := os.MkdirAll(d, 0o755); err == nil { //nolint:gosec // G301: the tool's own cache folder, as it would make it
+			made = append(made, d)
+		}
+	}
+	return made
+}
+
+// insideCacheRoot reports whether d is strictly inside home or one of the
+// cache roots: never one of them itself, and never anywhere else.
+func insideCacheRoot(d, home string, cacheRoots []string) bool {
+	d = filepath.Clean(d)
+	for _, r := range append([]string{home}, cacheRoots...) {
+		if r == "" {
+			continue
+		}
+		if rel, err := filepath.Rel(filepath.Clean(r), d); err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return true
+		}
+	}
+	return false
 }
 
 // toolCaches are the folders in the user cache folder that package managers,
