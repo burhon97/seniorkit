@@ -7,7 +7,34 @@ Free and open source. No account, no sign-up, no server: install the CLI, add it
 
 **Docs:** [burhon97.github.io/seniorkit](https://burhon97.github.io/seniorkit/)
 
-Make AI coding assistants (Claude Code, OpenAI Codex) produce senior-level, secure code. Supports TypeScript (React, React Native and Expo apps, Next.js, Vue, Nuxt, Angular, Svelte, SvelteKit, Node with Express, Fastify, or NestJS), Go, Python (Django, FastAPI, Flask), Java (Spring Boot, Quarkus, Micronaut with Maven or Gradle), C and C++ (CMake, Make, or Meson), C# (.NET, ASP.NET Core), Rust (Cargo: axum, Actix Web, CLIs, libraries), PHP (Composer: Laravel, Symfony, Slim, WordPress plugins and themes), Kotlin (Spring Boot, Ktor, Android, Kotlin Multiplatform), Swift and Objective-C (SwiftPM packages, Vapor and Hummingbird servers, iOS and macOS apps), Dart (Flutter apps, Dart Frog, Shelf, and Serverpod servers), and Solidity (Foundry and Hardhat smart contracts, including upgradeable ones). Add-on packs cover GitHub Actions workflows, GraphQL schemas, servers, and clients, the HTML, CSS, SCSS, and Sass, the Bash, Zsh, and PowerShell scripts, and the SQL (PostgreSQL, MySQL, SQL Server, Oracle, SQLite: migrations, PL/pgSQL, T-SQL, PL/SQL, dbt) inside any of them. Code in other languages (Ruby, Elixir, Scala, Haskell, Clojure, Zig, Terraform, and more) gets a generic pack. Every project, in any language, gets the same universal engineering standard under its stack-specific rules, and an [agent team](docs/agent-team.md) built from the best agents and skills on the web for its stack.
+Make AI coding assistants (Claude Code, OpenAI Codex) produce senior-level, secure code.
+
+**Supported stacks**
+
+- **TypeScript**: React, React Native and Expo, Next.js, Vue, Nuxt, Angular, Svelte, SvelteKit, Node (Express, Fastify, NestJS)
+- **Go**
+- **Python**: Django, FastAPI, Flask
+- **Java**: Spring Boot, Quarkus, Micronaut (Maven or Gradle)
+- **C and C++**: CMake, Make, Meson
+- **C#**: .NET, ASP.NET Core
+- **Rust** (Cargo): axum, Actix Web, CLIs, libraries
+- **PHP** (Composer): Laravel, Symfony, Slim, WordPress plugins and themes
+- **Kotlin**: Spring Boot, Ktor, Android, Kotlin Multiplatform
+- **Swift and Objective-C**: SwiftPM packages, Vapor and Hummingbird servers, iOS and macOS apps
+- **Dart**: Flutter apps, Dart Frog, Shelf, Serverpod servers
+- **Solidity**: Foundry and Hardhat smart contracts, including upgradeable ones
+
+**Add-on packs**, for the following inside any project:
+
+- GitHub Actions workflows
+- GraphQL schemas, servers, and clients
+- HTML, CSS, SCSS, and Sass
+- Bash, Zsh, and PowerShell scripts
+- SQL (PostgreSQL, MySQL, SQL Server, Oracle, SQLite): migrations, PL/pgSQL, T-SQL, PL/SQL, dbt
+
+**Everything else** (Ruby, Elixir, Scala, Haskell, Clojure, Zig, Terraform, and more) gets a generic pack.
+
+Every project, in any language, gets the same universal engineering standard under its stack-specific rules, and an [agent team](docs/agent-team.md) built from the best agents and skills on the web for its stack.
 
 - `seniorkit init`: detects your stack, generates a lean `CLAUDE.md`, `AGENTS.md`, and hooks, always through a diff you approve, and writes a built-in senior agent for each member of the team the project needs. `/seniorkit:init` then searches the web for better agents and for the skills each one needs, compares what it finds, and installs the best ones after you approve. SeniorKit installs no skills by itself; for Go and TypeScript frontends it carries a reviewed fallback set for the topics where the search finds nothing better, or for use without web search (`--bundled-skills all`).
 - `seniorkit update`: refreshes that config as your project changes and keeps your own rules.

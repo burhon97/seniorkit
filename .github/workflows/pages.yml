@@ -41,9 +41,8 @@ jobs:
           cache-dependency-path: frontend/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      # The build writes docs/<slug>.html per doc and a noindex 404.html (seo.ts).
       - run: pnpm check:dist
-      # Pages has no SPA fallback: it serves 404.html for /docs/..., which boots the same app.
-      - run: cp dist/index.html dist/404.html
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
