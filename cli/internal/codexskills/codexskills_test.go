@@ -89,3 +89,38 @@ func TestAll(t *testing.T) {
 		t.Errorf("init wording:\n%.1500s", init)
 	}
 }
+
+// The plugin commands pre-approve no command whose other options run code
+// or send files out (git clone --upload-pack, git ls-remote --upload-pack,
+// curl --data-binary @.env): downloads go through seniorkit fetch. Installing
+// a skill or agent found on the web is never pre-approved either, so Claude
+// Code asks the user before each one. /seniorkit:agent may pre-approve
+// `seniorkit agent add`: it installs an agent it drafted with the user, not
+// one from the web.
+func TestPluginPreapprovesNoRiskyCommands(t *testing.T) {
+	cmds, err := filepath.Glob("../../../plugin/commands/*.md")
+	if err != nil || len(cmds) == 0 {
+		t.Fatalf("plugin commands: %v", err)
+	}
+	risky := []string{"Bash(curl", "Bash(wget", "Bash(git clone", "Bash(git ls-remote", "Bash(git fetch", "Bash(seniorkit:*)", "Bash(seniorkit skill add", "Bash(seniorkit agent add"}
+	for _, p := range cmds {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var allowed string
+		for _, line := range strings.Split(string(data), "\n") {
+			if v, ok := strings.CutPrefix(line, "allowed-tools:"); ok {
+				allowed = v
+			}
+		}
+		for _, r := range risky {
+			if r == "Bash(seniorkit agent add" && filepath.Base(p) == "agent.md" {
+				continue
+			}
+			if strings.Contains(allowed, r) {
+				t.Errorf("%s pre-approves %s…)", filepath.Base(p), r)
+			}
+		}
+	}
+}

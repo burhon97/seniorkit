@@ -30,7 +30,7 @@ func newUpgradeCmd() *cobra.Command {
 		Long: `Downloads the latest seniorkit release (or --version) for this computer from GitHub,
 verifies the release's Sigstore signature (made by this repository's release workflow;
 no cosign needed), checks the archive against the signed checksums.txt, and replaces this
-binary. Nothing is changed unless every check passes. This is the only command that uses the network on its own, and only when you run it.
+binary. Nothing is changed unless every check passes. It uses the network only when you run it, and sends nothing about your code.
 
 A seniorkit installed with Homebrew is upgraded with brew upgrade seniorkit instead. A
 development build (go install from a branch, or make build) has no release to compare:
