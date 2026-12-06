@@ -52,7 +52,7 @@ export function LandingPage() {
   const install = installs[system].command
   return (
     <main id="main" className="sk-landing">
-      <title>SeniorKit: senior-level, secure code from your AI assistant</title>
+      <title>SeniorKit: senior-level, secure code from Claude Code and Codex</title>
 
       <section className="sk-hero" aria-labelledby="hero-title">
         <h1 id="hero-title">Senior-level, secure code from your AI assistant.</h1>

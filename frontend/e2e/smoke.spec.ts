@@ -21,7 +21,7 @@ test('landing to docs, between docs, and deep links to a heading', async ({ page
   await page.getByRole('navigation', { name: 'Documentation' }).getByRole('link', { name: 'Audit checks' }).click()
   await expect(page.getByRole('table').first()).toBeVisible()
 
-  // A deep link straight to a doc (GitHub Pages serves it through 404.html) and to a heading in it.
+  // A deep link straight to a doc (its own page from the build, seo.ts) and to a heading in it.
   await page.goto('./docs/ci#github-actions')
   await expect(page.getByRole('heading', { name: 'GitHub Actions' })).toBeInViewport()
 

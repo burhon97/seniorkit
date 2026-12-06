@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 import { cspMeta, securityHeaders } from './security-headers.ts'
+import { seo } from './seo.ts'
 
 // The site renders the repository's own Markdown docs (docs/*.md, plugin/README.md),
 // imported as raw text at build time.
@@ -22,7 +23,7 @@ function cspMetaTag(): Plugin {
 export default defineConfig({
   // GitHub Pages serves the site under /<repository name>/; BASE_PATH sets it at build time.
   base: process.env.BASE_PATH ?? '/',
-  plugins: [react(), cspMetaTag()],
+  plugins: [react(), cspMetaTag(), seo()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

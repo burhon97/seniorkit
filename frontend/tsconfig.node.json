@@ -16,6 +16,9 @@
     "eslint.config.js",
     "steiger.config.ts",
     "security-headers.ts",
-    "security-headers.test.ts"
+    "security-headers.test.ts",
+    "seo.ts",
+    "seo.test.ts",
+    "src/entities/doc/model/meta.ts"
   ]
 }
