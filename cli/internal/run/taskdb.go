@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"net"
 	"net/url"
@@ -494,6 +495,8 @@ func (r *runner) planDatabase(ctx context.Context) {
 	default:
 		rep.Engine, rep.Name = src.Engine, src.Name
 		switch {
+		case src.Engine == dbSQLite && !insideDir(r.repo.Root, sqlitePath(src, r.repo.Root)):
+			rep.Why = errSQLiteOutside.Error()
 		case src.Engine == dbSQLite:
 			rep.PerTask = true
 		case !src.local():
@@ -555,7 +558,7 @@ func (r *runner) taskDatabase(ctx context.Context, run *TaskRun) ([]string, erro
 		}
 		run.DB = db
 	}
-	return pointEnv(ctx, src, run.DB.Name, run.Dir, r.repo.Root)
+	return pointEnv(ctx, src, run.DB.Name, run.Dir)
 }
 
 func (r *runner) createTaskDB(ctx context.Context, src dbSource, run *TaskRun) (*TaskDB, error) {
@@ -598,27 +601,96 @@ func insideDir(dir, path string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
+// errSQLiteOutside: the env file names a SQLite file outside the project.
+// An env file can come with a cloned repository, so SeniorKit never copies
+// a file it names from elsewhere (a key, say) into a task's folder.
+var errSQLiteOutside = errors.New("its SQLite file is outside the project, so SeniorKit does not copy it")
+
+// sqliteHeader starts every SQLite database file.
+const sqliteHeader = "SQLite format 3\x00"
+
+// checkSQLiteFile reports whether path, after symlinks, is a regular file
+// inside root that is a SQLite database (or empty, as a new one is).
+func checkSQLiteFile(root, path string) error {
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return err
+	}
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return err
+	}
+	if !insideDir(realRoot, real) {
+		return errSQLiteOutside
+	}
+	fi, err := os.Stat(real)
+	if err != nil {
+		return err
+	}
+	if !fi.Mode().IsRegular() {
+		return fmt.Errorf("%s is not a regular file", path)
+	}
+	if fi.Size() == 0 {
+		return nil
+	}
+	f, err := os.Open(real) //nolint:gosec // G304: checked to be inside the project
+	if err != nil {
+		return err
+	}
+	defer func() { _ = f.Close() }()
+	head := make([]byte, len(sqliteHeader))
+	if _, err := io.ReadFull(f, head); err != nil || string(head) != sqliteHeader {
+		return fmt.Errorf("%s is not a SQLite database", path)
+	}
+	return nil
+}
+
+// checkInside reports whether path, after symlinks, is a regular file
+// inside root.
+func checkInside(root, path string) error {
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return err
+	}
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return err
+	}
+	if fi, err := os.Stat(real); err != nil || !fi.Mode().IsRegular() || !insideDir(realRoot, real) {
+		return errSQLiteOutside
+	}
+	return nil
+}
+
 // copySQLite gives the task a copy of the project's SQLite file inside its
 // worktree, at the same place, so the URL as written points at the copy.
-// A path outside the project is copied into the worktree's scratch folder.
+// Only a SQLite file inside the project is copied, never one elsewhere.
 func copySQLite(src dbSource, wt, root string) (*TaskDB, error) {
 	from := sqlitePath(src, root)
-	to := filepath.Join(wt, ScratchDir, "db", filepath.Base(from))
-	if insideDir(root, from) {
-		rel, _ := filepath.Rel(root, from)
-		to = filepath.Join(wt, rel)
+	if !insideDir(root, from) {
+		return nil, errSQLiteOutside
 	}
+	rel, _ := filepath.Rel(root, from)
+	to := filepath.Join(wt, rel)
 	db := &TaskDB{Engine: dbSQLite, Name: to, From: from}
 	if _, err := os.Stat(to); err == nil {
 		db.Copied = true // committed, or copied before the run paused
 		return db, nil
 	}
-	if fi, statErr := os.Stat(from); statErr != nil || !fi.Mode().IsRegular() {
+	if _, statErr := os.Lstat(from); statErr != nil {
 		return db, nil //nolint:nilerr // no file yet: the task creates its own by migrating
 	}
+	if err := checkSQLiteFile(root, from); err != nil {
+		return nil, err
+	}
 	for _, sfx := range []string{"", "-wal", "-shm"} {
-		if _, err := os.Stat(from + sfx); err != nil {
+		if _, err := os.Lstat(from + sfx); err != nil {
 			continue
+		}
+		if sfx != "" {
+			if err := checkInside(root, from+sfx); err != nil {
+				return nil, err
+			}
 		}
 		if err := copyFile(from+sfx, to+sfx); err != nil {
 			return nil, err
@@ -632,14 +704,14 @@ func copySQLite(src dbSource, wt, root string) (*TaskDB, error) {
 // rewrites the same keys in the worktree's untracked env files (copied from
 // the user's checkout, ignored by git), for apps that let a file override
 // the environment. Tracked files are never changed: a task could commit them.
-func pointEnv(ctx context.Context, src dbSource, name, wt, root string) ([]string, error) {
+func pointEnv(ctx context.Context, src dbSource, name, wt string) ([]string, error) {
 	vals := map[string]string{}
 	switch {
 	case src.Engine == dbSQLite:
-		// A relative path inside the project already leads to the
-		// worktree's own copy; an absolute one, or one outside the project,
-		// still leads to the user's file, so it is pointed at the copy.
-		if !filepath.IsAbs(src.Name) && insideDir(root, sqlitePath(src, root)) {
+		// A relative path already leads to the worktree's own copy; an
+		// absolute one still leads to the user's file, so it is pointed at
+		// the copy.
+		if !filepath.IsAbs(src.Name) {
 			return nil, nil
 		}
 		if src.nameKey != "" {

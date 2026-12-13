@@ -122,7 +122,7 @@ func TestPointEnvRewritesOnlyTheUntrackedCopy(t *testing.T) {
 	body := "# db\nexport DATABASE_URL=\"postgres://app@localhost/myapp\"\nOTHER=1\n"
 	_ = os.WriteFile(filepath.Join(wt, ".env.local"), []byte(body), 0o600)
 	src, _ := findDatabase(wt, []string{"."}, nil)
-	env, err := pointEnv(context.Background(), src, "myapp_sk_t1", wt, wt)
+	env, err := pointEnv(context.Background(), src, "myapp_sk_t1", wt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestPointEnvRewritesOnlyTheUntrackedCopy(t *testing.T) {
 		t.Fatalf("%v %s", err, out)
 	}
 	src, _ = findDatabase(tr, []string{"."}, nil)
-	env, err = pointEnv(context.Background(), src, "crm_sk_t2", tr, tr)
+	env, err = pointEnv(context.Background(), src, "crm_sk_t2", tr)
 	if err != nil || !slices.Equal(env, []string{"DB_DATABASE=crm_sk_t2"}) {
 		t.Errorf("env %v, %v", env, err)
 	}
@@ -309,7 +309,7 @@ func TestKnownDatabaseWithoutConnectionRunsOneAtATime(t *testing.T) {
 func TestSQLiteTasksGetACopy(t *testing.T) {
 	f := newFixture(t, threeTasks)
 	f.withEnv(t, "DATABASE_URL=\"file:./dev.db\"\n")
-	if err := os.WriteFile(filepath.Join(f.dir, "dev.db"), []byte("users"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(f.dir, "dev.db"), []byte(sqliteHeader+"users"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	_ = os.WriteFile(filepath.Join(f.dir, ".gitignore"), []byte(".env*\ndev.db\n"), 0o600)
@@ -322,10 +322,10 @@ func TestSQLiteTasksGetACopy(t *testing.T) {
 		t.Errorf("database report %+v", rep.Database)
 	}
 	// Each task found its own copy where the URL leads, in its worktree.
-	if calls := f.callLog(t); strings.Count(calls, "devdb=users") != 3 {
+	if calls := f.callLog(t); strings.Count(calls, "users") != 3 {
 		t.Errorf("tasks did not get a copy:\n%s", calls)
 	}
-	if data, _ := os.ReadFile(filepath.Join(f.dir, "dev.db")); string(data) != "users" {
+	if data, _ := os.ReadFile(filepath.Join(f.dir, "dev.db")); string(data) != sqliteHeader+"users" {
 		t.Errorf("user's database changed: %q", data)
 	}
 }
@@ -408,4 +408,35 @@ func TestMySQLServer(t *testing.T) {
 	if err := srv.Drop(ctx, name); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// An env file can come with a cloned repository: a SQLite path to a file
+// outside the project, through a symlink, or to a file that is not a
+// database is never copied into a task's folder.
+func TestSQLiteCopyStaysInsideTheProject(t *testing.T) {
+	home := t.TempDir()
+	key := filepath.Join(home, "id_ed25519")
+	_ = os.WriteFile(key, []byte("PRIVATE KEY"), 0o600)
+	root, wt := t.TempDir(), t.TempDir()
+	_ = os.Symlink(key, filepath.Join(root, "link.db"))
+	_ = os.WriteFile(filepath.Join(root, "notes.db"), []byte("not a database"), 0o600)
+	_ = os.WriteFile(filepath.Join(root, "good.db"), []byte(sqliteHeader+"data"), 0o600)
+	for name, want := range map[string]bool{
+		key: false, "../" + filepath.Base(home) + "/id_ed25519": false,
+		"./link.db": false, "./notes.db": false, "./good.db": true,
+	} {
+		db, err := copySQLite(dbSource{Engine: dbSQLite, Name: name, Dir: "."}, wt, root)
+		if (err == nil) != want {
+			t.Errorf("%s: err %v, want copied %v", name, err, want)
+		}
+		if err == nil && !db.Copied {
+			t.Errorf("%s: not copied", name)
+		}
+	}
+	filepath.WalkDir(wt, func(p string, d os.DirEntry, _ error) error { //nolint:errcheck // test walk
+		if data, _ := os.ReadFile(p); d != nil && !d.IsDir() && strings.Contains(string(data), "PRIVATE KEY") {
+			t.Errorf("the key was copied to %s", p)
+		}
+		return nil
+	})
 }
