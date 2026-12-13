@@ -83,6 +83,7 @@ type TaskRun struct {
 	ResumeNote  string      `json:"resumeNote,omitempty"`  // what a paused session is told when it continues
 	Summary     string      `json:"summary,omitempty"`     // what it built, for the tasks that depend on it
 	Context     *ContextUse `json:"context,omitempty"`     // what its prompt got from the code map
+	DB          *TaskDB     `json:"database,omitempty"`    // its own database, until it is merged
 }
 
 // Capacity is how many tasks may run at once: the smaller of what the
@@ -125,6 +126,8 @@ type Report struct {
 	Models []CodexModelInfo `json:"models,omitempty"`
 	// Map is the code map the tasks' context comes from, or why there is none.
 	Map *MapReport `json:"codeMap,omitempty"`
+	// Database is how the tasks get their database; nil without one.
+	Database *DatabaseReport `json:"database,omitempty"`
 }
 
 // Options configure a run.
@@ -251,6 +254,12 @@ type runner struct {
 	// branch found anywhere else moved without SeniorKit, and nothing more
 	// is merged onto it.
 	tip string
+	// How the project connects to its SQL database, whether it does, and,
+	// when the tasks cannot each get their own, why they share it and run
+	// one at a time.
+	dbSrc    dbSource
+	dbFound  bool
+	dbSerial string
 }
 
 type worker struct {
@@ -724,6 +733,9 @@ func (r *runner) selectNow(ctx context.Context, cands, running []Task, cost Cost
 	if !r.usage.Known && unknownCap < aiLimit.Max {
 		aiLimit = Limit{Max: unknownCap, Why: agentName(r.opts.Agent) + " did not report your usage, so at most 2 run at once"}
 	}
+	if r.dbSerial != "" && aiLimit.Max > 1 {
+		aiLimit = Limit{Max: 1, Why: "the tasks share the project's database, so one runs at a time: " + r.dbSerial}
+	}
 	ai := Select(cands, running, cost, r.usage, r.estimate, aiLimit)
 	m := r.sampleMachine(ctx, false)
 	local := LocalCap(r.reserve(m), len(running), r.thresholds(m), r.overhead)
@@ -759,6 +771,7 @@ func Preview(ctx context.Context, opts Options) (*Report, error) {
 		return nil, err
 	}
 	r.report.Usage = r.usage
+	r.planDatabase(ctx)
 	cands := r.candidates(tasks)
 	if cands == nil {
 		cands = []Task{}
@@ -831,6 +844,7 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 	if err := r.probe(ctx); err != nil {
 		return nil, err
 	}
+	r.planDatabase(ctx)
 	return r.report, r.loop(ctx)
 }
 
@@ -945,7 +959,12 @@ func (r *runner) startTasks(ctx context.Context, tasks []Task, events chan<- wor
 	r.report.Routes = r.routes(cands)
 	r.report.Selection = r.selectNow(ctx, cands, running, cost)
 	for _, t := range r.report.Selection.Start {
-		if err := r.start(ctx, t, events); err != nil {
+		if err := r.start(ctx, t, events); errors.Is(err, errDBWait) {
+			// Paused with no reset time: a candidate again once it can run alone.
+			run := r.runs[t.ID]
+			run.Status, run.Message, run.ResetsAt = StatusPaused, err.Error(), time.Time{}
+			r.save()
+		} else if err != nil {
 			r.finish(t.ID, StatusFailed, "could not start: "+err.Error())
 		}
 	}
@@ -969,13 +988,11 @@ func (r *runner) start(ctx context.Context, t Task, events chan<- workerEvent) e
 	if run.Start == "" {
 		run.Start = start
 	}
-	dirs := []string{"."}
-	for _, w := range r.scopes {
-		if w.Dir != "" {
-			dirs = append(dirs, w.Dir)
-		}
+	if err := r.repo.copyLocalEnv(ctx, r.envDirs(), run.Dir); err != nil {
+		return err
 	}
-	if err := r.repo.copyLocalEnv(ctx, dirs, run.Dir); err != nil {
+	dbEnv, err := r.taskDatabase(ctx, run)
+	if err != nil {
 		return err
 	}
 	logPath := filepath.Join(r.base, "logs", t.ID+".log")
@@ -1050,7 +1067,7 @@ func (r *runner) start(ctx context.Context, t Task, events chan<- workerEvent) e
 	}
 	run.ResumeNote = ""
 	sess, err := r.opts.Agent.Start(ctx, SessionSpec{Dir: run.Dir, Prompt: prompt, Resume: resume, Allowed: withPort(r.report.Allowed, port),
-		Env: append([]string{"PORT=" + strconv.Itoa(port), "SENIORKIT_RUN=1"}, mapEnv(cmap)...), Log: log, Model: run.Model, Routing: r.routing, Ceiling: run.Ceiling})
+		Env: slices.Concat([]string{"PORT=" + strconv.Itoa(port), "SENIORKIT_RUN=1"}, dbEnv, mapEnv(cmap)), Log: log, Model: run.Model, Routing: r.routing, Ceiling: run.Ceiling})
 	if err != nil {
 		_ = log.Close()
 		return err
@@ -1343,6 +1360,7 @@ func (r *runner) merge(ctx context.Context, w *worker) {
 		r.summaries[run.ID] = run.Title + ": " + run.Summary
 	}
 	r.repo.removeWorktree(ctx, run.Dir, run.Branch, tip)
+	r.dropTaskDB(ctx, run)
 	r.finish(run.ID, StatusMerged, "")
 }
 
@@ -1697,10 +1715,14 @@ type promptModel struct {
 	Built      []string // summaries of the finished tasks it depends on
 	TokenGuess int64
 	Context    string // the code map's files for this task; "" without a map
+	Database   string // which database the task uses; "" without one
 }
 
 func (r *runner) promptExtra(t Task, run *TaskRun) promptModel {
 	p := promptModel{Name: run.ModelName, Why: run.ModelWhy, TokenGuess: run.Budget}
+	if r.dbFound || r.dbSerial != "" {
+		p.Database = dbPrompt(run.DB, r.dbSrc, r.dbSerial != "")
+	}
 	if r.routing.Escalation != "never" {
 		for _, m := range ModelTiers {
 			if m.Above(run.Model) {
@@ -1738,6 +1760,7 @@ func buildPrompt(a Agent, t Task, decision string, port int, m promptModel) stri
 			"keep a dev server running with the Bash tool's background option, write logs and scratch files only under `%s/` in this folder (git ignores it) and never in /tmp, stop what you started by its process id (`kill <pid>`), never with `pkill`, which could stop the user's own programs, "+
 			"and pass these command rules on to every agent you brief, including qa-engineer.\n", ScratchDir)
 	}
+	b.WriteString(m.Database)
 	if len(m.Built) > 0 {
 		b.WriteString("Tasks this one builds on were just finished (read their commits with `git log -p` instead of exploring the code again):\n")
 		for _, s := range m.Built {

@@ -52,7 +52,7 @@ build-cli: ## Static seniorkit binary into bin/
 FUZZTIME ?= 10m
 FUZZ_TARGETS := cli/internal/merge:FuzzMerge cli/internal/settings:FuzzMerge cli/internal/model:FuzzCompile \
 	cli/internal/pack:FuzzLoad cli/internal/hook:FuzzParseInput cli/internal/hook:FuzzParseCommit \
-	cli/internal/fetch:FuzzRemoteURL
+	cli/internal/fetch:FuzzRemoteURL cli/internal/run:FuzzFindDatabase
 
 .PHONY: fuzz
 fuzz: ## Fuzz every parser for FUZZTIME each (default 10m)

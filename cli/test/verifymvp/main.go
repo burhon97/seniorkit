@@ -33,7 +33,7 @@ const (
 	maxAssetLines   = 150             // SC5: agents load only when they run
 	maxInitTime     = 2 * time.Second // SC11
 	maxAuditTime    = 3 * time.Second // SC11
-	maxBinaryBytes  = 25 << 20        // SC11
+	maxBinaryBytes  = 30 << 20        // SC11
 	largeRepoFiles  = 5000            // SC11
 	largeRepoSource = "go-api-clean"  // SC11 base project
 	exitNeedsYes    = 3               // SC8

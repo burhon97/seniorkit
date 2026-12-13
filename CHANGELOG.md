@@ -5,9 +5,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-13
+
 ### Added
 
 - **Nightly fuzzing:** a `fuzz` workflow fuzzes every parser for 3 minutes each night (or for any time you choose when started by hand) and keeps a failing input as an artifact. CI had stopped fuzzing, and the 0.2.0 release pass found a bug that 0.1.0 shipped with in under 3 seconds. `seniorkit fetch`'s URL check has a fuzz target of its own, which checks that nothing it accepts names a non-public or ambiguous host.
+
+- **Each `seniorkit run` task gets its own database on the server the project already runs:** parallel tasks used to share one database (where one task's tests could wipe the data another was testing), or start their own database containers from their worktrees. Now each task gets `<name>_sk_<task>` on the project's running Postgres or MySQL server, found from `DATABASE_URL` (or `DB_CONNECTION`/`DB_DATABASE`) in its env files. On Postgres it starts as a copy of the project's database when nobody is connected to it, and empty (the task migrates it) otherwise. A SQLite database file inside the project is copied into the task's worktree (never a file outside it, through a symlink, or one that is not a SQLite database). The task is pointed at its database through its environment and its untracked env-file copies, never a tracked file, and the database is dropped after the task is merged. SeniorKit only creates and drops databases on this computer, and only ones whose names it made. When it cannot set one up (the server is not running or not local, the user cannot create databases, or the connection is not in the env files), the tasks share the project's database and run one at a time, and `seniorkit run --json` says why under `database`.
+- **Agents use the database that is already running:** every built-in agent checks for the project's running database, cache, or queue before starting one, connects to it, and never starts a second instance or container. qa-engineer stops only what it started, and `/seniorkit:build` passes the rule to every agent it briefs.
+
+### Security
+
+- **Built with Go 1.27.5 and `golang.org/x/net` 0.64.0,** which fix HTTP/2 and `net/http` vulnerabilities (GO-2026-7049, GO-2026-7051, GO-2026-7052) and an `encoding/json` one (GO-2026-7038) reachable from `seniorkit fetch --local` and other commands.
 
 ### Fixed
 
@@ -173,6 +182,7 @@ The first release.
 - Monorepo support covers one workspace level, and rules outside the commands section apply to the whole repository.
 - TypeScript and Python checks are pattern-based, not type-aware; heuristic checks carry a lower confidence.
 
-[Unreleased]: https://github.com/burhon97/seniorkit/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/burhon97/seniorkit/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/burhon97/seniorkit/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/burhon97/seniorkit/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/burhon97/seniorkit/releases/tag/v0.1.0
