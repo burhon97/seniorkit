@@ -41,7 +41,7 @@ id=$(printf '%s' "$prompt" | grep -o 'T-[0-9]*' | head -1)
 echo "{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"sess-$id\"}"
 model=; fb=; prev=
 for a in "$@"; do case "$prev" in --model) model="$a";; --fallback-model) fb="$a";; esac; prev="$a"; done
-echo "$id port=$PORT resume=$(printf '%s' "$*" | grep -c -- --resume) model=$model fallback=$fb sub=$CLAUDE_CODE_SUBAGENT_MODEL force=$CLAUDE_CODE_SUBAGENT_MODEL_FORCE" >> "$st/calls"
+echo "$id port=$PORT resume=$(printf '%s' "$*" | grep -c -- --resume) model=$model fallback=$fb sub=$CLAUDE_CODE_SUBAGENT_MODEL force=$CLAUDE_CODE_SUBAGENT_MODEL_FORCE db=$DATABASE_URL devdb=$(cat dev.db 2>/dev/null)" >> "$st/calls"
 printf '%s\n' "$prompt" > "$st/prompt-$id"
 printf '%s %s\n' "$SENIORKIT_MAP" "$SENIORKIT_MAP_COMMIT" > "$st/map-$id"
 mode=$(eval echo "\${FAKE_$(echo "$id" | tr - _):-ok}")

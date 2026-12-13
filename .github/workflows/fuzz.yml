@@ -32,6 +32,7 @@ jobs:
           - internal/hook:FuzzParseInput
           - internal/hook:FuzzParseCommit
           - internal/fetch:FuzzRemoteURL
+          - internal/run:FuzzFindDatabase
     defaults:
       run:
         working-directory: cli
