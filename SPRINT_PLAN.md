@@ -27,7 +27,7 @@ All criteria below are checked automatically by `make verify-mvp` (S6-T8). The e
 | SC8 | Writing files without consent is impossible. A non-TTY run without `--yes` is always a dry run. | E2E test |
 | SC9 | Generated hooks block, inside a real Claude Code session, both a commit that contains a planted secret and a commit whose tests fail. | *(manual)*, recorded demo |
 | SC10 | No upload contains source code. The backend rejects any report payload with fields outside the allowlist. | Contract test, API test |
-| SC11 | `init` runs in < 2 s and `audit` in < 3 s on a 5k-file repo (M-series Mac). The binary is static (`CGO_ENABLED=0`) and < 25 MB. | Benchmark in CI |
+| SC11 | `init` runs in < 2 s and `audit` in < 3 s on a 5k-file repo (M-series Mac). The binary is static (`CGO_ENABLED=0`) and < 30 MB (25 MB until 0.2.1, which added the Postgres and MySQL drivers for per-task databases). | Benchmark in CI |
 | SC12 | A fresh machine reaches the dashboard in ≤ 10 minutes: `brew install`, plugin install, `init`, `audit --upload`. | *(manual)* release checklist |
 | SC13 | Coverage is ≥ 80% on the CLI core packages (detect, model, render, merge, audit) and ≥ 70% on backend services. | CI coverage gate |
 
